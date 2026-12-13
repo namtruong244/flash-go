@@ -49,6 +49,17 @@ it('does not submit typed text during composition', () => {
   ui.rerender(<TypeAnswerCardView card={card} answer={true} check={check} />)
   expect(ui.container.querySelectorAll('.missing')[1].textContent).toBe('t')
 })
+it('shows the spelling hint only alongside the checked answer', () => {
+  const hint = 'Use a double t.'
+  const card = { fields: { front: 'What did you hear?', back: 'flutter', hint } } as unknown as Card
+  const view = (answer: boolean) => <TypeAnswerCardView card={card} answer={answer} check={vi.fn()} />
+  const ui = render(view(false))
+  expect(screen.queryByText(hint)).toBeNull()
+  ui.rerender(view(true))
+  expect(screen.getByText(hint)).toBeTruthy()
+  ui.rerender(view(false))
+  expect(screen.queryByText(hint)).toBeNull()
+})
 it('uses the chosen occurrence, hint and keyboard distractor explanation for a cloze', () => {
   const check = vi.fn(),
     card = {
@@ -94,6 +105,34 @@ it('does not expose occluded label text before reveal', () => {
   expect(ui.container.querySelectorAll('line')).toHaveLength(2)
   ui.rerender(<ImageOcclusionCardView card={card} answer />)
   expect(ui.container.textContent).toContain('Wing')
+})
+it('keeps the other callouts masked on reveal and return when Hide other labels is on', () => {
+  const labels = ['beak', 'wing', 'tail'].map((text, i) => ({
+    labelIndex: i + 1,
+    text,
+    badgeX: 0.2,
+    badgeY: 0.2,
+    anchorX: 0.3,
+    anchorY: 0.3,
+  }))
+  const card = {
+    occlusionPayload: {
+      imageUrl: 'https://example.org/image.jpg',
+      labelIndex: 2,
+      hideOtherLabels: true,
+      labels,
+    },
+  } as unknown as Card
+  const view = (answer: boolean) => <ImageOcclusionCardView card={card} answer={answer} />
+  const ui = render(view(false))
+  const badges = () =>
+    Array.from(ui.container.querySelectorAll('.pins b:not(.anchor)'), (b) => b.textContent)
+  expect(badges()).toEqual(['01 ?', '02 ?', '03 ?'])
+  expect(ui.container.querySelector('.masked')?.textContent).toBe('02 ?')
+  ui.rerender(view(true))
+  expect(badges()).toEqual(['01 ?', 'wing', '03 ?'])
+  ui.rerender(view(false))
+  expect(badges()).toEqual(['01 ?', '02 ?', '03 ?'])
 })
 it('uses tile indexes, not character equality; undo and reset restore the tray', () => {
   const card = {

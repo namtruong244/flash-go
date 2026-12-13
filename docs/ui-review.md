@@ -1,5 +1,7 @@
 # Field Notes · desktop UI review
 
+For the follow-up browser run after the control and relearning fixes, see the [82-frame screen-by-screen report](screen-by-screen-qa.md). This page below records the earlier implementation review.
+
 **T082 / SC-008 remains open.** There are 82 application frames on 11 pages, all 1440 × 960, plus a 175 × 56 logo asset (`rW7F2`). A row here means a frame was identified and inspected, **not** that the design passed. Compare the [design](../design/flash-go.pen), [story matrix](../specs/001-flash-go-app/spec.md), [tasks](../specs/001-flash-go-app/tasks.md), [test journeys](../specs/001-flash-go-app/quickstart.md), and [implementation ledger](implementation-review.md).
 
 ## Method and limits

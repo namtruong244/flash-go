@@ -15,6 +15,9 @@
 
 - Đưa kích thước thẻ của Deck Library, vùng ảnh Today và chiều rộng menu Profile về các mốc của Pencil ở desktop. Các vùng có nội dung động được phép cao thêm thay vì cắt chữ.
 - Nút chấm trong phiên học dùng nền mực, phím tắt có viền, chỉ báo khoảng ôn màu lime; thẻ số liệu trong báo cáo không đổi. Bố cục nhỏ hơn vẫn gọn để không khuất nút chấm.
+- Chuẩn hóa CSS ô nhập, hộp chọn, checkbox/công tắc, thanh kéo, nút chọn tệp và trình nghe thử âm thanh; đưa nút lưu Settings lên vùng tiêu đề. Giữ trình mở tệp/giờ/ngày của hệ điều hành và menu native khi trình duyệt không hỗ trợ theme menu.
 - [Kiểm tra kích thước trong trình duyệt](../frontend/tests/demo/design-reference.spec.ts) dùng demo thật, so kích thước Pencil ở 1440 × 960 và không tính sai độ lệch do dải demo.
 
 **Còn lại:** đối chiếu ảnh chụp từng trạng thái với đúng dữ liệu thiết kế, sau đó sửa các khác biệt cấu trúc (Note Browser, chọn loại note, Cloze Choice, Kanji tray, Session Complete, OTP) và các trường hợp thẻ có hình/typography. Các thay đổi trên không đóng T082/SC-008 và không tuyên bố đã trùng hoàn toàn.
+
+Kết quả chạy bản đã sửa: [đối chiếu từng khung trong trình duyệt](screen-by-screen-qa.md).

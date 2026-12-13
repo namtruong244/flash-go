@@ -5,17 +5,21 @@ const clamp = (n: number) => Math.max(0, Math.min(1, n))
 export function Pins({
   src,
   pins,
-  hidden,
-  hideOthers,
+  review,
   onChange,
 }: {
   src: string
   pins: Pin[]
-  hidden?: number
-  hideOthers?: boolean
+  review?: { target?: number; answer: boolean; hideOthers: boolean }
   onChange?: (pins: Pin[]) => void
 }) {
   const dragging = useRef<{ idx: number; point: 'anchor' | 'badge' } | null>(null)
+  const badgeText = (pin: Pin) => {
+    if (!review) return `${pin.labelIndex} ${pin.text}`
+    const index = String(pin.labelIndex).padStart(2, '0')
+    if (pin.labelIndex === review.target) return review.answer ? pin.text : `${index} ?`
+    return `${index} ${review.hideOthers || review.target == null ? '?' : pin.text}`
+  }
   const point = (e: PointerEvent<HTMLDivElement>) => {
     const r = e.currentTarget.getBoundingClientRect()
     return { x: clamp((e.clientX - r.left) / r.width), y: clamp((e.clientY - r.top) / r.height) }
@@ -88,10 +92,10 @@ export function Pins({
           />
           <b
             data-pin={i}
-            className={hidden === p.labelIndex ? 'masked' : ''}
+            className={review?.target === p.labelIndex && !review.answer ? 'masked' : ''}
             style={{ left: p.badgeX * 100 + '%', top: p.badgeY * 100 + '%' }}
           >
-            {p.labelIndex} {hidden === p.labelIndex ? '?' : hideOthers ? '' : p.text}
+            {badgeText(p)}
           </b>
         </span>
       ))}
@@ -110,8 +114,7 @@ export function ImageOcclusionCardView({ card, answer }: { card: Card; answer: b
       <Pins
         src={mediaUrl(p.imageUrl)}
         pins={p.labels}
-        hidden={answer ? undefined : p.labelIndex}
-        hideOthers={!answer && p.hideOtherLabels}
+        review={{ target: p.labelIndex, answer, hideOthers: p.hideOtherLabels }}
       />
     </div>
   )

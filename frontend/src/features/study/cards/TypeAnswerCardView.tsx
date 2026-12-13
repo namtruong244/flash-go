@@ -57,7 +57,7 @@ export function TypeAnswerCardView({
           }}
         />
       )}
-      {Boolean(card.fields.hint) && <p>{String(card.fields.hint)}</p>}
+      {answer && Boolean(card.fields.hint) && <p>{String(card.fields.hint)}</p>}
     </div>
   )
 }
