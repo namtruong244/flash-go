@@ -352,6 +352,7 @@ func (s *Server) handle(status int, f endpoint) http.HandlerFunc {
 					return
 				}
 			}
+			s.finishDeckProjection(r.Context(), ident.UserID, puts, data)
 			write(w, status, data)
 			return
 		}

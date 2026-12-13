@@ -97,7 +97,7 @@ func main() {
 	}
 	lambda.Start(func(ctx context.Context) (map[string]int, error) {
 		now := time.Now().UTC()
-		out := map[string]int{"usersChecked": 0, "recordsPurged": 0, "mediaPurged": 0}
+		out := map[string]int{"usersChecked": 0, "recordsPurged": 0, "mediaPurged": 0, "pendingDeckProjections": 0}
 		iter := cognito.NewListUsersPaginator(users, &cognito.ListUsersInput{UserPoolId: aws.String(pool)})
 		for iter.HasMorePages() {
 			pg, e := iter.NextPage(ctx)
@@ -123,6 +123,15 @@ func main() {
 					}
 					expired := selectExpired(rs, now)
 					if len(expired) == 0 {
+						if store.HasDeckQueueWork(rs) {
+							pending, e := store.ReconcileDeckQueues(ctx, db, sub, "", 250)
+							if e != nil {
+								return nil, e
+							}
+							if pending {
+								out["pendingDeckProjections"]++
+							}
+						}
 						break
 					}
 					n := min(len(expired), 99)

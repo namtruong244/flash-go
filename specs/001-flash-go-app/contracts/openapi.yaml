@@ -524,6 +524,12 @@ paths:
     post:
       tags: [Notes]
       summary: Bulk move deck, add tags, suspend/unsuspend, or move multiple notes to Trash
+      description: >
+        Preflight all selected notes. Large selections are committed in resumable batches; each
+        note and its cards change together. Reuse the same key and JSON body within seven days to
+        finish after an interrupted request or retrieve the original counts.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
       requestBody:
         required: true
         content:
@@ -547,6 +553,16 @@ paths:
                 properties:
                   affectedNotes: { type: integer }
                   affectedCards: { type: integer }
+        '400':
+          description: Invalid notes, tags, options or idempotency key
+        '404':
+          description: A selected note was not found before any updates
+        '409':
+          description: Idempotency key collision or selection changed during a batch
+        '413':
+          description: One note change exceeds the transaction limit
+        '503':
+          description: Batch interrupted; retry with the same key and payload
 
   # --- Note Types, Fields & Templates ---
   /note-types:

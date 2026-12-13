@@ -274,13 +274,8 @@ func trashRestore(c *call) (any, error) {
 	}
 	return M{}, nil
 }
-func markDeckCards(c *call, did string, enabled bool) {
-	for _, card := range c.s.all("card") {
-		if str(card, "deckId") == did {
-			card["queueDisabled"] = !enabled
-		}
-	}
-}
+func markDeckCards(c *call, did string, enabled bool) { markDeckQueue(c, did, enabled) }
+
 func (s *Server) progressRoutes(r chi.Router) {
 	r.Get("/progress/summary", s.handle(200, progressSummary))
 	r.Get("/progress/history", s.handle(200, reviewHistory))

@@ -1051,11 +1051,17 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Bulk move deck, add tags, suspend/unsuspend, or move multiple notes to Trash */
+        /**
+         * Bulk move deck, add tags, suspend/unsuspend, or move multiple notes to Trash
+         * @description Preflight all selected notes. Large selections are committed in resumable batches; each note and its cards change together. Reuse the same key and JSON body within seven days to finish after an interrupted request or retrieve the original counts.
+         */
         post: {
             parameters: {
                 query?: never;
-                header?: never;
+                header?: {
+                    /** @description Unique per logical operation. Reuse only with the same method, target and JSON payload for retries. Completed receipts are kept for seven days. */
+                    "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+                };
                 path?: never;
                 cookie?: never;
             };
@@ -1082,6 +1088,41 @@ export interface paths {
                             affectedCards?: number;
                         };
                     };
+                };
+                /** @description Invalid notes, tags, options or idempotency key */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description A selected note was not found before any updates */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Idempotency key collision or selection changed during a batch */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description One note change exceeds the transaction limit */
+                413: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Batch interrupted; retry with the same key and payload */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
                 };
             };
         };

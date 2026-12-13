@@ -12,7 +12,9 @@ The HTTP layer passes the **verified subject** to `Load` and `Apply`; do not sub
 
 A `USER#subject` partition contains separate typed records plus a conditional revision row. The stored JSON remains opaque to DynamoDB except for derived key, index and numeric TTL attributes. The service must write affected cards when a parent changes status; `queueDisabled` keeps archived parents out of GSI2 without clearing a card’s own suspension. A review, its write-once event guard, scheduler changes, session position and two daily counts belong in the same transaction.
 
-One transaction accepts **at most 99 changed records** plus the revision, subject to DynamoDB item and transaction size limits. This is a limit on **records**, not input rows; a note can create several cards. Oversized single-transaction operations such as deck transitions or template migrations fail rather than committing partial changes.
+One transaction accepts **at most 99 changed records** plus the revision, subject to DynamoDB item and transaction size limits. This is a limit on **records**, not input rows; a note can create several cards. Oversized single-transaction operations such as template migrations fail rather than committing partial changes.
+
+Deck status is authoritative immediately for study eligibility. A large archive, trash or restore commits the deck and a durable `deckQueue` marker together. The HTTP handler then performs up to eight fenced transactions in a two-second window; `queueProjectionPending: true` indicates deferred physical work, not a failed deck transition. Maintenance processes pending markers in bounded batches. On conflict it rechecks the current deck status rather than trusting an earlier transition. GSI2 alone is not authoritative while projection is pending or the index is catching up. Suspensions, historical ratings, and FSRS state are preserved.
 
 CSV import is a multi-transaction operation. It validates all mapped rows before starting and commits **whole notes with their cards** alongside a per-user progress receipt. Other devices can see committed batches before the file is complete. On timeout, interruption or a concurrent edit, retry with the same body and `Idempotency-Key` within seven days of the last committed batch. The receipt includes a body fingerprint, a valid-row cursor and counts; repeating a completed request returns the original result without writing more notes. A key reused for another request returns 409. Use a fresh key per intentional import, particularly if duplicates are allowed. Omitting the key coalesces identical bodies. An expired receipt cannot protect against duplicates; check the library before starting again.
 
@@ -30,10 +32,10 @@ From a checkout with DynamoDB Local running on loopback (port 8000):
 infra/scripts/init-dynamodb.sh
 cd backend
 DYNAMODB_TEST_ENDPOINT=http://127.0.0.1:8000 go test -race -count=1 ./internal/store/...
-DYNAMODB_TEST_ENDPOINT=http://127.0.0.1:8000 go test -race -count=1 ./internal/httpapi -run '^Test(ImportBatch|Preset)'
+DYNAMODB_TEST_ENDPOINT=http://127.0.0.1:8000 go test -race -count=1 ./internal/httpapi -run '^Test(ImportBatch|Preset|DeckProjection)'
 ```
 
-Without this explicit test endpoint, no process contacts DynamoDB. The opt-in tests use random subjects on the local table; they exercise conditional writes, pagination, queue membership, isolation, a 500-note HTTP import with a cold read and retry, and a 210-card reschedule interrupted during materialization. The R2 tests use an in-memory HTTP transport, not real provider credentials.
+Without this explicit test endpoint, no process contacts DynamoDB. The opt-in tests use random subjects on the local table; they exercise conditional writes, pagination, queue membership, isolation, a 500-note HTTP import with a cold read and retry, and a 210-card reschedule interrupted during materialization, and GSI2 membership across archive, trash and restore for 205 cards. The R2 tests use an in-memory HTTP transport, not real provider credentials.
 
 ## R2 boundaries
 

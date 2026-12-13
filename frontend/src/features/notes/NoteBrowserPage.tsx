@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { Search, Plus, Blocks, Pencil } from 'lucide-react'
 import type { Notes, Note } from '../../api/models'
@@ -44,6 +44,7 @@ export default function NoteBrowser() {
   const detail = useApi<Note>('/notes/' + encodeURIComponent(view), !!view)
   const notes = q.data?.notes || [],
     note = notes.find((n) => n.noteId === focus)
+  const pendingBulk = useRef<{ body: string; key: string } | null>(null)
   function perform() {
     void a.run(async () => {
       const body =
@@ -54,10 +55,19 @@ export default function NoteBrowser() {
               addTags: tags.split(/[,\s]+/).filter(Boolean),
               suspend: suspend ? suspend === 'yes' : undefined,
             }
-      const r = await api<{ affectedNotes: number }>('/notes/bulk', 'POST', {
-        noteIds: selected,
-        ...body,
-      })
+      const input = { noteIds: selected, ...body }
+      const serialized = JSON.stringify(input)
+      if (pendingBulk.current?.body !== serialized) {
+        pendingBulk.current = { body: serialized, key: crypto.randomUUID() }
+      }
+      const r = await api<{ affectedNotes: number }>(
+        '/notes/bulk',
+        'POST',
+        input,
+        undefined,
+        pendingBulk.current.key,
+      )
+      pendingBulk.current = null
       toast(r.affectedNotes + (modal === 'delete' ? ' notes moved to Trash.' : ' notes updated.'))
       select([])
       set('')

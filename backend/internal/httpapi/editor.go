@@ -282,6 +282,7 @@ func putNote(c *call, nid string, in M) (M, error) {
 	for _, card := range cards {
 		card["noteId"] = nid
 		card["deckId"] = did
+		card["queueDisabled"] = !active(c.s.get("deck", did))
 		card["noteTypeId"] = ntid
 		card["suspended"] = flag(old, "suspended")
 		if str(card, "status") == "" {
@@ -379,6 +380,7 @@ func changeCards(c *call, n M) int {
 		if str(card, "noteId") == str(n, "noteId") && str(card, "status") != "retired" {
 			count++
 			card["deckId"] = n["deckId"]
+			card["queueDisabled"] = !active(c.s.get("deck", str(n, "deckId")))
 			card["suspended"] = flag(n, "suspended")
 			if str(n, "status") == "trashed" {
 				card["status"] = "trashed"
@@ -716,7 +718,7 @@ func saveTemplate(c *call, updating bool) (any, error) {
 func (s *Server) editorRoutes(r chi.Router) {
 	r.Get("/notes", s.handle(200, listNotes))
 	r.Post("/notes", s.handle(201, func(c *call) (any, error) { seed(c); return putNote(c, id(), c.in) }))
-	r.Post("/notes/bulk", s.handle(200, bulk))
+	r.Post("/notes/bulk", s.handle(200, s.applyBulkNotes))
 	r.Get("/notes/{noteId}", s.handle(200, func(c *call) (any, error) {
 		n := findNote(c)
 		if n == nil {
