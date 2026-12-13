@@ -1,0 +1,215 @@
+name: Flash Go
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      release:
+        description: Publish this protected main revision to the production environment
+        required: true
+        default: false
+        type: boolean
+
+# No deployment credentials or writable repository token for untrusted builds.
+permissions:
+  contents: read
+
+concurrency:
+  group: flash-go-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' }}
+
+jobs:
+  backend:
+    name: Go, DynamoDB Local, OpenAPI, ARM64 and Terraform
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: '1.25.x'
+          cache-dependency-path: backend/go.sum
+      - name: Start isolated database
+        run: |
+          docker compose -f infra/compose.yaml up -d
+          infra/scripts/init-dynamodb.sh
+      - name: Verify Go dependencies and backend
+        working-directory: backend
+        env:
+          DYNAMODB_TEST_ENDPOINT: http://127.0.0.1:8000
+        run: |
+          go mod verify
+          go vet ./...
+          go test -count=1 -race ./...
+      - name: Validate routes and responses against the checked-in OpenAPI contract
+        run: |
+          python3 -m venv "$RUNNER_TEMP/contract"
+          "$RUNNER_TEMP/contract/bin/pip" install PyYAML==6.0.3 jsonschema==4.25.1
+          "$RUNNER_TEMP/contract/bin/python" tools/verify_openapi.py
+      - name: Build ARM64 Lambda packages
+        run: infra/scripts/build-lambdas.sh
+      - name: Exercise the release guard and code verification with a fake AWS CLI
+        run: infra/scripts/test-release.sh
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: 1.12.2
+          terraform_wrapper: false
+      - name: Check Terraform without configuring an account or applying resources
+        working-directory: infra/terraform
+        run: |
+          terraform fmt -check -recursive
+          terraform init -input=false -backend=false -lockfile=readonly
+          terraform validate -no-color
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: lambda-arm64
+          path: infra/build/*.zip
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 3
+      - name: Stop disposable database
+        if: always()
+        run: docker compose -f infra/compose.yaml down
+
+  frontend:
+    name: React lint, types, tests, Chromium and production build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: '11.25.0'
+          package_json_file: frontend/package.json
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: '1.25.x'
+          cache-dependency-path: backend/go.sum
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm test
+      - name: Run browser scenarios with real local Go and Vite servers
+        run: |
+          (cd ../backend && go build -mod=readonly -o "$RUNNER_TEMP/flash-go-server" ./cmd/server)
+          pnpm exec playwright install --with-deps chromium
+          FLASH_GO_TEST_API="$RUNNER_TEMP/flash-go-server" pnpm e2e
+      - name: Build public SPA
+        env:
+          RELEASE: ${{ github.event_name == 'workflow_dispatch' && inputs.release }}
+          VITE_API_BASE_URL: ${{ vars.VITE_API_BASE_URL }}
+          VITE_COGNITO_CLIENT_ID: ${{ vars.VITE_COGNITO_CLIENT_ID }}
+          VITE_COGNITO_DOMAIN: ${{ vars.VITE_COGNITO_DOMAIN }}
+          VITE_COGNITO_REDIRECT_URI: ${{ vars.VITE_COGNITO_REDIRECT_URI }}
+          VITE_EMAIL_OTP: "false"
+        run: |
+          if [[ "$RELEASE" == "true" ]]; then
+            test -n "$VITE_COGNITO_CLIENT_ID"
+            [[ "$VITE_API_BASE_URL" == https://*/v1 ]]
+            [[ "$VITE_COGNITO_DOMAIN" == https://*.auth.ap-southeast-1.amazoncognito.com ]]
+            [[ "$VITE_COGNITO_REDIRECT_URI" == https://*/auth/callback ]]
+          fi
+          pnpm build
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: web-dist
+          path: frontend/dist/
+          if-no-files-found: error
+          retention-days: 3
+
+  release-lambda:
+    if: github.event_name == 'workflow_dispatch' && inputs.release && github.ref == 'refs/heads/main' && github.ref_protected
+    name: Publish approved Lambda artifacts
+    needs: [backend, frontend]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: production
+    permissions:
+      contents: read
+      id-token: write
+    concurrency:
+      group: flash-go-production
+      cancel-in-progress: false
+    env:
+      FLASH_GO_PROJECT: ${{ vars.FLASH_GO_PROJECT }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check target and reject stale approvals before publishing
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ROLE_ARN: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          HAS_PAGES_TOKEN: ${{ secrets.CLOUDFLARE_PAGES_TOKEN != '' }}
+        run: |
+          [[ "$FLASH_GO_PROJECT" =~ ^[a-z][a-z0-9-]{2,38}[a-z0-9]$ ]]
+          [[ "$CLOUDFLARE_ACCOUNT_ID" =~ ^[0-9a-f]{32}$ ]]
+          [[ "$ROLE_ARN" =~ ^arn:aws:iam::[0-9]{12}:role/ ]]
+          [[ "$HAS_PAGES_TOKEN" == "true" ]]
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$GITHUB_SHA"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: lambda-arm64
+          path: release/lambda
+      - uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
+        with:
+          aws-region: ap-southeast-1
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          role-duration-seconds: 900
+          role-session-name: flash-go-${{ github.run_id }}
+          mask-aws-account-id: true
+      - name: Update existing Lambda code and verify deployed digests
+        run: infra/scripts/publish-lambdas.sh release/lambda
+
+  release-pages:
+    if: github.event_name == 'workflow_dispatch' && inputs.release && github.ref == 'refs/heads/main' && github.ref_protected
+    name: Publish approved Pages artifact
+    needs: [release-lambda]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: production
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Reject a stale release before uploading to Pages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$GITHUB_SHA"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: web-dist
+          path: release/web
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Install pinned Pages CLI and check artifacts
+        run: |
+          test -s release/web/index.html
+          npm ci --prefix infra/deploy --ignore-scripts --no-audit --no-fund
+      - name: Publish the tested build to the existing Pages project
+        env:
+          FLASH_GO_PROJECT: ${{ vars.FLASH_GO_PROJECT }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_PAGES_TOKEN }}
+          WRANGLER_SEND_METRICS: 'false'
+        run: |
+          unset AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_SESSION_TOKEN
+          infra/deploy/node_modules/.bin/wrangler pages deploy release/web \
+            --project-name "$FLASH_GO_PROJECT" --branch main --commit-hash "$GITHUB_SHA"
