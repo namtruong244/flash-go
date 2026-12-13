@@ -1,0 +1,12 @@
+.tools/
+build/
+*.tfplan
+*.tfvars.json
+*.tfstate*
+*.auto.tfvars
+terraform/*.plan
+terraform/override.tf
+terraform/*_override.tf
+.local/
+.env.deploy
+/deploy/node_modules/

@@ -1,0 +1,11 @@
+# Copy to terraform.tfvars locally; never put credentials here.
+domain                = "example.com"
+project_name          = "flash-go-replace-with-unique-name"
+cloudflare_account_id = "00000000000000000000000000000000"
+cloudflare_zone_id    = "00000000000000000000000000000000"
+google_client_id      = "replace.apps.googleusercontent.com"
+budget_email          = "owner@example.com"
+allowed_emails        = ["owner@example.com"]
+# Enable only after configuring the protected GitHub environment + OIDC provider.
+enable_github_deployer = false
+enable_r2_gc = false

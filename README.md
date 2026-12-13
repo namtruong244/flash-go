@@ -1,0 +1,42 @@
+# Flash Go · Field Notes
+
+Flash Go is a desktop-first vocabulary notebook and spaced-repetition app. Its React frontend and Go API use the same versioned contract intended for future native clients. This is an implementation branch, not a production deployment.
+
+- [Feature specification](specs/001-flash-go-app/spec.md)
+- [Design source](design/flash-go.pen)
+- [API contract](specs/001-flash-go-app/contracts/openapi.yaml)
+- [Infrastructure and deployment runbook](infra/README.md)
+
+## Run locally
+
+Install Go 1.25 or later, Node.js 22 or later, and pnpm. In the first terminal:
+
+    cd backend
+    FLASH_GO_DEV_AUTH=1 go run ./cmd/server
+
+In a second terminal:
+
+    cd frontend
+    pnpm install --frozen-lockfile
+    pnpm dev
+
+Open **http://localhost:5173** and click **Continue locally**. This mode is loopback-only and uses a separate development identity. Never enable it in a deployed build. Data is in memory by default. Set FLASH_GO_LOCAL_DATA to a private directory for persistent local storage, or follow the infra runbook to use DynamoDB Local.
+
+Google OAuth, recent media search, R2 upload and AI require provider configuration; local development does not simulate those services. Local exports without R2 are size-limited. Email-code sign-in is optional and disabled by default.
+
+## Verify
+
+    (cd backend && go vet ./... && go test -race ./...)
+    (cd frontend && pnpm typecheck && pnpm test && pnpm build)
+    python3 -m pip install PyYAML jsonschema
+    python3 tools/verify_openapi.py
+    ./infra/scripts/build-lambdas.sh
+
+The contract suite runs an isolated API and checks protected routes, core responses and unavailable-provider behavior. See the runbook for DynamoDB Local, CI and deployment.
+
+## Before deploying
+
+- Review a Terraform plan with current provider credentials and verify live OAuth, R2, AI and CDN behavior with a test account. Never commit real tokens, environment files, or Terraform state.
+- Free tier allowances may change and are often shared with other workloads. Confirm current provider terms and configure a budget alert. No cloud provision or zero monthly bill is guaranteed.
+- DynamoDB reads use a revision-fenced tenant partition. Index keys are projected, but not all hot reads are index-backed. Benchmark latency and capacity before relying on the production targets.
+- A single DynamoDB transaction supports up to 99 record mutations (plus its tenant revision). Oversize imports or bulk changes are rejected without partial writes. Split such requests into smaller batches when using DynamoDB.
