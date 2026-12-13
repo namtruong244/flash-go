@@ -1,0 +1,1387 @@
+openapi: 3.1.0
+info:
+  title: Flash Go API
+  version: 1.0.0
+  description: >
+    Versioned REST JSON API for Flash Go (Desktop Web App and future native Mobile Apps).
+    Deployed on AWS Lambda (Go ARM64) behind CloudFront (`api.<domain>`) using AWS Cognito Bearer JWT auth.
+servers:
+  - url: https://api.example.com/v1
+    description: Production (CloudFront -> AWS Lambda Function URL)
+  - url: http://localhost:8080/v1
+    description: Local Go server
+security:
+  - CognitoBearerAuth: []
+tags:
+  - name: Auth & Onboarding
+  - name: Study & Review
+  - name: Decks
+  - name: Notes
+  - name: Note Types & Templates
+  - name: Import & Export
+  - name: Media & Discovery
+  - name: AI Assist
+  - name: Progress & Analytics
+  - name: Settings & Trash
+
+paths:
+  # --- Auth & Onboarding ---
+  /me:
+    get:
+      tags: [Auth & Onboarding]
+      summary: Get authenticated user profile, preferences, AI provider status, and sync timestamp
+      responses:
+        '200':
+          description: User profile
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UserAccountResponse' }
+    patch:
+      tags: [Auth & Onboarding]
+      summary: Update profile, study preferences, avatar, or AI provider settings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateProfileRequest' }
+      responses:
+        '200':
+          description: Updated profile
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UserAccountResponse' }
+
+  /onboarding/study-plan:
+    post:
+      tags: [Auth & Onboarding]
+      summary: Complete Onboarding Step 1 (display name, daily goal, reminder, timezone)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [displayName, dailyGoalMinutes, reminderTime, timezone]
+              properties:
+                displayName: { type: string, minLength: 1, maxLength: 80 }
+                dailyGoalMinutes: { type: integer, minimum: 1, maximum: 240 }
+                reminderTime: { type: string, pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$' }
+                timezone: { type: string, maxLength: 64 }
+      responses:
+        '200':
+          description: Study plan saved
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UserAccountResponse' }
+
+  /onboarding/first-deck:
+    post:
+      tags: [Auth & Onboarding]
+      summary: Complete Onboarding Step 2 by provisioning a starter deck or empty deck
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [action]
+              properties:
+                action: { type: string, enum: [starter_english, starter_japanese, empty_deck, import_redirect] }
+                deckName: { type: string, maxLength: 100 }
+      responses:
+        '201':
+          description: Initial deck created and onboarding marked complete
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DeckResponse' }
+
+  /auth/email-otp/request:
+    post:
+      tags: [Auth & Onboarding]
+      security: []
+      summary: Request a 6-digit email verification code (optional auth channel)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              properties:
+                email: { type: string, format: email, maxLength: 254 }
+      responses:
+        '202': { description: Code dispatched if email channel enabled and email allowlisted }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /auth/email-otp/verify:
+    post:
+      tags: [Auth & Onboarding]
+      security: []
+      summary: Verify a 6-digit email OTP code (10-minute expiry)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, code]
+              properties:
+                email: { type: string, format: email }
+                code: { type: string, pattern: '^[0-9]{6}$' }
+      responses:
+        '200': { description: Tokens returned }
+        '410': { description: Code expired (`CODE_EXPIRED`) }
+
+  /auth/sessions/register:
+    post:
+      tags: [Auth & Onboarding]
+      summary: Register current device session for multi-device revocation control
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [clientType]
+              properties:
+                clientType: { type: string, enum: [web, ios, android] }
+      responses:
+        '200':
+          description: Device session registered
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  deviceSessionId: { type: string }
+
+  /auth/sessions/revoke-others:
+    post:
+      tags: [Auth & Onboarding]
+      summary: Sign out on all other devices while keeping the current session signed in
+      responses:
+        '200':
+          description: Other device sessions revoked
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  revokedCount: { type: integer }
+
+  # --- Study & Review (Prefetch-First) ---
+  /study/today:
+    get:
+      tags: [Study & Review]
+      summary: Get Study Today dashboard state (primary due deck, resumable session, other decks, or caught-up summary)
+      responses:
+        '200':
+          description: Study dashboard payload
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StudyTodayResponse' }
+
+  /study/sessions:
+    post:
+      tags: [Study & Review]
+      summary: Start a study session and prefetch all ordered cards, templates, FSRS previews, and media URLs
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [mode]
+              properties:
+                mode: { type: string, enum: [deck_review, difficult_practice] }
+                deckId: { type: string }
+                reviewLimit: { type: integer, minimum: 0, maximum: 2000 }
+                newLimit: { type: integer, minimum: 0, maximum: 500 }
+                order: { type: string, enum: [reviews_first, new_first, mixed], default: reviews_first }
+                autoPlayAudio: { type: boolean }
+      responses:
+        '201':
+          description: Preloaded study session bundle
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PreloadedSessionResponse' }
+
+  /study/sessions/{sessionId}:
+    get:
+      tags: [Study & Review]
+      summary: Resume an existing paused/active session with refreshed preloaded card bundle
+      parameters:
+        - { name: sessionId, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: Preloaded session bundle from current cursor
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PreloadedSessionResponse' }
+
+  /study/sessions/{sessionId}/pause:
+    post:
+      tags: [Study & Review]
+      summary: Pause an active session and save elapsed study time
+      parameters:
+        - { name: sessionId, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                studyTimeMs: { type: integer, minimum: 0 }
+      responses:
+        '200': { description: Session paused }
+
+  /study/sessions/{sessionId}/reviews:
+    post:
+      tags: [Study & Review]
+      summary: Submit an idempotent FSRS card rating within a session
+      parameters:
+        - { name: sessionId, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reviewEventId, cardId, rating, durationMs]
+              properties:
+                reviewEventId: { type: string, format: uuid }
+                cardId: { type: string }
+                rating: { type: string, enum: [again, hard, good, easy] }
+                durationMs: { type: integer, minimum: 0, maximum: 600000 }
+      responses:
+        '200':
+          description: Rating applied (or deduplicated if reviewEventId already processed)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ReviewSubmitResponse' }
+
+  /study/sessions/{sessionId}/undo:
+    post:
+      tags: [Study & Review]
+      summary: Undo the immediately preceding rating in the active session (Ctrl+Z)
+      parameters:
+        - { name: sessionId, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: Prior card FSRS state and session cursor restored
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PreloadedSessionResponse' }
+
+  /cards/{cardId}/bookmark:
+    put:
+      tags: [Study & Review]
+      summary: Toggle card bookmark status (shortcut B)
+      parameters:
+        - { name: cardId, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [bookmarked]
+              properties:
+                bookmarked: { type: boolean }
+      responses:
+        '200': { description: Bookmark updated }
+
+  # --- Decks ---
+  /decks:
+    get:
+      tags: [Decks]
+      summary: List active or archived decks with due/new queue counts
+      parameters:
+        - { name: status, in: query, schema: { type: string, enum: [active, archived], default: active } }
+      responses:
+        '200':
+          description: Deck list
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  decks: { type: array, items: { $ref: '#/components/schemas/DeckResponse' } }
+                  totalDecks: { type: integer }
+                  totalCards: { type: integer }
+    post:
+      tags: [Decks]
+      summary: Create a new deck
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, defaultNoteTypeId, fsrsPresetId]
+              properties:
+                name: { type: string, minLength: 1, maxLength: 100 }
+                defaultNoteTypeId: { type: string }
+                fsrsPresetId: { type: string }
+      responses:
+        '201':
+          description: Deck created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DeckResponse' }
+
+  /decks/{deckId}:
+    get:
+      tags: [Decks]
+      summary: Get Deck Details including today queue, 3 recently edited notes, and 7-day forecast
+      parameters:
+        - { name: deckId, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: Deck details
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DeckDetailResponse' }
+    patch:
+      tags: [Decks]
+      summary: Rename deck or update Deck Options (preset, default note type, cover)
+      parameters:
+        - { name: deckId, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: { type: string, minLength: 1, maxLength: 100 }
+                defaultNoteTypeId: { type: string }
+                fsrsPresetId: { type: string }
+                coverMediaId: { type: string, nullable: true }
+      responses:
+        '200':
+          description: Deck updated
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DeckResponse' }
+    delete:
+      tags: [Decks]
+      summary: Soft-delete deck to 30-day Trash
+      parameters:
+        - { name: deckId, in: path, required: true, schema: { type: string } }
+      responses:
+        '200': { description: Deck moved to Trash }
+
+  /decks/{deckId}/archive:
+    post:
+      tags: [Decks]
+      summary: Archive a deck (excludes from study queue, preserves history)
+      parameters:
+        - { name: deckId, in: path, required: true, schema: { type: string } }
+      responses:
+        '200': { description: Deck archived }
+
+  /decks/{deckId}/restore:
+    post:
+      tags: [Decks]
+      summary: Restore an archived deck back to active status
+      parameters:
+        - { name: deckId, in: path, required: true, schema: { type: string } }
+      responses:
+        '200': { description: Deck restored }
+
+  # --- Notes ---
+  /notes:
+    get:
+      tags: [Notes]
+      summary: Browse, search, filter, sort, and paginate notes
+      parameters:
+        - { name: deckId, in: query, schema: { type: string } }
+        - { name: q, in: query, schema: { type: string, maxLength: 120 } }
+        - { name: noteTypeId, in: query, schema: { type: string } }
+        - { name: tag, in: query, schema: { type: string } }
+        - { name: sort, in: query, schema: { type: string, enum: [last_edited, word_asc, next_review], default: last_edited } }
+        - { name: cursor, in: query, schema: { type: string } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
+      responses:
+        '200':
+          description: Paginated notes list
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/NoteListResponse' }
+    post:
+      tags: [Notes]
+      summary: Create a note and generate all linked cards from its NoteType templates/gaps/labels
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpsertNoteRequest' }
+      responses:
+        '201':
+          description: Note created with generated cards count
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/NoteResponse' }
+
+  /notes/{noteId}:
+    get:
+      tags: [Notes]
+      summary: Get full note fields, specialized configs, and linked cards
+      parameters:
+        - { name: noteId, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: Note details
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/NoteResponse' }
+    put:
+      tags: [Notes]
+      summary: Update note fields/configs and reconcile linked cards in place preserving FSRS history
+      parameters:
+        - { name: noteId, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpsertNoteRequest' }
+      responses:
+        '200':
+          description: Note updated
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/NoteResponse' }
+    delete:
+      tags: [Notes]
+      summary: Soft-delete note and linked cards to 30-day Trash
+      parameters:
+        - { name: noteId, in: path, required: true, schema: { type: string } }
+      responses:
+        '200': { description: Note moved to Trash }
+
+  /notes/bulk:
+    post:
+      tags: [Notes]
+      summary: Bulk move deck, add tags, suspend/unsuspend, or move multiple notes to Trash
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [noteIds]
+              properties:
+                noteIds: { type: array, minItems: 1, maxItems: 200, items: { type: string } }
+                moveToDeckId: { type: string }
+                addTags: { type: array, items: { type: string, maxLength: 40 } }
+                suspend: { type: boolean }
+                deleteToTrash: { type: boolean }
+      responses:
+        '200':
+          description: Bulk operation summary
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  affectedNotes: { type: integer }
+                  affectedCards: { type: integer }
+
+  # --- Note Types, Fields & Templates ---
+  /note-types:
+    get:
+      tags: [Note Types & Templates]
+      summary: List all built-in and custom Note Types with field/template counts
+      responses:
+        '200':
+          description: NoteType list
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  noteTypes: { type: array, items: { $ref: '#/components/schemas/NoteType' } }
+    post:
+      tags: [Note Types & Templates]
+      summary: Create a new Note Type from an existing type or blank scaffold
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: { type: string, minLength: 1, maxLength: 80 }
+                cloneFromNoteTypeId: { type: string, nullable: true }
+                createReverseCard: { type: boolean, default: false }
+      responses:
+        '201':
+          description: Created NoteType
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/NoteType' }
+
+  /note-types/{noteTypeId}/fields:
+    post:
+      tags: [Note Types & Templates]
+      summary: Add a new custom field to a Note Type and optionally set value on current note
+      parameters:
+        - { name: noteTypeId, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, type, showOnSide]
+              properties:
+                name: { type: string, minLength: 1, maxLength: 60 }
+                type: { type: string, enum: [text, rich_text, image, audio, number, list] }
+                required: { type: boolean, default: false }
+                hideWhenEmpty: { type: boolean, default: true }
+                showOnTemplateId: { type: string }
+                showOnSide: { type: string, enum: [front, back, none] }
+                currentNoteId: { type: string }
+                currentNoteValue: {}
+      responses:
+        '201':
+          description: Updated NoteType
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/NoteType' }
+    put:
+      tags: [Note Types & Templates]
+      summary: Reorder fields and update field settings for a Note Type
+      parameters:
+        - { name: noteTypeId, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [fields]
+              properties:
+                fields: { type: array, minItems: 1, maxItems: 25, items: { $ref: '#/components/schemas/FieldDefinition' } }
+      responses:
+        '200':
+          description: Updated NoteType with usage counts
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/NoteType' }
+
+  /note-types/{noteTypeId}/fields/{fieldId}:
+    delete:
+      tags: [Note Types & Templates]
+      summary: Delete a custom field from a Note Type, its templates, and stored notes
+      parameters:
+        - { name: noteTypeId, in: path, required: true, schema: { type: string } }
+        - { name: fieldId, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: Field removed
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  affectedNotes: { type: integer }
+                  noteType: { $ref: '#/components/schemas/NoteType' }
+
+  /note-types/{noteTypeId}/templates:
+    post:
+      tags: [Note Types & Templates]
+      summary: Add an additional Card Template to a Note Type and generate cards for existing notes
+      parameters:
+        - { name: noteTypeId, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CardTemplateInput' }
+      responses:
+        '201':
+          description: Updated NoteType
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/NoteType' }
+
+  /note-types/{noteTypeId}/templates/{templateId}:
+    put:
+      tags: [Note Types & Templates]
+      summary: Update Card Template visual blocks, block styles, or sanitized HTML/CSS Mustache code
+      parameters:
+        - { name: noteTypeId, in: path, required: true, schema: { type: string } }
+        - { name: templateId, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CardTemplateInput' }
+      responses:
+        '200':
+          description: Validated and saved template with field diagnostics
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  noteType: { $ref: '#/components/schemas/NoteType' }
+                  missingFields: { type: array, items: { type: string } }
+
+  # --- Import, Export & Full Backup ---
+  /imports/preview:
+    post:
+      tags: [Import & Export]
+      summary: Parse uploaded CSV/TSV content, suggest column mappings, detect duplicates and missing required fields
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [deckId, noteTypeId, filename, content]
+              properties:
+                deckId: { type: string }
+                noteTypeId: { type: string }
+                filename: { type: string, maxLength: 160 }
+                delimiter: { type: string, enum: [auto, comma, tab], default: auto }
+                content: { type: string }
+                columnMapping:
+                  type: object
+                  additionalProperties: { type: string }
+      responses:
+        '200':
+          description: Import validation & mapping preview
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ImportPreviewResponse' }
+
+  /imports/commit:
+    post:
+      tags: [Import & Export]
+      summary: Commit mapped CSV/TSV rows (optionally skipping invalid rows and duplicates)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [deckId, noteTypeId, content, columnMapping]
+              properties:
+                deckId: { type: string }
+                noteTypeId: { type: string }
+                delimiter: { type: string, enum: [auto, comma, tab], default: auto }
+                content: { type: string }
+                columnMapping:
+                  type: object
+                  additionalProperties: { type: string }
+                skipInvalidRows: { type: boolean, default: false }
+                skipDuplicates: { type: boolean, default: true }
+      responses:
+        '201':
+          description: Import summary
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  addedNotes: { type: integer }
+                  addedCards: { type: integer }
+                  skippedDuplicates: { type: array, items: { type: string } }
+                  skippedInvalidRows: { type: integer }
+
+  /decks/{deckId}/export:
+    post:
+      tags: [Import & Export]
+      summary: Generate UTF-8 CSV or ZIP (CSV + R2 media) export stored temporarily in R2
+      parameters:
+        - { name: deckId, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [format, includeMedia]
+              properties:
+                format: { type: string, enum: [csv_utf8] }
+                includeMedia: { type: boolean }
+      responses:
+        '200':
+          description: Short-lived download URL for generated CSV/ZIP
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  downloadUrl: { type: string, format: uri }
+                  filename: { type: string }
+                  expiresAt: { type: string, format: date-time }
+
+  /account/backup:
+    post:
+      tags: [Import & Export]
+      summary: Generate complete portable account backup ZIP (decks, notes, cards, review logs, presets, media)
+      responses:
+        '200':
+          description: Short-lived download URL for full backup archive
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  downloadUrl: { type: string, format: uri }
+                  filename: { type: string }
+                  expiresAt: { type: string, format: date-time }
+
+  # --- Media & Discovery ---
+  /media/presign:
+    post:
+      tags: [Media & Discovery]
+      summary: Obtain a Cloudflare R2 presigned PUT URL for direct client upload (<= 5 MB)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [kind, mimeType, sizeBytes, filename, source]
+              properties:
+                kind: { type: string, enum: [image, audio] }
+                mimeType: { type: string }
+                sizeBytes: { type: integer, minimum: 1, maximum: 5242880 }
+                filename: { type: string, maxLength: 160 }
+                source: { type: string, enum: [upload, mic_record] }
+      responses:
+        '200':
+          description: Presigned upload credentials
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  mediaId: { type: string }
+                  uploadUrl: { type: string, format: uri }
+                  publicUrl: { type: string, format: uri }
+                  expiresAt: { type: string, format: date-time }
+
+  /media/{mediaId}/complete:
+    post:
+      tags: [Media & Discovery]
+      summary: Finalize uploaded media metadata (crop or audio IPA/waveform)
+      parameters:
+        - { name: mediaId, in: path, required: true, schema: { type: string } }
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                cropMeta: { type: object }
+                audioMeta: { type: object }
+      responses:
+        '200':
+          description: Registered MediaAsset
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MediaAsset' }
+
+  /media/search/images:
+    get:
+      tags: [Media & Discovery]
+      summary: Search free stock images matched to note context
+      parameters:
+        - { name: q, in: query, required: true, schema: { type: string, minLength: 1, maxLength: 160 } }
+        - { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+      responses:
+        '200':
+          description: Image search candidates
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  results:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        externalId: { type: string }
+                        thumbUrl: { type: string, format: uri }
+                        fullUrl: { type: string, format: uri }
+                        photographer: { type: string }
+                        sourceName: { type: string }
+                  hasMore: { type: boolean }
+
+  /media/search/images/import:
+    post:
+      tags: [Media & Discovery]
+      summary: Fetch selected stock image, apply optional crop, and store permanently in R2
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [sourceUrl, filename]
+              properties:
+                sourceUrl: { type: string, format: uri }
+                filename: { type: string, maxLength: 160 }
+                cropMeta: { type: object }
+      responses:
+        '201':
+          description: Stored MediaAsset
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MediaAsset' }
+
+  /media/search/audio:
+    get:
+      tags: [Media & Discovery]
+      summary: Search US/UK English or Japanese pronunciations (word or example sentence) with IPA
+      parameters:
+        - { name: q, in: query, required: true, schema: { type: string, minLength: 1, maxLength: 300 } }
+        - { name: lang, in: query, schema: { type: string, enum: [en, ja], default: en } }
+        - { name: scope, in: query, schema: { type: string, enum: [word, sentence], default: word } }
+      responses:
+        '200':
+          description: Audio pronunciation candidates
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  results:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        candidateId: { type: string }
+                        label: { type: string }
+                        accent: { type: string, enum: [us, uk, jp, other] }
+                        ipa: { type: string }
+                        durationMs: { type: integer }
+                        previewUrl: { type: string, format: uri }
+                        source: { type: string, enum: [dictionary, tts] }
+
+  /media/search/audio/import:
+    post:
+      tags: [Media & Discovery]
+      summary: Persist chosen dictionary or TTS audio into R2
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [sourceUrl, filename, accent]
+              properties:
+                sourceUrl: { type: string, format: uri }
+                filename: { type: string, maxLength: 160 }
+                accent: { type: string, enum: [us, uk, jp, other] }
+                ipa: { type: string, maxLength: 64 }
+      responses:
+        '201':
+          description: Stored MediaAsset
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MediaAsset' }
+
+  # --- AI Assist (Workers AI + BYOK Gemini) ---
+  /ai/kanji-distractors:
+    post:
+      tags: [AI Assist]
+      summary: Generate Kanji Builder distractors grouped by target kanji with similarity tags
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [word, reading, meaning, count, similarity]
+              properties:
+                word: { type: string, minLength: 1, maxLength: 8 }
+                reading: { type: string, maxLength: 80 }
+                meaning: { type: string, maxLength: 200 }
+                count: { type: integer, minimum: 1, maximum: 8, default: 5 }
+                similarity: { type: string, enum: [mixed, shape, meaning, radical], default: mixed }
+                pinnedKanji: { type: array, items: { type: string } }
+                providerOverride: { type: string, enum: [workers_ai, gemini_byok] }
+      responses:
+        '200':
+          description: Structured Kanji distractor suggestions
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  providerUsed: { type: string, enum: [workers_ai, gemini_byok] }
+                  targets: { type: array, items: { type: object } }
+                  suggestions: { type: array, items: { type: object } }
+
+  /ai/cloze-choices:
+    post:
+      tags: [AI Assist]
+      summary: Generate Cloze multiple-choice distractors with grammatical rationales and excluded alternatives
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [passage, gapIndex, answer]
+              properties:
+                passage: { type: string, minLength: 1, maxLength: 2000 }
+                gapIndex: { type: integer, minimum: 1, maximum: 20 }
+                answer: { type: string, minLength: 1, maxLength: 200 }
+                hint: { type: string, maxLength: 200 }
+                count: { type: integer, minimum: 1, maximum: 5, default: 3 }
+                providerOverride: { type: string, enum: [workers_ai, gemini_byok] }
+      responses:
+        '200':
+          description: Structured Cloze choices with explanations
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  providerUsed: { type: string, enum: [workers_ai, gemini_byok] }
+                  suggestions:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        text: { type: string }
+                        rationale: { type: string }
+                  excludedNote: { type: string }
+
+  # --- Progress & Analytics ---
+  /progress/summary:
+    get:
+      tags: [Progress & Analytics]
+      summary: Get Progress KPIs, Daily reviews chart, and Explore entry counts
+      parameters:
+        - { name: deckId, in: query, schema: { type: string } }
+        - { name: range, in: query, schema: { type: string, enum: [7d, 30d, 90d], default: 7d } }
+      responses:
+        '200':
+          description: Progress dashboard payload
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ProgressSummaryResponse' }
+
+  /progress/history:
+    get:
+      tags: [Progress & Analytics]
+      summary: Get paginated Review History entries filtered by date/deck
+      parameters:
+        - { name: deckId, in: query, schema: { type: string } }
+        - { name: date, in: query, schema: { type: string, format: date } }
+        - { name: cursor, in: query, schema: { type: string } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 50, default: 20 } }
+      responses:
+        '200': { description: Paginated review log list }
+
+  /progress/upcoming:
+    get:
+      tags: [Progress & Analytics]
+      summary: Get 14-day Upcoming Reviews daily counts and tomorrow's per-deck breakdown
+      parameters:
+        - { name: deckId, in: query, schema: { type: string } }
+        - { name: days, in: query, schema: { type: integer, minimum: 7, maximum: 30, default: 14 } }
+      responses:
+        '200': { description: Upcoming forecast payload }
+
+  /progress/difficult:
+    get:
+      tags: [Progress & Analytics]
+      summary: List cards rated Again today for focused practice
+      parameters:
+        - { name: deckId, in: query, schema: { type: string } }
+      responses:
+        '200': { description: Difficult cards list }
+
+  /progress/cards/{cardId}/timeline:
+    get:
+      tags: [Progress & Analytics]
+      summary: Get full spacing timeline and FSRS preset info for a single card
+      parameters:
+        - { name: cardId, in: path, required: true, schema: { type: string } }
+      responses:
+        '200': { description: Card timeline payload }
+
+  # --- Settings, FSRS Presets & Trash ---
+  /fsrs-presets:
+    get:
+      tags: [Settings & Trash]
+      summary: List all FSRS scheduling presets for the user
+      responses:
+        '200': { description: Preset list }
+    post:
+      tags: [Settings & Trash]
+      summary: Create a new FSRS preset (optionally cloned from an existing preset and assigned to a deck)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, desiredRetention, newCardsPerDay, maxReviewsPerDay, relearningSteps]
+              properties:
+                name: { type: string, minLength: 1, maxLength: 60 }
+                cloneFromPresetId: { type: string }
+                applyToDeckId: { type: string }
+                desiredRetention: { type: number, minimum: 0.70, maximum: 0.99 }
+                newCardsPerDay: { type: integer, minimum: 0, maximum: 500 }
+                maxReviewsPerDay: { type: integer, minimum: 1, maximum: 2000 }
+                relearningSteps: { type: array, minItems: 1, maxItems: 5, items: { type: string } }
+      responses:
+        '201': { description: Preset created }
+
+  /fsrs-presets/{presetId}:
+    put:
+      tags: [Settings & Trash]
+      summary: Update FSRS preset and optionally reschedule existing cards immediately
+      parameters:
+        - { name: presetId, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [desiredRetention, newCardsPerDay, maxReviewsPerDay, relearningSteps]
+              properties:
+                name: { type: string, minLength: 1, maxLength: 60 }
+                desiredRetention: { type: number, minimum: 0.70, maximum: 0.99 }
+                newCardsPerDay: { type: integer, minimum: 0, maximum: 500 }
+                maxReviewsPerDay: { type: integer, minimum: 1, maximum: 2000 }
+                relearningSteps: { type: array, minItems: 1, maxItems: 5, items: { type: string } }
+                applyToExistingNow: { type: boolean, default: false }
+      responses:
+        '200': { description: Preset updated (with rescheduled card count if applied immediately) }
+
+  /trash:
+    get:
+      tags: [Settings & Trash]
+      summary: List soft-deleted notes and decks in Trash with remaining days countdown
+      responses:
+        '200': { description: Trash items list }
+
+  /trash/{entityType}/{id}/restore:
+    post:
+      tags: [Settings & Trash]
+      summary: Restore a soft-deleted note or deck from Trash preserving full FSRS history
+      parameters:
+        - { name: entityType, in: path, required: true, schema: { type: string, enum: [note, deck] } }
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        '200': { description: Item and linked cards restored }
+
+components:
+  securitySchemes:
+    CognitoBearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  responses:
+    Forbidden:
+      description: Unauthorized or email not on allowlist
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+
+  schemas:
+    ErrorResponse:
+      type: object
+      required: [code, message]
+      properties:
+        code: { type: string }
+        message: { type: string }
+        details: { type: object }
+
+    UserAccountResponse:
+      type: object
+      properties:
+        userId: { type: string }
+        email: { type: string }
+        displayName: { type: string }
+        avatarUrl: { type: string, nullable: true }
+        onboardingCompleted: { type: boolean }
+        dailyGoalMinutes: { type: integer }
+        reminderTime: { type: string }
+        reminderEnabled: { type: boolean }
+        timezone: { type: string }
+        interfaceLanguage: { type: string, enum: [en] }
+        autoPlayAudio: { type: boolean }
+        showKeyboardHints: { type: boolean }
+        aiProvider: { type: string, enum: [workers_ai, gemini_byok] }
+        geminiKeyConfigured: { type: boolean }
+        geminiKeyHint: { type: string, nullable: true }
+        lastSyncedAt: { type: string, format: date-time }
+
+    UpdateProfileRequest:
+      type: object
+      properties:
+        displayName: { type: string, minLength: 1, maxLength: 80 }
+        avatarMediaId: { type: string, nullable: true }
+        dailyGoalMinutes: { type: integer, minimum: 1, maximum: 240 }
+        reminderTime: { type: string }
+        reminderEnabled: { type: boolean }
+        timezone: { type: string }
+        autoPlayAudio: { type: boolean }
+        showKeyboardHints: { type: boolean }
+        aiProvider: { type: string, enum: [workers_ai, gemini_byok] }
+        geminiApiKey: { type: string, nullable: true, description: 'Write-only; encrypted at rest; empty string clears stored key' }
+
+    DeckResponse:
+      type: object
+      properties:
+        deckId: { type: string }
+        name: { type: string }
+        coverUrl: { type: string, nullable: true }
+        defaultNoteTypeId: { type: string }
+        fsrsPresetId: { type: string }
+        status: { type: string, enum: [active, archived, trashed] }
+        noteCount: { type: integer }
+        cardCount: { type: integer }
+        dueTodayCount: { type: integer }
+        newTodayCount: { type: integer }
+        estimatedMinutes: { type: integer }
+        nextDueLabel: { type: string }
+        archivedAt: { type: string, format: date-time, nullable: true }
+
+    DeckDetailResponse:
+      allOf:
+        - $ref: '#/components/schemas/DeckResponse'
+        - type: object
+          properties:
+            recentlyEdited: { type: array, items: { $ref: '#/components/schemas/NoteSummary' } }
+            next7Days:
+              type: array
+              items:
+                type: object
+                properties:
+                  date: { type: string, format: date }
+                  dayLabel: { type: string }
+                  count: { type: integer }
+
+    StudyTodayResponse:
+      type: object
+      properties:
+        state: { type: string, enum: [ready, resume, caught_up] }
+        dateLabel: { type: string }
+        resumableSession: { type: object, nullable: true }
+        primaryDeck: { $ref: '#/components/schemas/DeckResponse' }
+        otherDecks: { type: array, items: { $ref: '#/components/schemas/DeckResponse' } }
+        todayStats:
+          type: object
+          properties:
+            reviewed: { type: integer }
+            totalGoalCards: { type: integer }
+            studyTimeMs: { type: integer }
+            currentStreakDays: { type: integer }
+            dueTomorrowCount: { type: integer }
+
+    PreloadedSessionResponse:
+      type: object
+      properties:
+        sessionId: { type: string }
+        mode: { type: string, enum: [deck_review, difficult_practice] }
+        deckId: { type: string, nullable: true }
+        deckName: { type: string }
+        status: { type: string, enum: [active, paused, completed] }
+        currentIndex: { type: integer }
+        reviewedCount: { type: integer }
+        totalCards: { type: integer }
+        studyTimeMs: { type: integer }
+        autoPlayAudio: { type: boolean }
+        canUndo: { type: boolean }
+        cards:
+          type: array
+          items:
+            type: object
+            properties:
+              cardId: { type: string }
+              noteId: { type: string }
+              ordinal: { type: integer }
+              siblingCount: { type: integer }
+              noteTypeKind: { type: string }
+              noteTypeName: { type: string }
+              templateName: { type: string }
+              bookmarked: { type: boolean }
+              fields: { type: object }
+              template: { $ref: '#/components/schemas/CardTemplateInput' }
+              clozePayload: { type: object, nullable: true }
+              occlusionPayload: { type: object, nullable: true }
+              kanjiPayload: { type: object, nullable: true }
+              mediaUrls: { type: array, items: { type: string, format: uri } }
+              intervalPreviews:
+                type: object
+                properties:
+                  again: { $ref: '#/components/schemas/IntervalPreview' }
+                  hard: { $ref: '#/components/schemas/IntervalPreview' }
+                  good: { $ref: '#/components/schemas/IntervalPreview' }
+                  easy: { $ref: '#/components/schemas/IntervalPreview' }
+
+    IntervalPreview:
+      type: object
+      properties:
+        label: { type: string }
+        days: { type: number }
+        dotPosition: { type: integer, minimum: 0, maximum: 14 }
+
+    ReviewSubmitResponse:
+      type: object
+      properties:
+        deduplicated: { type: boolean }
+        reviewedCount: { type: integer }
+        currentIndex: { type: integer }
+        completed: { type: boolean }
+        sessionSummary: { type: object, nullable: true }
+        requeueCard: { type: object, nullable: true }
+
+    NoteSummary:
+      type: object
+      properties:
+        noteId: { type: string }
+        deckId: { type: string }
+        noteTypeId: { type: string }
+        noteTypeName: { type: string }
+        primaryText: { type: string }
+        secondaryText: { type: string }
+        cardCount: { type: integer }
+        nextReviewLabel: { type: string }
+        tags: { type: array, items: { type: string } }
+        suspended: { type: boolean }
+
+    NoteListResponse:
+      type: object
+      properties:
+        notes: { type: array, items: { $ref: '#/components/schemas/NoteSummary' } }
+        totalMatching: { type: integer }
+        nextCursor: { type: string, nullable: true }
+
+    UpsertNoteRequest:
+      type: object
+      required: [deckId, noteTypeId, fields]
+      properties:
+        deckId: { type: string }
+        noteTypeId: { type: string }
+        fields: { type: object }
+        tags: { type: array, items: { type: string } }
+        clozeConfig: { type: object, nullable: true }
+        occlusionConfig: { type: object, nullable: true }
+        kanjiConfig: { type: object, nullable: true }
+
+    NoteResponse:
+      type: object
+      properties:
+        noteId: { type: string }
+        deckId: { type: string }
+        noteTypeId: { type: string }
+        fields: { type: object }
+        tags: { type: array, items: { type: string } }
+        clozeConfig: { type: object, nullable: true }
+        occlusionConfig: { type: object, nullable: true }
+        kanjiConfig: { type: object, nullable: true }
+        cards: { type: array, items: { type: object } }
+        updatedAt: { type: string, format: date-time }
+
+    FieldDefinition:
+      type: object
+      required: [fieldId, name, type, required, hideWhenEmpty, order]
+      properties:
+        fieldId: { type: string }
+        name: { type: string, minLength: 1, maxLength: 60 }
+        type: { type: string, enum: [text, rich_text, image, audio, number, list] }
+        required: { type: boolean }
+        hideWhenEmpty: { type: boolean }
+        order: { type: integer, minimum: 0 }
+        notesWithData: { type: integer }
+        usedOnLabel: { type: string }
+
+    CardTemplateInput:
+      type: object
+      required: [name, frontBlocks, backBlocks]
+      properties:
+        templateId: { type: string }
+        name: { type: string, minLength: 1, maxLength: 80 }
+        frontBlocks: { type: array, items: { type: object } }
+        backBlocks: { type: array, items: { type: object } }
+        frontHtml: { type: string, nullable: true, maxLength: 16384 }
+        backHtml: { type: string, nullable: true, maxLength: 16384 }
+        css: { type: string, nullable: true, maxLength: 16384 }
+        useCustomHtml: { type: boolean, default: false }
+        typeAnswerFieldId: { type: string, nullable: true }
+
+    NoteType:
+      type: object
+      properties:
+        noteTypeId: { type: string }
+        name: { type: string }
+        kind: { type: string }
+        isBuiltIn: { type: boolean }
+        fields: { type: array, items: { $ref: '#/components/schemas/FieldDefinition' } }
+        templates: { type: array, items: { $ref: '#/components/schemas/CardTemplateInput' } }
+
+    ImportPreviewResponse:
+      type: object
+      properties:
+        headers: { type: array, items: { type: string } }
+        sampleRows: { type: array, items: { type: object } }
+        suggestedMapping: { type: object, additionalProperties: { type: string } }
+        newNoteCount: { type: integer }
+        duplicateCount: { type: integer }
+        duplicateSamples: { type: array, items: { type: string } }
+        invalidRows:
+          type: array
+          items:
+            type: object
+            properties:
+              rowNumber: { type: integer }
+              missingField: { type: string }
+              rowSnippet: { type: string }
+
+    MediaAsset:
+      type: object
+      properties:
+        mediaId: { type: string }
+        kind: { type: string, enum: [image, audio] }
+        mimeType: { type: string }
+        sizeBytes: { type: integer }
+        filename: { type: string }
+        publicUrl: { type: string, format: uri }
+        audioMeta: { type: object, nullable: true }
+        cropMeta: { type: object, nullable: true }
+
+    ProgressSummaryResponse:
+      type: object
+      properties:
+        rangeLabel: { type: string }
+        reviews: { type: integer }
+        recallRatePercent: { type: integer }
+        studyTimeMinutes: { type: integer }
+        streakDays: { type: integer }
+        recalledCount: { type: integer }
+        againCount: { type: integer }
+        dailyBars:
+          type: array
+          items:
+            type: object
+            properties:
+              date: { type: string, format: date }
+              label: { type: string }
+              count: { type: integer }
+              isToday: { type: boolean }
+        explore:
+          type: object
+          properties:
+            reviewsTodayCount: { type: integer }
+            dueTomorrowCount: { type: integer }
+            difficultTodayCount: { type: integer }

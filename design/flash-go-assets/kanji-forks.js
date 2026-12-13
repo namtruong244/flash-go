@@ -1,0 +1,2 @@
+/** @schema 2.28 */
+let out=[];for(let i=0;i<3;i++){let x=128+265*i;for(let [a,y,w,h] of [[x,0,1,21],[x-61,20,123,1],[x-61,20,1,22],[x+61,20,1,22]])out.push({type:"rectangle",x:a,y,width:w,height:h,fill:"#6B8977"});}return out;

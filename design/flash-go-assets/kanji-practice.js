@@ -1,0 +1,2 @@
+/** @schema 2.28 */
+const nodes=[];for(let i=0;i<3;i++){for(let j=6;j<150;j+=10){for(let h of [0,1])nodes.push({type:"rectangle",x:i*175+(h?j:79),y:h?79:j,width:h?5:1,height:h?1:5,fill:"#7E9F8B77"})}}return nodes;

@@ -1,0 +1,2 @@
+/** @schema 2.28 */
+const a=[];for(let day=0;day<=17;day++){const x=day*(pencil.width-2)/17;for(let i=0;i<4;i++){if(day===17&&i>0)break;a.push({type:"rectangle",x:x+i*(pencil.width-2)/68,y:0,width:i===0?1.5:1,height:i===0?16:7,fill:"#859D8E"})}}return a;
