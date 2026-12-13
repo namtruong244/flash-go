@@ -306,13 +306,21 @@ func putNote(c *call, nid string, in M) (M, error) {
 	c.s.set("note", nid, n)
 	return noteOut(c, n), nil
 }
+func reachableNote(c *call, n M) bool {
+	if n == nil || str(n, "status") == "trashed" {
+		return false
+	}
+	d := c.s.get("deck", str(n, "deckId"))
+	return d != nil && str(d, "status") != "trashed"
+}
 func findNote(c *call) M {
 	n := c.s.get("note", param(c.r, "noteId"))
-	if str(n, "status") == "trashed" {
+	if !reachableNote(c, n) {
 		return nil
 	}
 	return n
 }
+
 func listNotes(c *call) (any, error) {
 	q := c.r.URL.Query()
 	nought := []M{}
@@ -414,7 +422,7 @@ func bulk(c *call) (any, error) {
 		}
 		seen[key] = true
 		n := c.s.get("note", key)
-		if n == nil || str(n, "status") == "trashed" {
+		if !reachableNote(c, n) {
 			return nil, missing("Note")
 		}
 		if v, ok := c.in["suspend"].(bool); ok {

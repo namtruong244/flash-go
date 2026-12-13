@@ -159,13 +159,45 @@ it('retains the event ID on an offline retry without leaking another user’s qu
   } as const
   box.push(review, done)
   await box.flush()
-  expect(JSON.parse(localStorage.getItem(box.key)!)).toEqual([review])
-  expect(box.snapshot()).toEqual({ count: 1, error: 'offline' })
+  expect(JSON.parse(localStorage.getItem(box.eventKey(review.reviewEventId))!).event).toEqual(review)
+  expect(box.snapshot()).toEqual({ count: 1, error: 'offline', conflict: '' })
   expect(outbox('uid-2').events).toEqual([])
   await box.flush()
   expect(fetch.mock.calls[0][1].body).toEqual(fetch.mock.calls[1][1].body)
   expect(done).toHaveBeenCalledOnce()
-  expect(box.snapshot()).toEqual({ count: 0, error: '' })
+  expect(box.snapshot()).toEqual({ count: 0, error: '', conflict: '' })
+})
+it('migrates the legacy queue and never discards other events after a terminal conflict', async () => {
+  const subject = 'legacy-conflict'
+  const stale = {
+    sessionId: 'older',
+    cardId: 'first-card',
+    reviewEventId: 'stale',
+    durationMs: 10,
+    rating: 'hard',
+  }
+  const pending = { ...stale, sessionId: 'current', cardId: 'second-card', reviewEventId: 'pending' }
+  localStorage.setItem('flash-go.reviews.' + subject, JSON.stringify([stale, pending]))
+  const fetch = vi
+    .fn()
+    .mockResolvedValueOnce(
+      new Response('{"code":"conflict","message":"Session changed."}', { status: 409 }),
+    )
+    .mockResolvedValueOnce(new Response('{"completed":true}'))
+  vi.stubGlobal('fetch', fetch)
+  const box = outbox(subject)
+  expect(box.events).toEqual([stale, pending])
+  expect(localStorage.getItem(box.key)).toBeNull()
+  await box.flush()
+  await box.flush()
+  expect(fetch).toHaveBeenCalledTimes(1)
+  expect(box.snapshot().conflict).toBe('stale')
+  expect(box.discardConflict()).toBe(true)
+  expect(localStorage.getItem(box.eventKey('stale'))).toBeNull()
+  expect(localStorage.getItem(box.eventKey('pending'))).not.toBeNull()
+  await box.flush()
+  expect(fetch.mock.calls[1][0]).toContain('/study/sessions/current/reviews')
+  expect(box.snapshot()).toEqual({ count: 0, error: '', conflict: '' })
 })
 it('rejects incompatible uploads before asking for a signed URL', async () => {
   const fetch = vi.fn()

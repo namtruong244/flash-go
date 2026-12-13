@@ -8,7 +8,7 @@ import { StudyDashboard } from '../features/study/StudyDashboard'
 import { DeckLibraryPage } from '../features/decks/DeckLibraryPage'
 import { DeckDetailPage } from '../features/decks/DeckDetailPage'
 import { useUser } from './AuthProvider'
-import { useOutbox, retryReviews } from '../lib/reviewQueue'
+import { discardConflictingReview, useOutbox, retryReviews } from '../lib/reviewQueue'
 import { useReminder } from '../lib/reminder'
 
 const ReviewRunner = lazy(() => import('../features/study/ReviewRunner'))
@@ -52,7 +52,7 @@ export function AppShell() {
     <>
       <header className="nav">
         <Logo />
-        <nav>
+        <nav aria-label="Primary">
           <NavLink className={path.pathname.startsWith('/review') ? 'active' : ''} to="/">
             Study
           </NavLink>
@@ -86,27 +86,41 @@ export function AppShell() {
           <ProfileMenu />
         </div>
       </header>
-      {queue.error && (
-        <Problem
-          error={queue.error + ' ' + queue.count + ' ratings pending.'}
-          retry={() => retryReviews(user.userId)}
-        />
-      )}
-      <Suspense fallback={<Loading />}>
-        <Routes>
-          <Route path="/" element={<StudyDashboard />} />
-          <Route path="/review/:id" element={<ReviewRunner key={path.pathname} />} />
-          <Route path="/decks" element={<DeckLibraryPage />} />
-          <Route path="/decks/:id" element={<DeckDetailPage key={path.pathname} />} />
-          <Route path="/notes" element={<Notes />} />
-          <Route path="/notes/:id" element={<Editor key={path.pathname + path.search} />} />
-          <Route path="/note-types" element={<NoteTypes />} />
-          <Route path="/note-types/:id" element={<Studio />} />
-          <Route path="/progress/:section?" element={<Progress key={path.pathname} />} />
-          <Route path="/settings/:section?" element={<Settings key={path.pathname} />} />
-          <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
-      </Suspense>
+      <main id="app-content">
+        {queue.conflict ? (
+          <div role="alert" className="error">
+            This rating was rejected because the session changed. Your other pending reviews are kept.
+            <button
+              type="button"
+              onClick={() => {
+                if (discardConflictingReview(user.userId)) window.location.reload()
+              }}
+            >
+              Discard conflicting rating and reload
+            </button>
+          </div>
+        ) : queue.error ? (
+          <Problem
+            error={queue.error + ' ' + queue.count + ' ratings pending.'}
+            retry={() => retryReviews(user.userId)}
+          />
+        ) : null}
+        <Suspense fallback={<Loading />}>
+          <Routes>
+            <Route path="/" element={<StudyDashboard />} />
+            <Route path="/review/:id" element={<ReviewRunner key={path.pathname} />} />
+            <Route path="/decks" element={<DeckLibraryPage />} />
+            <Route path="/decks/:id" element={<DeckDetailPage key={path.pathname} />} />
+            <Route path="/notes" element={<Notes />} />
+            <Route path="/notes/:id" element={<Editor key={path.pathname + path.search} />} />
+            <Route path="/note-types" element={<NoteTypes />} />
+            <Route path="/note-types/:id" element={<Studio />} />
+            <Route path="/progress/:section?" element={<Progress key={path.pathname} />} />
+            <Route path="/settings/:section?" element={<Settings key={path.pathname} />} />
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </Suspense>
+      </main>
     </>
   )
 }

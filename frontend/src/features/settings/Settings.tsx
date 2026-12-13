@@ -391,7 +391,7 @@ export default function Settings() {
           </button>
         </aside>
         <section className="paper pad stack">
-          <h3>{title}</h3>
+          <h2 className="compact-heading">{title}</h2>
           {section === 'study' || section === 'account' ? (
             <Account study={section === 'study'} />
           ) : section === 'trash' ? (

@@ -3,6 +3,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useId,
   useRef,
   useState,
@@ -158,7 +159,9 @@ export function Modal({
 }) {
   const ref = useRef<HTMLDialogElement>(null)
   const id = useId()
-  useEffect(() => {
+  // Close while the dialog is still connected so native focus restoration
+  // can return keyboard users to the control that opened it.
+  useLayoutEffect(() => {
     const el = ref.current!
     el.showModal()
     return () => el.close()
@@ -207,7 +210,7 @@ export function Toggle({
     </label>
   )
 }
-export const art = (n: number) => '/assets/generated-' + n + '.png'
+export const art = (n: number) => '/assets/generated-' + n + '.jpg'
 export const cover = (d: Deck) =>
   mediaUrl(d.coverUrl) ||
   art(
@@ -219,7 +222,15 @@ export const cover = (d: Deck) =>
   )
 export function Steps({ value, total }: { value: number; total: number }) {
   return (
-    <div aria-label={value + ' of ' + total} className="segments">
+    <div
+      className="segments"
+      role="progressbar"
+      aria-label="Session progress"
+      aria-valuemin={0}
+      aria-valuemax={Math.max(1, total)}
+      aria-valuenow={value}
+      aria-valuetext={value + ' of ' + total}
+    >
       {Array.from({ length: Math.min(40, total) }, (_, i) => (
         <i key={i} className={i / Math.min(40, total) < value / total ? 'filled' : ''} />
       ))}

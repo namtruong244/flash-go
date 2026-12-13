@@ -40,7 +40,7 @@ export function BasicCardView({ card, answer }: { card: Card; answer: boolean })
         </span>
         <h1>{reverse ? back : front}</h1>
         {answer ? (
-          <h3>{reverse ? front : back}</h3>
+          <h2 className="basic-answer">{reverse ? front : back}</h2>
         ) : (
           <p>Say the {reverse ? 'word' : 'meaning'} in your own words.</p>
         )}

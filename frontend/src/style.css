@@ -1424,3 +1424,15 @@ td a:hover {
     max-height: 86px;
   }
 }
+
+.local-demo-banner { padding: 6px 12px; background: #182f29; color: #fffef8; text-align: center; font-size: 13px; }
+
+/* Keep hover, disabled and drag feedback, but apply it immediately when
+   requested. Sortable rows use an inline transform transition from dnd-kit. */
+@media (prefers-reduced-motion: reduce) {
+  button,
+  a,
+  .sort-item {
+    transition: none !important;
+  }
+}

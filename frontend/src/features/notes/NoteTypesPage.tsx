@@ -42,7 +42,7 @@ export default function NoteTypes() {
                 <th>Fields</th>
                 <th>Templates</th>
                 <th>Card layout</th>
-                <th />
+                <th>Actions</th>
               </tr>
             </thead>
             <tbody>

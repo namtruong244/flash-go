@@ -262,7 +262,18 @@ export function ImportExportModals({
           </p>
           <small>{preview.duplicateSamples?.join(', ')}</small>
           <div className="row spread">
-            <button onClick={() => show(undefined)}>Change file</button>
+            <button
+              onClick={() => {
+                setFile(undefined)
+                pending.current = null
+                map({})
+                alert(false)
+                show(undefined)
+                a.setError('')
+              }}
+            >
+              Change file
+            </button>
             <Btn disabled={a.busy} onClick={() => process('check')}>
               Import notes
             </Btn>

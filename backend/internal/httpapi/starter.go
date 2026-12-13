@@ -6,10 +6,10 @@ import (
 	"strings"
 )
 
-//go:embed seed-media/hummingbird.png
+//go:embed seed-media/hummingbird.jpg
 var starterImage []byte
 
-const starterImageName = "hummingbird.png"
+const starterImageName = "hummingbird.jpg"
 
 func starterAsset(m M) []byte {
 	if str(m, "source") == "starter_seed" && str(m, "filename") == starterImageName {
@@ -25,8 +25,11 @@ func starterSamples(c *call, did, lang string) error {
 	if public == "" {
 		public = "http://127.0.0.1:5173"
 	}
+	if c.demo != nil {
+		public = c.demo.origin
+	}
 	mid := id()
-	c.s.set("media", mid, M{"mediaId": mid, "kind": "image", "mimeType": "image/png", "sizeBytes": len(starterImage), "filename": starterImageName, "publicUrl": public + "/assets/generated-1.png", "source": "starter_seed", "complete": true, "createdAt": stamp(c.now)})
+	c.s.set("media", mid, M{"mediaId": mid, "kind": "image", "mimeType": "image/jpeg", "sizeBytes": len(starterImage), "filename": starterImageName, "publicUrl": public + "/assets/generated-1.jpg", "source": "starter_seed", "complete": true, "createdAt": stamp(c.now)})
 	pin := func(idx int, text string, ax, ay, bx, by float64) M {
 		return M{"labelIndex": idx, "text": text, "anchorX": ax, "anchorY": ay, "badgeX": bx, "badgeY": by}
 	}

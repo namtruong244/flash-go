@@ -72,7 +72,7 @@ test('A–E: onboarding, study, editing, templates and portable data', async ({ 
     await page.keyboard.press('2')
     await expect(page.getByText(/1 of \d+ reviewed/)).toBeVisible()
     await page.keyboard.press('Escape')
-    await button('Finish later').click()
+    await Promise.all([page.waitForURL((url) => url.pathname === '/'), button('Finish later').click()])
     await expect(button('Resume study')).toBeVisible()
     await page.reload()
     await button('Resume study').click()
@@ -159,15 +159,13 @@ test('A–E: onboarding, study, editing, templates and portable data', async ({ 
     await link('Field test').click()
     await button('Import').click()
     const modal = page.getByRole('dialog')
-    await modal
-      .locator('input[type=file]')
-      .setInputFiles({
-        name: 'birds.csv',
-        mimeType: 'text/csv',
-        buffer: Buffer.from(
-          'Front,Back,Tags\nperch,duplicate,birds\n,No word,invalid\nfledge,,invalid\nwing,cánh,birds\nbeak,mỏ,birds',
-        ),
-      })
+    await modal.locator('input[type=file]').setInputFiles({
+      name: 'birds.csv',
+      mimeType: 'text/csv',
+      buffer: Buffer.from(
+        'Front,Back,Tags\nperch,duplicate,birds\n,No word,invalid\nfledge,,invalid\nwing,cánh,birds\nbeak,mỏ,birds',
+      ),
+    })
     await button('Map columns').click()
     await button('Import notes').click()
     for (const n of [3, 4]) await expect(modal.getByText(new RegExp('Row ' + n + ' · '))).toBeVisible()

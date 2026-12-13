@@ -91,7 +91,7 @@ export function ClozeEditor({
             <input maxLength={200} value={gap.hint} onChange={(e) => patch({ hint: e.target.value })} />
           </Label>
           <div className="row spread">
-            <h3>Multiple choice</h3>
+            <h2 className="compact-heading">Multiple choice</h2>
             <Btn className="compact" icon={Sparkles} onClick={() => show(true)}>
               AI choices
             </Btn>
@@ -219,7 +219,7 @@ export function KanjiEditor({
   return (
     <div className="stack">
       <div className="row spread">
-        <h3>Kanji tiles</h3>
+        <h2 className="compact-heading">Kanji tiles</h2>
         <Btn className="compact" disabled={!config.targetWord} icon={Sparkles} onClick={() => set(true)}>
           AI suggest
         </Btn>

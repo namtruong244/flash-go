@@ -25,6 +25,21 @@ Open **http://localhost:5173** and click **Continue locally**. This mode is loop
 
 Google OAuth, recent media search, R2 upload and AI require provider configuration; local development does not simulate those services. Local exports without R2 are size-limited. Email-code sign-in is optional and disabled by default.
 
+## Try the seeded demo without logging in
+
+Install the frontend dependencies, then run the demo from the repository root:
+
+    (cd frontend && pnpm install --frozen-lockfile)
+    ./scripts/demo.sh
+
+Open **http://127.0.0.1:5173**. It opens directly into a sample account with English and Japanese decks, varied cards, review history, an archived deck and a note in Trash. AI and media search use deterministic fixtures; uploads and app data are held in memory. Restart the demo to reset the data. This mode is loopback-only, cannot use a real database, cannot run on Lambda, and is not included in the deployed frontend.
+
+Run the no-login Playwright suite with the demo servers stopped:
+
+    (cd frontend && pnpm exec playwright install chromium && pnpm test:demo)
+
+See the [seeded demo QA report](docs/demo-qa.md) for findings, fixes and verification boundaries.
+
 ## Verify
 
     (cd backend && go vet ./... && go test -race ./...)

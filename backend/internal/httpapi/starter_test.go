@@ -40,7 +40,7 @@ func TestStarterDecksUseSafeOwnedMediaAndRichCards(t *testing.T) {
 				}
 			}
 			m := snap.all("media")
-			if len(m) != 1 || len(starterAsset(m[0])) < 1024 || !strings.HasSuffix(str(m[0], "publicUrl"), "/assets/generated-1.png") {
+			if len(m) != 1 || len(starterAsset(m[0])) < 1024 || !strings.HasSuffix(str(m[0], "publicUrl"), "/assets/generated-1.jpg") {
 				t.Fatalf("starter image not owned or available")
 			}
 			h.call(http.MethodPost, "/decks/"+h.did+"/export", M{"format": "csv_utf8", "includeMedia": true}, 200)

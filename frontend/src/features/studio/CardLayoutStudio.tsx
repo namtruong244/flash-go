@@ -89,7 +89,7 @@ export function Studio({
   return (
     <section className="paper pad stack">
       <div className="row spread wrap">
-        <h3>Card layout</h3>
+        <h2 className="compact-heading">Card layout</h2>
         <Btn className="compact" tone="plain" icon={null} onClick={() => open('fields')}>
           Manage fields
         </Btn>

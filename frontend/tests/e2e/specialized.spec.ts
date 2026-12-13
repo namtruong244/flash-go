@@ -250,7 +250,7 @@ test('C + F: author and study four specialized kinds; assist, record, and export
     const bytes = await readFile(await zip.path())
     expect(bytes.subarray(0, 2).toString()).toBe('PK')
     expect(bytes.includes(Buffer.from('.csv'))).toBe(true)
-    expect(bytes.includes(Buffer.from('.png'))).toBe(true)
+    expect(bytes.includes(Buffer.from('.jpg'))).toBe(true)
     await button('Close').click()
   })
   await test.step('audio accents and two seconds of synthetic microphone capture into signed upload fixture', async () => {

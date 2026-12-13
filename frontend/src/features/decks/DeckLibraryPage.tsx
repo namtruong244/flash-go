@@ -222,7 +222,7 @@ export function DeckLibraryPage() {
       <div className="deck-grid">
         {decks.map((d) => (
           <article key={d.deckId} className="paper deck-card">
-            <Link to={'/decks/' + d.deckId}>
+            <Link to={'/decks/' + d.deckId} aria-label={'Open deck: ' + d.name}>
               <img alt="" src={cover(d)} />
             </Link>
             <div className="stack">

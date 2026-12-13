@@ -241,7 +241,7 @@ func (d Discovery) Fetch(ctx context.Context, kind, sourceURL string, cropMeta m
 		return nil, "", ErrInvalid
 	}
 	if kind == "image" && len(cropMeta) > 0 {
-		b, err = crop(b, cropMeta)
+		b, err = CropImage(b, cropMeta)
 		if err != nil {
 			return nil, "", err
 		}
@@ -250,7 +250,8 @@ func (d Discovery) Fetch(ctx context.Context, kind, sourceURL string, cropMeta m
 	return b, typ, nil
 }
 
-func crop(b []byte, meta map[string]any) ([]byte, error) {
+// CropImage applies the normalized crop and encodes a bounded JPEG.
+func CropImage(b []byte, meta map[string]any) ([]byte, error) {
 	box, err := cropBox(meta)
 	if err != nil {
 		return nil, err

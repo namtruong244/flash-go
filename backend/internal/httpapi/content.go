@@ -8,6 +8,7 @@ import (
 	"errors"
 	"io"
 	"os"
+	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -284,6 +285,9 @@ func presign(c *call) (any, error) {
 	k := id()
 	u, e := client.Presign(c.r.Context(), c.identity.UserID, k, mime, size)
 	if e != nil {
+		if c.demo != nil {
+			return nil, unavailable("Local demo storage is full. Restart the demo to reset sample uploads.")
+		}
 		return nil, unavailable("Unable to authorize upload.")
 	}
 	m := M{"mediaId": k, "kind": typ, "mimeType": mime, "filename": name, "sizeBytes": size, "publicUrl": u.PublicURL, "objectKey": u.Key, "source": c.in["source"], "createdAt": stamp(c.now), "expiresAt": stamp(u.ExpiresAt), "ttl": u.ExpiresAt.AddDate(0, 0, 1).Unix(), "complete": false}
@@ -327,6 +331,9 @@ func discovery() media.Discovery {
 	return media.Discovery{PexelsKey: os.Getenv("PEXELS_API_KEY"), AccountID: os.Getenv("R2_ACCOUNT_ID"), WorkersToken: os.Getenv("WORKERS_AI_TOKEN"), EnableTTS: os.Getenv("TTS_ENABLED") == "true"}
 }
 func mediaSearch(c *call, kind string) (any, error) {
+	if c.demo != nil {
+		return c.demo.search(kind), nil
+	}
 	q := c.r.URL.Query()
 	d := discovery()
 	var out M
@@ -363,7 +370,23 @@ func mediaImport(c *call, kind string) (any, error) {
 		return nil, bad("Invalid media metadata.")
 	}
 	input := str(c.in, "sourceUrl")
-	b, mime, e := d.Fetch(c.r.Context(), kind, input, obj(c.in["cropMeta"]))
+	var b []byte
+	var mime string
+	if c.demo != nil {
+		if kind == "image" && input == c.demo.imageURL() {
+			b, mime = starterImage, "image/jpeg"
+			if rect := obj(c.in["cropMeta"]); len(rect) > 0 {
+				b, e = media.CropImage(b, rect)
+				mime = "image/jpeg"
+			}
+		} else if kind == "audio" && input == c.demo.audioURL() {
+			b, mime = demoTone(), "audio/wav"
+		} else {
+			return nil, bad("Select a built-in demo media result.")
+		}
+	} else {
+		b, mime, e = d.Fetch(c.r.Context(), kind, input, obj(c.in["cropMeta"]))
+	}
 	if errors.Is(e, media.ErrInvalid) {
 		return nil, bad("Unsupported media source.")
 	}
@@ -372,6 +395,9 @@ func mediaImport(c *call, kind string) (any, error) {
 	}
 	k := id()
 	name := str(c.in, "filename")
+	if c.demo != nil && name != "" {
+		name = strings.TrimSuffix(name, filepath.Ext(name)) + "." + media.Ext(mime)
+	}
 	if e = media.Validate(kind, mime, name, int64(len(b))); e != nil {
 		return nil, bad("Unsupported filename or media.")
 	}
@@ -396,6 +422,9 @@ func mediaImport(c *call, kind string) (any, error) {
 	return visibleMedia(m), nil
 }
 func (s *Server) suggest(c *call, task string) (any, error) {
+	if c.demo != nil {
+		return demoSuggestions(c, task)
+	}
 	p := profile(c)
 	provider := str(c.in, "providerOverride")
 	if provider == "" {

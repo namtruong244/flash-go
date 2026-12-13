@@ -12,7 +12,14 @@ export function useReviewShortcuts(
 ) {
   useLayoutEffect(() => {
     function key(e: KeyboardEvent) {
-      if (e.repeat || e.isComposing || e.altKey || document.querySelector('dialog[open]')) return
+      if (
+        e.defaultPrevented ||
+        e.repeat ||
+        e.isComposing ||
+        e.altKey ||
+        document.querySelector('dialog[open]')
+      )
+        return
       if (e.key === 'Escape') {
         e.preventDefault()
         actions.pause()
@@ -26,6 +33,8 @@ export function useReviewShortcuts(
       }
       if (e.ctrlKey || e.metaKey) return
       if (e.code === 'Space') {
+        // Native controls must keep their keyboard activation behaviour.
+        if ((e.target as Element)?.closest?.('button,a[href],[role=button],audio,video')) return
         e.preventDefault()
         actions.toggle()
       } else if (e.key.toLowerCase() === 'b') actions.bookmark()

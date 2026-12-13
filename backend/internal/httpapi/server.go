@@ -57,6 +57,11 @@ func load(records []store.Record) (*state, error) {
 		if err := json.Unmarshal(r.Data, &v); err != nil || v == nil {
 			return nil, errors.New("invalid stored record")
 		}
+		if r.Kind == "media" && str(v, "source") == "starter_seed" && str(v, "filename") == "hummingbird.png" {
+			v["filename"] = starterImageName
+			v["mimeType"] = "image/jpeg"
+			v["publicUrl"] = strings.TrimSuffix(str(v, "publicUrl"), "/assets/generated-1.png") + "/assets/generated-1.jpg"
+		}
 		s.set(r.Kind, r.ID, v)
 		s.old[r.Kind+"\x00"+r.ID] = r
 	}
@@ -224,6 +229,7 @@ type Server struct {
 	key      []byte
 	now      func() time.Time
 	media    func() (MediaStore, error)
+	demo     *demoStore
 }
 type call struct {
 	s        *state
@@ -233,6 +239,7 @@ type call struct {
 	now      time.Time
 	dev      bool
 	media    func() (MediaStore, error)
+	demo     *demoStore
 }
 type endpoint func(*call) (any, error)
 
@@ -240,6 +247,9 @@ func New(repo store.Repository, verifier *auth.Verifier, dev bool, origin string
 	return &Server{repo: repo, verifier: verifier, dev: dev, origin: origin, key: key, now: time.Now, media: r2FromEnv}
 }
 func FromEnv(ctx context.Context, lambda bool) (*Server, error) {
+	if os.Getenv("FLASH_GO_DEMO") == "1" {
+		return demoFromEnv(ctx, lambda)
+	}
 	if e := auth.LoadParameters(ctx); e != nil {
 		return nil, e
 	}
@@ -328,7 +338,7 @@ func (s *Server) handle(status int, f endpoint) http.HandlerFunc {
 					return
 				}
 			}
-			data, e := f(&call{s: st, r: r, in: in, identity: ident, now: now, dev: s.dev, media: s.media})
+			data, e := f(&call{s: st, r: r, in: in, identity: ident, now: now, dev: s.dev, media: s.media, demo: s.demo})
 			if e != nil {
 				fail(w, e)
 				return
@@ -390,6 +400,9 @@ func (s *Server) Router() http.Handler {
 		fail(w, problem{"method_not_allowed", 405, "Method not allowed."})
 	})
 	r.Route("/v1", func(r chi.Router) {
+		if s.demo != nil {
+			s.demo.routes(r)
+		}
 		s.coreRoutes(r)
 		s.reviewRoutes(r)
 		s.editorRoutes(r)

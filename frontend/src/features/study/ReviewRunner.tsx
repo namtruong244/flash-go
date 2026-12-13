@@ -47,6 +47,7 @@ function Run({ initial }: { initial: Bundle }) {
     [summary, finish] = useState<Summary | undefined>(s.sessionSummary)
   const started = useRef(performance.now()),
     media = useRef<HTMLAudioElement | null>(null),
+    lastQueued = useRef<string | null>(null),
     preloaded = useRef<ReturnType<typeof preload>>([])
   const user = useUser(),
     a = useAction(),
@@ -79,7 +80,7 @@ function Run({ initial }: { initial: Bundle }) {
     }
   }
   function toggle() {
-    show(!answer)
+    show((previous) => !previous)
   }
   function bookmark() {
     void a.run(async () => {
@@ -103,11 +104,15 @@ function Run({ initial }: { initial: Bundle }) {
       }
       const updated = await api<Bundle>(key + '/undo', 'POST')
       set(updated)
+      lastQueued.current = null
       show(false)
     })
   }
   function rate(i: number) {
     if (!answer || !card || a.busy || sync.error) return
+    const lock = card.cardId + ':' + idx
+    if (lastQueued.current === lock) return
+    lastQueued.current = lock
     const durationMs = Math.max(0, Math.min(600000, Math.round(performance.now() - started.current)))
     try {
       box.push(
@@ -134,6 +139,7 @@ function Run({ initial }: { initial: Bundle }) {
       show(false)
       a.setError('')
     } catch {
+      lastQueued.current = null
       a.setError('Cannot save a review in this browser. Check available storage.')
     }
   }
@@ -151,16 +157,18 @@ function Run({ initial }: { initial: Bundle }) {
   if (!card)
     return (
       <div className="paper pad section-title">
-        <h3>{sync.count ? 'Saving your reviews…' : 'No remaining cards.'}</h3>
+        <h1 className="compact-heading">
+          {sync.count ? 'Saving your reviews…' : 'No remaining cards.'}
+        </h1>
         <Link to="/">Back to Study →</Link>
       </div>
     )
   return (
     <>
       <div className="row spread session-info">
-        <h3>
+        <strong className="compact-heading">
           <Layers size={20} /> {s.deckName}
-        </h3>
+        </strong>
         <small>
           {card.templateName} · {card.ordinal} of {card.siblingCount}{' '}
           {card.siblingCount === 1 ? 'card' : 'cards'}
@@ -225,7 +233,7 @@ function Run({ initial }: { initial: Bundle }) {
       ) : (
         <>
           <div className="row spread">
-            <h3>How well did you remember?</h3>
+            <h2 className="compact-heading">How well did you remember?</h2>
             <small>FSRS · Next review</small>
           </div>
           <div className="ratings">

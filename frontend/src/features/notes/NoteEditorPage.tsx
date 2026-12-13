@@ -187,7 +187,7 @@ function Editor({ type, deckId, note }: { type: NoteType; deckId: string; note?:
     <div className="authoring">
       <section className="paper pad stack">
         <div className="row spread">
-          <h3>{note ? 'Edit note' : 'New note'}</h3>
+          <h1 className="compact-heading">{note ? 'Edit note' : 'New note'}</h1>
           <span className="tag">{type.name}</span>
         </div>
         <form

@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { api, queryClient, tokenKey, deviceKey, useApi, base } from '../api/client'
 import type { User } from '../api/models'
 import { Loading, Problem, Logo } from '../design-system'
@@ -12,6 +12,7 @@ export const local =
   !domain &&
   ['127.0.0.1', 'localhost', '[::1]'].includes(location.hostname) &&
   base === '/v1'
+const demo = local && import.meta.env.VITE_DEMO_MODE === '1'
 const Session = createContext<User | null>(null)
 export const useUser = () => useContext(Session)!
 export function signOut(expired = false) {
@@ -76,9 +77,10 @@ async function callback() {
   return (await res.json()).access_token
 }
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [active, setActive] = useState(Boolean(sessionStorage.getItem(tokenKey)))
+  const [active, setActive] = useState(!demo && Boolean(sessionStorage.getItem(tokenKey)))
   const [error, setError] = useState(sessionStorage.getItem('flash-go.expired') || '')
-  const [loading, setLoading] = useState(location.pathname === '/auth/callback')
+  const [loading, setLoading] = useState(demo || location.pathname === '/auth/callback')
+  const startedDemo = useRef(false)
   const user = useApi<User>('/me', active)
   async function login(token: string, hosted = false) {
     if (!token || (!local && token === 'dev')) throw Error('Invalid sign-in response.')
@@ -101,7 +103,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     sessionStorage.removeItem('flash-go.expired')
     const expire = () => signOut(true)
     window.addEventListener('session-expired', expire)
-    if (location.pathname === '/auth/callback') {
+    if (demo && !startedDemo.current) {
+      startedDemo.current = true
+      void api<{ seeded: boolean; browserKey: string }>('/demo/status')
+        .then((payload) => {
+          if (!payload.seeded || !payload.browserKey) throw Error('Demo data is unavailable.')
+          sessionStorage.setItem('flash-go.demo-key', payload.browserKey)
+          return login('dev')
+        })
+        .catch(() => setError('The local demo API is unavailable. Start Flash Go with scripts/demo.sh.'))
+        .finally(() => setLoading(false))
+    } else if (!demo && location.pathname === '/auth/callback') {
       const token = callback()
       window.history.replaceState(null, '', '/')
       void token
@@ -112,6 +124,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => window.removeEventListener('session-expired', expire)
   }, [])
   if (loading || (active && user.isLoading)) return <Loading />
+  if (!active && demo)
+    return (
+      <>
+        <Logo />
+        <Problem
+          error={new Error(error || 'Demo data is unavailable.')}
+          retry={() => location.reload()}
+        />
+      </>
+    )
   if (!active) return <Welcome error={error} login={login} />
   if (!user.data)
     return (
@@ -123,6 +145,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     )
   return (
     <Session.Provider value={user.data}>
+      {demo && (
+        <div className="local-demo-banner" role="status">
+          Local demo · sample data · AI and media use fixtures
+        </div>
+      )}
       {user.data.onboardingCompleted ? children : <Onboarding />}
     </Session.Provider>
   )
