@@ -230,3 +230,169 @@
   max-width: min(24rem, 82vw);
   text-overflow: ellipsis;
 }
+
+/* Pencil W5pAv. Keep the drawer inside the narrow layout as well. */
+.profile .popover {
+  top: calc(100% + 16px);
+  width: min(359px, 92vw);
+  padding: 25px 28px;
+  gap: 0;
+}
+
+.profile .popover strong {
+  font-size: 22px;
+}
+
+.profile .popover small {
+  margin-top: 4px;
+}
+
+.profile .popover hr {
+  margin: 16px 0 6px;
+}
+
+.profile .popover > a,
+.profile .popover > button {
+  min-height: 52px;
+  padding: 6px 0;
+  text-align: left;
+}
+
+.profile .popover > a + hr {
+  margin-top: 8px;
+}
+
+/* Pencil desktop layouts M0pyC, Z53jmV, IM2Sm. The numbers describe the
+   1440 × 960 reference, not an absolute grid for tablet and mobile. Use
+   minimums and flexible columns so translated/long labels don't get clipped. */
+@media (min-width: 1280px) {
+  .profile .popover {
+    min-height: 372px;
+  }
+
+  .page-head:has(~ .hero) {
+    margin-bottom: 39px;
+  }
+
+  .hero {
+    grid-template-columns: minmax(0, 581fr) minmax(0, 715fr);
+  }
+
+  .hero > .stack {
+    min-height: 423px;
+    padding-bottom: 51px;
+  }
+
+  .hero .row {
+    gap: 14px;
+  }
+
+  .hero .row > .btn {
+    flex: 0 1 227px;
+  }
+
+  .hero .row > .btn + .btn {
+    flex-basis: 202px;
+  }
+
+  .section-title + .two:has(.mini) {
+    gap: 20px;
+  }
+
+  .section-title + .two .mini img {
+    width: min(153px, 26%);
+  }
+
+  .deck-grid {
+    margin-top: 48px;
+  }
+
+  .deck-card {
+    min-height: 505px;
+  }
+
+  .deck-card > .stack {
+    gap: 19px;
+    padding-bottom: 27px;
+  }
+
+  .deck-card > .stack > .row:first-child {
+    min-height: 28px;
+  }
+
+  .deck-card > .stack > h2 {
+    font-size: clamp(32px, 2.78vw, 40px);
+    margin-top: 6px;
+  }
+
+  .deck-grid ~ .tools {
+    min-height: 102px;
+  }
+
+  .deck-grid ~ .tools > * {
+    padding: 14px 39px 14px 33px;
+    min-height: 58px;
+    font-size: 19px;
+  }
+}
+
+/* Pencil E3X1Q and the other graded faces use ink for all four actions.
+   The summary's noninteractive rating tiles keep their existing colors. */
+.review ~ .ratings {
+  gap: 12px;
+}
+
+.review ~ .ratings > button {
+  color: var(--paper);
+  background: var(--ink);
+  border-radius: 13px;
+}
+
+.review ~ .ratings > button:enabled:hover {
+  color: var(--paper);
+  background: #26473d;
+  outline: 0;
+}
+
+.review ~ .ratings > button:enabled:focus-visible {
+  outline: 3px solid #528362;
+  outline-offset: 3px;
+}
+
+.review ~ .ratings > button > div:first-child {
+  font-size: 20px;
+}
+
+.review ~ .ratings > button > div + div {
+  color: #cde990;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.review ~ .ratings kbd {
+  color: var(--paper);
+  border-color: #75928a;
+  background: transparent;
+  box-shadow: none;
+}
+
+.review ~ .ratings .dots i {
+  background: #75928a;
+}
+
+.review ~ .ratings .dots .here {
+  background: #cde990;
+}
+
+@media (min-width: 1081px) and (min-height: 821px) {
+  .review ~ .ratings > button {
+    min-height: 108px;
+    padding-block: 17px;
+  }
+}
+
+@media (max-width: 760px) {
+  .review ~ .ratings > button > div:first-child {
+    font-size: 18px;
+  }
+}
