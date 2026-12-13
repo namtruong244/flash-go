@@ -1,0 +1,182 @@
+/* The dashboard has two compositions: a queue with other decks and
+   tomorrow's overview with today's record. Scope to these, not Review. */
+.study-panel.hero h2,
+.study-panel + .stats h2,
+.page-head:has(~ .study-panel) h1,
+.modal:has(> .session-options) h2 {
+  letter-spacing: -0.032em;
+}
+.study-panel .tag,
+.study-panel .eyebrow,
+.modal:has(> .session-options) .eyebrow,
+.page-head:has(~ .study-panel) .eyebrow {
+  letter-spacing: 0.35px;
+}
+.study-panel .tag {
+  min-width: 110px;
+  font-size: 13px;
+  line-height: 19px;
+}
+.study-panel.hero > .stack h2.long-title {
+  font-size: clamp(34px, 3.67vw, 53px);
+}
+.study-panel + .section-title h3 {
+  font-size: 23px;
+  letter-spacing: -0.4px;
+}
+.study-panel ~ .two .mini h3 {
+  letter-spacing: -0.4px;
+}
+.study-panel ~ .two .mini small {
+  font-size: 16px;
+  margin-top: 11px;
+}
+.study-panel + .stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  overflow-wrap: anywhere;
+}
+.modal:has(> .session-options) p {
+  font-size: 16px;
+  overflow-wrap: anywhere;
+}
+.session-options.stack .row {
+  gap: 22px;
+}
+.session-options.stack select {
+  width: 100%;
+}
+.session-options.stack .spread {
+  flex-wrap: wrap;
+}
+.session-options.stack .btn {
+  gap: 12px;
+}
+@media (min-width: 1280px) {
+  .page-head:has(~ .study-panel) > .row {
+    margin-bottom: 12px;
+  }
+  .page-head:has(~ .study-panel) > .row > .btn {
+    width: 180px;
+  }
+  .page-head:has(~ .study-panel.caught-up) {
+    margin-bottom: 35px;
+  }
+  .page-head:has(~ .caught-up) > .row > .btn {
+    width: 212px;
+  }
+  .study-panel.hero > .stack {
+    justify-content: flex-start;
+    padding: 35px 36px 51px;
+    gap: 0;
+  }
+  .study-panel.hero h2 {
+    font-size: clamp(50px, 3.96vw, 57px);
+    line-height: 66px;
+    margin: 45px 0 18px -3px;
+  }
+  .study-panel.hero p {
+    font-size: clamp(18px, 1.39vw, 20px);
+    line-height: 30px;
+  }
+  .study-panel.hero .segments {
+    margin: 30px 10px 49px 1px;
+  }
+  .study-panel + .section-title {
+    margin: 43px 0 22px;
+  }
+  .study-panel.hero.caught-up {
+    grid-template-columns: minmax(0, 608fr) minmax(0, 688fr);
+  }
+  .study-panel.caught-up > .stack {
+    padding: 47px 39px 54px;
+  }
+  .study-panel.caught-up .eyebrow {
+    line-height: 19px;
+  }
+  .study-panel.caught-up h2 {
+    margin: 48px 0 21px -3px;
+    font-size: clamp(48px, 3.82vw, 55px);
+  }
+  .study-panel.caught-up p {
+    font-size: 17px;
+    line-height: 26px;
+  }
+  .study-panel.caught-up .segments {
+    height: 17px;
+    margin: 42px 17px 50px 1px;
+  }
+  .study-panel.caught-up .row {
+    gap: 16px;
+  }
+  .study-panel.caught-up .row > .btn {
+    flex: 0 1 162px;
+  }
+  .study-panel.caught-up .row > .btn + .btn {
+    flex: 0 1 193px;
+  }
+  .study-panel + .stats {
+    margin-top: 30px;
+    min-height: 163px;
+    gap: 12px;
+    padding: 34px 12px 34px 34px;
+    align-items: start;
+  }
+  .study-panel + .stats h2 {
+    font-size: 42px;
+  }
+  .study-panel + .stats small {
+    margin-top: 12px;
+    font-size: 16px;
+  }
+}
+@media (min-width: 761px) {
+  .modal:has(> .session-options) {
+    padding: 32px 35px 38px;
+    gap: 0;
+  }
+  .modal:has(> .session-options) h2 {
+    font-size: 39px;
+    line-height: 46px;
+  }
+  .modal:has(> .session-options) p {
+    margin: 12px 0 32px;
+  }
+  .session-options.stack {
+    gap: 0;
+  }
+  .session-options .eyebrow {
+    line-height: 18px;
+  }
+  .session-options.stack > .field {
+    margin-top: 34px;
+  }
+  .session-options.stack .toggle {
+    margin: 44px 5px 66px 0;
+    letter-spacing: -0.4px;
+  }
+  .session-options.stack .plain {
+    width: 144px;
+  }
+  .session-options.stack .ink {
+    width: 213px;
+  }
+}
+@media (max-width: 1100px) {
+  .study-panel + .stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 520px) {
+  .session-options.stack .row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+  .study-panel + .stats {
+    padding: 18px;
+  }
+  .study-panel + .stats h2 {
+    font-size: 22px;
+  }
+}

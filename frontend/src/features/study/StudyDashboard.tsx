@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { Plus, Play, SlidersHorizontal, ChevronRight } from 'lucide-react'
+import { Plus, Play, SlidersHorizontal, ChevronRight, ChartColumn, Layers } from 'lucide-react'
 import { api, useApi, queryClient } from '../../api/client'
 import type { Deck, Session, SessionOptions, Today } from '../../api/models'
 import {
@@ -18,6 +18,8 @@ import {
 } from '../../design-system'
 import { useUser } from '../../app/AuthProvider'
 import { outbox } from '../../lib/reviewQueue'
+import './StudyDashboard.css'
+
 export const due = (d: Deck) => (d.dueTodayCount || 0) + (d.newTodayCount || 0)
 export const elapsed = (ms: number) => Math.floor(ms / 60000) + 'm ' + Math.floor((ms / 1000) % 60) + 's'
 export function sessionProgress(s: Pick<Session, 'reviewedCount' | 'currentIndex' | 'totalCards'>) {
@@ -59,20 +61,47 @@ export function useStudy() {
   }
   return { ...a, start }
 }
+function Limit({
+  value,
+  change,
+  max,
+  type,
+}: {
+  value: number
+  change: (n: number) => void
+  max: number
+  type: 'due' | 'new'
+}) {
+  return (
+    <Label label={type === 'due' ? 'Reviews' : 'New cards'}>
+      <select
+        aria-label={type === 'due' ? 'Reviews' : 'New cards'}
+        value={value}
+        onChange={(e) => change(+e.target.value)}
+      >
+        {Array.from({ length: Math.max(value, max) + 1 }, (_, i) => (
+          <option key={i} value={i}>
+            {i} {type} {i === 1 ? 'card' : 'cards'}
+          </option>
+        ))}
+      </select>
+    </Label>
+  )
+}
 function Options({ deck, onClose }: { deck: Deck; onClose: () => void }) {
   const user = useUser(),
     study = useStudy()
   const [reviews, setReviews] = useState(deck.dueTodayCount),
     [newCount, setNew] = useState(deck.newTodayCount),
-    [order, setOrder] = useState<SessionOptions['order']>('reviews_first'),
+    [order, setOrder] = useState<SessionOptions['order']>('mixed'),
     [auto, setAuto] = useState(user.autoPlayAudio)
   return (
     <Modal title="Session options" onClose={onClose}>
       <p>
-        {deck.name} · About {deck.estimatedMinutes} minutes
+        {deck.name} · About {Math.ceil((reviews + newCount) / 6)} min
       </p>
       <form
-        className="stack"
+        className="stack session-options"
         onSubmit={(e) => {
           e.preventDefault()
           void study.start(deck.deckId, {
@@ -84,26 +113,8 @@ function Options({ deck, onClose }: { deck: Deck; onClose: () => void }) {
         }}
       >
         <div className="row">
-          <Label label="Reviews">
-            <input
-              required
-              type="number"
-              min="0"
-              max="2000"
-              value={reviews}
-              onChange={(e) => setReviews(+e.target.value)}
-            />
-          </Label>
-          <Label label="New cards">
-            <input
-              type="number"
-              min="0"
-              max="500"
-              required
-              value={newCount}
-              onChange={(e) => setNew(+e.target.value)}
-            />
-          </Label>
+          <Limit type="due" value={reviews} change={setReviews} max={Math.min(2000, deck.cardCount)} />
+          <Limit type="new" value={newCount} change={setNew} max={Math.min(500, deck.cardCount)} />
         </div>
         <Label label="Order">
           <select value={order} onChange={(e) => setOrder(e.target.value as SessionOptions['order'])}>
@@ -118,8 +129,8 @@ function Options({ deck, onClose }: { deck: Deck; onClose: () => void }) {
           <Btn tone="plain" icon={null} onClick={onClose}>
             Cancel
           </Btn>
-          <Btn type="submit" disabled={study.busy || reviews + newCount === 0}>
-            Start {reviews + newCount} cards
+          <Btn type="submit" icon={Play} disabled={study.busy || reviews + newCount === 0}>
+            Start {reviews + newCount} {reviews + newCount === 1 ? 'card' : 'cards'}
           </Btn>
         </div>
       </form>
@@ -139,7 +150,7 @@ export function StudyDashboard() {
   const count = resume ? resume.totalCards - resume.currentIndex : d ? due(d) : 0
   const add = () => navigate(d ? '/notes/new?deck=' + d.deckId : '/decks')
   const headline = resume
-    ? 'Ready to pick up where you left off?'
+    ? 'Pick up where you left off.'
     : done
       ? 'You’re caught up.'
       : 'Ready for your next ' + count + ' ' + (count === 1 ? 'card?' : 'cards?')
@@ -147,7 +158,7 @@ export function StudyDashboard() {
     <>
       <Head
         label={
-          q.data.dateLabel ||
+          q.data.dateLabel?.replace(', ', '   /   ') ||
           new Date().toLocaleDateString('en-GB', {
             weekday: 'long',
             day: 'numeric',
@@ -158,40 +169,58 @@ export function StudyDashboard() {
         title={headline}
       >
         <Btn
-          tone="plain"
-          icon={done ? undefined : Plus}
+          tone={done ? 'ink' : 'plain'}
+          icon={done ? ChartColumn : Plus}
           onClick={done ? () => navigate('/progress') : add}
         >
           {done ? 'View progress' : 'Add note'}
         </Btn>
       </Head>
       <Problem error={study.error} />
-      <section className="hero paper">
+      <section className={'hero paper study-panel' + (done ? ' caught-up' : '')}>
         <div className="stack">
-          <span className="tag">
-            {resume ? 'Resume study' : done ? 'Up next   /   Tomorrow' : 'Due today'}
-          </span>
-          <h2>{resume?.deckName || d?.name || 'Your first deck'}</h2>
+          {done ? (
+            <span className="eyebrow">Up next / Tomorrow</span>
+          ) : (
+            <span className="tag">Due today</span>
+          )}
+          <h2 className={(resume?.deckName || d?.name || '').length > 16 ? 'long-title' : ''}>
+            {resume?.deckName || d?.name || 'Your first deck'}
+          </h2>
           <p>
-            {resume
-              ? sessionProgress(resume)
-              : done
-                ? (stats?.dueTomorrowCount || 0) + ' cards due tomorrow.'
-                : d && (
-                    <>
-                      {d.dueTodayCount} reviews · {d.newTodayCount} new cards · About{' '}
-                      {d.estimatedMinutes} min
-                    </>
-                  )}
+            {resume ? (
+              <>
+                {sessionProgress(resume)} · About {Math.ceil(count / 6)} min left
+              </>
+            ) : done ? (
+              (stats?.dueTomorrowCount || 0) +
+              (stats?.dueTomorrowCount === 1 ? ' card' : ' cards') +
+              ' due tomorrow.'
+            ) : (
+              d && (
+                <>
+                  {d.dueTodayCount} reviews · {d.newTodayCount} new cards · About {d.estimatedMinutes}{' '}
+                  min
+                </>
+              )
+            )}
           </p>
-          {!done && <Steps value={resume?.currentIndex || 0} total={resume?.totalCards || count} />}
+          {done ? (
+            <div className="segments completed" aria-hidden="true">
+              {Array.from({ length: 20 }, (_, i) => (
+                <i className="filled" key={i} />
+              ))}
+            </div>
+          ) : (
+            <Steps value={resume?.currentIndex || 0} total={resume?.totalCards || count} />
+          )}
           <div className="row wrap">
             {done ? (
               <>
                 <Btn onClick={add} icon={Plus}>
                   {d ? 'Add note' : 'Create deck'}
                 </Btn>
-                <Btn tone="plain" onClick={() => navigate('/decks')}>
+                <Btn tone="plain" icon={Layers} onClick={() => navigate('/decks')}>
                   Browse decks
                 </Btn>
               </>
@@ -204,11 +233,9 @@ export function StudyDashboard() {
                 >
                   {resume ? 'Resume study' : 'Start review'}
                 </Btn>
-                {!resume && (
-                  <Btn tone="plain" icon={SlidersHorizontal} onClick={() => set(true)}>
-                    Session options
-                  </Btn>
-                )}
+                <Btn tone="plain" icon={SlidersHorizontal} onClick={() => set(true)}>
+                  Session options
+                </Btn>
               </>
             )}
           </div>
@@ -218,10 +245,16 @@ export function StudyDashboard() {
       {done && stats && (
         <div className="paper stats">
           {[
-            [stats.reviewed, 'Reviews'],
+            [stats.reviewed + ' / ' + stats.totalGoalCards, 'Cards reviewed'],
             [elapsed(stats.studyTimeMs || 0), 'Time studied'],
-            [stats.currentStreakDays, 'Current streak'],
-            [stats.dueTomorrowCount, 'Due tomorrow'],
+            [
+              stats.currentStreakDays + (stats.currentStreakDays === 1 ? ' day' : ' days'),
+              'Current streak',
+            ],
+            [
+              stats.dueTomorrowCount + (stats.dueTomorrowCount === 1 ? ' card' : ' cards'),
+              'Due tomorrow',
+            ],
           ].map(([n, label]) => (
             <div key={label}>
               <h2>{n}</h2>
@@ -230,30 +263,59 @@ export function StudyDashboard() {
           ))}
         </div>
       )}
-      <div className="row spread section-title">
-        <h3>{otherDecks?.length ? 'Other decks' : 'Your library'}</h3>
-        <Link to="/decks">View all decks →</Link>
-      </div>
-      <div className="two">
-        {!otherDecks?.length && (
-          <p>
-            <Link to="/decks">Create or import another deck →</Link>
-          </p>
-        )}
-        {(otherDecks || []).map((deck) => (
-          <Link key={deck.deckId} to={'/decks/' + deck.deckId} className="row paper mini">
-            <img src={cover(deck)} alt="" />
-            <div className="grow">
-              <h3>{deck.name}</h3>
-              <small>
-                {deck.nextDueLabel || due(deck) + ' due'} · {deck.cardCount} cards
-              </small>
+      {!done && (
+        <>
+          <div className="row spread section-title">
+            <h3>{otherDecks?.length ? 'Other decks' : 'Your library'}</h3>
+            <Link to="/decks">View all decks →</Link>
+          </div>
+          <div className="two">
+            {!otherDecks?.length && (
+              <p>
+                <Link to="/decks">Create or import another deck →</Link>
+              </p>
+            )}
+            {(otherDecks || []).map((deck) => (
+              <Link key={deck.deckId} to={'/decks/' + deck.deckId} className="row paper mini">
+                <img src={cover(deck)} alt="" />
+                <div className="grow">
+                  <h3>{deck.name}</h3>
+                  <small>
+                    {deck.nextDueLabel || due(deck) + ' due'} · {deck.cardCount} cards
+                  </small>
+                </div>
+                <ChevronRight size={20} />
+              </Link>
+            ))}
+          </div>
+        </>
+      )}
+      {options &&
+        (resume ? (
+          <Modal title="Session options" onClose={() => set(false)}>
+            <p>
+              {resume.deckName} · {sessionProgress(resume)}
+            </p>
+            <p>
+              Your queue is saved. You can change the order and card limits when starting a new session.
+            </p>
+            <Problem error={study.error} />
+            <div className="row spread wrap">
+              <Btn tone="plain" icon={null} onClick={() => set(false)}>
+                Cancel
+              </Btn>
+              <Btn
+                icon={Play}
+                onClick={() => study.start(d?.deckId, {}, resume.sessionId)}
+                disabled={study.busy}
+              >
+                Resume study
+              </Btn>
             </div>
-            <ChevronRight />
-          </Link>
+          </Modal>
+        ) : (
+          d && <Options deck={d} onClose={() => set(false)} />
         ))}
-      </div>
-      {options && d && <Options deck={d} onClose={() => set(false)} />}
     </>
   )
 }

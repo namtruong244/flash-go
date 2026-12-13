@@ -1,0 +1,207 @@
+/* Pencil 00. Keep the split panel on desktop and allow the copy to grow
+   for long email addresses, translated content and validation messages. */
+.account.paper .eyebrow {
+  letter-spacing: 0.35px;
+  line-height: 18px;
+}
+.account.paper h1 {
+  letter-spacing: -0.032em;
+  margin-top: 0;
+}
+.account.paper p {
+  overflow-wrap: anywhere;
+  margin: 0;
+}
+.account.paper:not(.account-email) p {
+  font-size: 17px;
+}
+.account.paper:not(.account-email) small {
+  font-size: 15px;
+}
+.account.paper .choice {
+  gap: 20px;
+  padding-right: 22px;
+}
+.account.paper .choice img {
+  width: min(113px, 25%);
+  height: 87px;
+}
+.account.paper .choice strong {
+  font-size: 19px;
+  letter-spacing: -0.4px;
+}
+.account.paper .choice small {
+  margin-top: 6px;
+}
+.account .plan-reminder {
+  display: flex;
+  align-items: center;
+  min-height: 53px;
+  background: white;
+  border: 1px solid var(--field-line);
+  border-radius: 9px;
+  padding-right: 18px;
+}
+.account .plan-reminder > svg {
+  color: var(--muted);
+}
+.account .plan-reminder input[type='time'],
+.account .plan-reminder select {
+  background: none;
+  border: none;
+  min-height: 51px;
+  padding-right: 5px;
+}
+.account .plan-reminder select {
+  flex: 1;
+  padding-right: 10px;
+}
+
+.account .plan-reminder input[type='time']::-webkit-calendar-picker-indicator {
+  display: none;
+}
+.account .verification {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: clamp(5px, 0.84vw, 12px);
+}
+.account .verification input {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  width: 100%;
+  min-height: 0;
+  opacity: 0;
+}
+.account .verification span {
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  font-size: clamp(26px, 3vw, 42px);
+  letter-spacing: -0.032em;
+  height: clamp(53px, 6vw, 84px);
+  border-radius: 10px;
+  border: 1px solid var(--field-line);
+}
+.account .verification input[aria-invalid='true'] ~ span {
+  border-color: var(--red);
+}
+.account .verification:focus-within :is(.current, .selected) {
+  outline: 3px solid #528362;
+  outline-offset: 1px;
+}
+.account .verification:focus-within .selected {
+  background: var(--mint);
+}
+.account .expired-code {
+  color: var(--red);
+  gap: 11px;
+}
+@media (min-width: 1280px) {
+  .account.paper {
+    grid-template-columns: minmax(0, 636fr) minmax(0, 660fr);
+    min-height: 758px;
+  }
+  .account.paper > section.stack {
+    padding: 74px min(5.9vw, 85px) 56px min(5.21vw, 75px);
+    justify-content: flex-start;
+    gap: 0;
+  }
+  .account.paper h1 {
+    margin: 40px 0 0 -2px;
+    line-height: 1.15;
+  }
+  .account.paper .error {
+    margin-top: 16px;
+  }
+  .account-email.paper p {
+    margin: 28px 0 50px;
+  }
+  .account-email.paper form {
+    gap: 34px;
+  }
+  .account-email.paper hr {
+    margin: 35px 0 37px;
+  }
+  .account-email.paper small {
+    margin-top: 50px;
+  }
+  .account-code.paper p,
+  .account-expired.paper p {
+    margin: 32px 0 58px;
+  }
+  .account-code.paper form {
+    gap: 44px;
+  }
+  .account-expired.paper form {
+    gap: 0;
+  }
+  .account-expired.paper .expired-code {
+    margin: 29px 0 50px;
+  }
+  .account-code.paper form + .row {
+    margin-top: 48px;
+  }
+  .account-expired.paper form + .row {
+    margin-top: 56px;
+  }
+  .account-code.paper small {
+    margin-top: 75px;
+  }
+  .account-plan.paper form {
+    margin-top: 37px;
+    gap: 26.5px;
+  }
+  .account-plan.paper form small {
+    margin: 5px 0 20px;
+  }
+  .account-starter.paper p {
+    margin: 16px 0 46px;
+  }
+  .account-starter.paper .choice + .choice {
+    margin-top: 17px;
+  }
+  .account-starter.paper .btn {
+    margin-top: 40px;
+  }
+  .account-starter.paper .btn + .row {
+    margin-top: 44px;
+  }
+}
+@media (max-width: 1100px) and (min-width: 761px) {
+  .account.paper {
+    grid-template-columns: minmax(0, 39fr) minmax(0, 61fr);
+  }
+}
+@media (max-width: 520px) {
+  .account.paper .choice {
+    gap: 12px;
+    padding-right: 12px;
+  }
+  .account.paper .choice strong {
+    font-size: 16px;
+  }
+  .account.paper .choice small {
+    font-size: 13px;
+  }
+  .account.paper .btn {
+    gap: 14px;
+  }
+  .account.paper .spread {
+    flex-wrap: wrap;
+  }
+  .account .plan-reminder input[type='time'] {
+    padding-left: 7px;
+    max-width: 45%;
+  }
+  .account .plan-reminder select {
+    padding-left: 6px;
+  }
+}
+
+@media (max-width: 1439px) {
+  .account .intro-break {
+    display: none;
+  }
+}
