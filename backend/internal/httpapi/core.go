@@ -172,6 +172,7 @@ func seed(c *call) {
 		p := asMap(study.DefaultPreset())
 		p["presetId"] = "everyday"
 		p["name"] = "Everyday"
+		p["isDefault"] = true
 		c.s.set("preset", "everyday", p)
 	}
 }

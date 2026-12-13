@@ -6,6 +6,7 @@ Flash Go is a desktop-first vocabulary notebook and spaced-repetition app. Its R
 - [Design source](design/flash-go.pen)
 - [API contract](specs/001-flash-go-app/contracts/openapi.yaml)
 - [Infrastructure and deployment runbook](infra/README.md)
+- [Implementation and review ledger](docs/implementation-review.md)
 
 ## Run locally
 
@@ -39,4 +40,4 @@ The contract suite runs an isolated API and checks protected routes, core respon
 - Review a Terraform plan with current provider credentials and verify live OAuth, R2, AI and CDN behavior with a test account. Never commit real tokens, environment files, or Terraform state.
 - Free tier allowances may change and are often shared with other workloads. Confirm current provider terms and configure a budget alert. No cloud provision or zero monthly bill is guaranteed.
 - DynamoDB reads use a revision-fenced tenant partition. Index keys are projected, but not all hot reads are index-backed. Benchmark latency and capacity before relying on the production targets.
-- A single DynamoDB transaction supports up to 99 record mutations (plus its tenant revision). Oversize imports or bulk changes are rejected without partial writes. Split such requests into smaller batches when using DynamoDB.
+- DynamoDB imports are processed in resumable batches. Retry with the same file, mapping and idempotency key within seven days if the connection drops. Non-import bulk changes that exceed 99 record mutations are rejected without partial writes; split those changes into smaller operations.

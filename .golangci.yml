@@ -1,0 +1,12 @@
+version: "2"
+run:
+  go: "1.25"
+linters:
+  default: none
+  enable:
+    - govet
+    - ineffassign
+    - unused
+formatters:
+  enable:
+    - gofmt

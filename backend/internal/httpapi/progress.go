@@ -131,12 +131,13 @@ func reviewHistory(c *call) (any, error) {
 		}
 		rr = slices.DeleteFunc(rr, func(m M) bool { return str(m, "localDate") != day })
 	}
-	list, next, e := page(rr, "reviewEventId", q.Get("cursor"), limit(c.r, 40, 100))
+	list, next, e := page(rr, "reviewEventId", q.Get("cursor"), limit(c.r, 20, 50))
 	return M{"reviews": list, "nextCursor": next}, e
 }
 func timeline(c *call) (any, error) {
 	key := param(c.r, "cardId")
-	if c.s.get("card", key) == nil {
+	card := c.s.get("card", key)
+	if card == nil {
 		return nil, missing("Card")
 	}
 	rs := []M{}
@@ -145,7 +146,8 @@ func timeline(c *call) (any, error) {
 			rs = append(rs, r)
 		}
 	}
-	return M{"cardId": key, "reviews": rs}, nil
+	d := c.s.get("deck", str(card, "deckId"))
+	return M{"cardId": key, "reviews": rs, "preset": c.s.get("preset", str(d, "fsrsPresetId"))}, nil
 }
 func presetSave(c *call, update bool) (any, error) {
 	seed(c)
@@ -196,6 +198,8 @@ func presetSave(c *call, update bool) (any, error) {
 		}
 		d["fsrsPresetId"] = k
 	}
+	out["isDefault"] = k == "everyday"
+	count := 0
 	if flag(c.in, "applyToExistingNow") {
 		for _, card := range c.s.all("card") {
 			d := c.s.get("deck", str(card, "deckId"))
@@ -211,7 +215,13 @@ func presetSave(c *call, update bool) (any, error) {
 				return nil, bad(e.Error())
 			}
 			card["fsrs"] = asMap(n)
+			count++
 		}
+	}
+	if update {
+		response := cp(out)
+		response["rescheduledCount"] = count
+		return response, nil
 	}
 	return out, nil
 }
@@ -279,9 +289,13 @@ func (s *Server) progressRoutes(r chi.Router) {
 	r.Get("/progress/history", s.handle(200, reviewHistory))
 	r.Get("/progress/difficult", s.handle(200, func(c *call) (any, error) { return M{"cards": difficult(c, c.r.URL.Query().Get("deckId"))}, nil }))
 	r.Get("/progress/upcoming", s.handle(200, func(c *call) (any, error) {
-		n, _ := strconv.Atoi(c.r.URL.Query().Get("days"))
-		if n < 1 {
-			n = 7
+		n := 14
+		if v := c.r.URL.Query().Get("days"); v != "" {
+			parsed, e := strconv.Atoi(v)
+			if e != nil || parsed < 7 || parsed > 30 {
+				return nil, bad("Upcoming range must be 7–30 days.")
+			}
+			n = parsed
 		}
 		id := c.r.URL.Query().Get("deckId")
 		out := []M{}
@@ -295,7 +309,7 @@ func (s *Server) progressRoutes(r chi.Router) {
 				out = append(out, M{"deckId": did, "deckName": d["name"], "count": count})
 			}
 		}
-		return M{"days": scheduleBars(c, id, min(n, 90)), "tomorrowByDeck": out}, nil
+		return M{"days": scheduleBars(c, id, n), "tomorrowByDeck": out}, nil
 	}))
 	r.Get("/progress/cards/{cardId}/timeline", s.handle(200, timeline))
 	r.Get("/fsrs-presets", s.handle(200, func(c *call) (any, error) { seed(c); return M{"presets": c.s.all("preset")}, nil }))

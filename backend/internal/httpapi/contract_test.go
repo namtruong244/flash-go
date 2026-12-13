@@ -1,12 +1,17 @@
 package httpapi_test
 
 import (
+	"archive/zip"
 	"bytes"
+	"encoding/base64"
+	"encoding/csv"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"reflect"
 	"regexp"
 	"slices"
 	"strings"
@@ -21,17 +26,21 @@ import (
 // The optional JSON transcript lets tools/verify_openapi.py validate the actual
 // requests and responses against the source YAML, without a listening server,
 // a generated copy of the contract, a network call or real credentials.
+const fixtureOrigin = "https://app.example.test"
+
 type object = map[string]any
 type fixture struct {
-	t       *testing.T
-	router  http.Handler
-	session string
+	t         *testing.T
+	router    http.Handler
+	session   string
+	probe     string
+	importKey string
 }
 
 func contractAPI(t *testing.T) fixture {
 	t.Helper()
 	// Never inherit release credentials or use an existing tenant in tests.
-	for _, key := range []string{"AWS_LAMBDA_RUNTIME_API", "AWS_LAMBDA_FUNCTION_NAME", "R2_ACCOUNT_ID", "R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY", "MEDIA_BASE_URL", "R2_BUCKET", "WORKERS_AI_TOKEN", "PEXELS_API_KEY", "TTS_ENABLED", "COGNITO_EMAIL_OTP"} {
+	for _, key := range []string{"AWS_LAMBDA_RUNTIME_API", "AWS_LAMBDA_FUNCTION_NAME", "R2_ACCOUNT_ID", "R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY", "MEDIA_BASE_URL", "R2_BUCKET", "R2_PRIVATE_BUCKET", "WORKERS_AI_TOKEN", "WORKERS_AI_MODEL", "GEMINI_MODEL", "PEXELS_API_KEY", "TTS_ENABLED", "COGNITO_EMAIL_OTP"} {
 		t.Setenv(key, "")
 	}
 	t.Setenv("FLASH_GO_DEV_AUTH", "1")
@@ -39,7 +48,8 @@ func contractAPI(t *testing.T) fixture {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return fixture{t: t, router: httpapi.New(store.NewMemory(), v, true, "", make([]byte, 32)).Router()}
+	// Use a local identity but exercise the real device-session gate.
+	return fixture{t: t, router: httpapi.New(store.NewMemory(), v, false, fixtureOrigin, make([]byte, 32)).Router()}
 }
 
 func (f fixture) send(method, path string, in object, status int, authenticated bool) object {
@@ -60,6 +70,9 @@ func (f fixture) send(method, path string, in object, status int, authenticated 
 	if f.session != "" {
 		req.Header.Set("X-Device-Session-Id", f.session)
 	}
+	if f.importKey != "" {
+		req.Header.Set("Idempotency-Key", f.importKey)
+	}
 	if in != nil {
 		req.Header.Set("Content-Type", "application/json")
 	}
@@ -77,7 +90,11 @@ func (f fixture) send(method, path string, in object, status int, authenticated 
 		f.t.Fatalf("missing error code/message on %s %s", method, path)
 	}
 	if os.Getenv("FLASH_GO_CONTRACT_FIXTURES") == "1" {
-		line, err := json.Marshal(object{"method": method, "route": ctx.RoutePattern(), "url": req.URL.RequestURI(), "status": rr.Code, "authenticated": authenticated, "request": in, "response": out})
+		line, err := json.Marshal(object{
+			"method": method, "route": ctx.RoutePattern(), "url": req.URL.RequestURI(), "status": rr.Code,
+			"authenticated": authenticated, "device": f.session != "", "probe": f.probe,
+			"request": in, "response": out, "headers": object{"Idempotency-Key": f.importKey},
+		})
 		if err != nil {
 			f.t.Fatal(err)
 		}
@@ -104,7 +121,14 @@ func TestOpenAPIRoutes(t *testing.T) {
 			status = http.StatusForbidden
 		}
 		replaced := parameter.ReplaceAllString(strings.TrimPrefix(route, "/v1"), "fixture")
+		f.probe = "bearer"
 		f.send(method, replaced, nil, status, false)
+		if status == 401 && route != "/v1/auth/sessions/register" {
+			f.probe = "device"
+			if res := f.request(method, replaced, nil, 401); res["code"] != "device_session_invalid" {
+				t.Fatalf("missing device-session guard on %s %s: %v", method, route, res)
+			}
+		}
 		covered = append(covered, method+" "+route)
 		return nil
 	})
@@ -114,15 +138,82 @@ func TestOpenAPIRoutes(t *testing.T) {
 	t.Logf("%d routes with auth checks", len(covered))
 }
 
+func TestOpenAPIImportPreflight(t *testing.T) {
+	f := contractAPI(t)
+	for _, origin := range []string{fixtureOrigin, "https://other.example.test"} {
+		req := httptest.NewRequest("OPTIONS", "/v1/imports/commit", nil)
+		req.Header.Set("Origin", origin)
+		req.Header.Set("Access-Control-Request-Method", "POST")
+		req.Header.Set("Access-Control-Request-Headers", "authorization,content-type,x-device-session-id,idempotency-key")
+		rr := httptest.NewRecorder()
+		f.router.ServeHTTP(rr, req)
+		if rr.Code != http.StatusNoContent {
+			t.Fatalf("preflight status %d", rr.Code)
+		}
+		allowed := rr.Header().Get("Access-Control-Allow-Origin")
+		if origin != fixtureOrigin {
+			if allowed != "" {
+				t.Fatal("unexpected cross-origin access")
+			}
+			continue
+		}
+		if allowed != origin {
+			t.Fatal("web origin missing from preflight")
+		}
+		headers := strings.ToLower(rr.Header().Get("Access-Control-Allow-Headers"))
+		for _, h := range strings.Split(req.Header.Get("Access-Control-Request-Headers"), ",") {
+			if !slices.Contains(strings.Split(strings.ReplaceAll(headers, " ", ""), ","), h) {
+				t.Fatalf("preflight missing %s", h)
+			}
+		}
+	}
+}
+
+func exportedFile(t *testing.T, result object, want string) []byte {
+	t.Helper()
+	data, ok := strings.CutPrefix(result["downloadUrl"].(string), "data:application/zip;base64,")
+	if !ok {
+		t.Fatal("expected an offline ZIP")
+	}
+	raw, err := base64.StdEncoding.DecodeString(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	z, err := zip.NewReader(bytes.NewReader(raw), int64(len(raw)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	f, err := z.Open(want)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	b, err := io.ReadAll(f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return b
+}
+
 func TestOpenAPIJourney(t *testing.T) {
 	f := contractAPI(t)
 	device := f.request("POST", "/auth/sessions/register", object{"clientType": "web"}, 200)
 	f.session = device["deviceSessionId"].(string)
-	f.request("POST", "/auth/sessions/register", object{"clientType": "android"}, 200)
+	other := f
+	other.session = f.request("POST", "/auth/sessions/register", object{"clientType": "android"}, 200)["deviceSessionId"].(string)
 	if res := f.request("POST", "/auth/sessions/revoke-others", nil, 200); res["revokedCount"] != float64(1) {
 		t.Fatalf("other session remained active: %v", res)
 	}
+	if res := other.request("GET", "/me", nil, 401); res["code"] != "device_session_invalid" {
+		t.Fatalf("revoked device retained access: %v", res)
+	}
 	f.request("GET", "/me", nil, 200)
+	if empty := f.request("GET", "/study/today", nil, 200); empty["state"] != "caught_up" || empty["primaryDeck"] != nil {
+		t.Fatalf("unexpected empty dashboard: %v", empty)
+	}
+	f.request("GET", "/notes?cursor=not-a-known-cursor", nil, 400)
+	f.request("POST", "/trash/note/not-a-note/restore", nil, 404)
+	f.request("POST", "/study/sessions", object{"mode": "difficult_practice"}, 409)
 	f.request("POST", "/onboarding/study-plan", object{"displayName": "Minh", "dailyGoalMinutes": 10, "reminderTime": "08:00", "timezone": "Asia/Ho_Chi_Minh"}, 200)
 	first := f.request("POST", "/onboarding/first-deck", object{"action": "starter_english"}, 201)
 	did := first["deckId"].(string)
@@ -149,6 +240,9 @@ func TestOpenAPIJourney(t *testing.T) {
 		t.Fatal("duplicate review accepted")
 	}
 	f.request("POST", sp+"/pause", object{"studyTimeMs": 1234}, 200)
+	if paused := f.request("GET", "/study/today", nil, 200); paused["state"] != "resume" || paused["resumableSession"].(object)["sessionId"] != sid {
+		t.Fatalf("dashboard missing paused session: %v", paused)
+	}
 	if resumed := f.request("GET", sp, nil, 200); resumed["currentIndex"] != float64(1) {
 		t.Fatal("resume lost cursor")
 	}
@@ -159,16 +253,38 @@ func TestOpenAPIJourney(t *testing.T) {
 		t.Fatalf("unexpected progress after undo: %v", progress)
 	}
 	f.request("GET", "/progress/cards/"+cid+"/timeline", nil, 200)
-	f.request("GET", "/progress/difficult", nil, 200)
-	f.request("GET", "/progress/history?limit=20", nil, 200)
-	f.request("GET", "/progress/upcoming?days=14", nil, 200)
+	secondCard := cards[1].(object)["cardId"].(string)
+	event = object{"cardId": secondCard, "rating": "again", "reviewEventId": "2dda6c74-c517-4542-9e0d-c79cc2a1c502", "durationMs": 400}
+	if reviewed := f.request("POST", sp+"/reviews", event, 200); reviewed["completed"] != true || reviewed["sessionSummary"].(object)["recallRatio"] != 0.5 {
+		t.Fatalf("unexpected completed session: %v", reviewed)
+	}
+	f.request("POST", sp+"/pause", object{"studyTimeMs": 1634}, 409)
+	difficult := f.request("GET", "/progress/difficult", nil, 200)["cards"].([]any)
+	if len(difficult) != 1 || difficult[0].(object)["cardId"] != secondCard {
+		t.Fatalf("wrong difficult cards: %v", difficult)
+	}
+	practice := f.request("POST", "/study/sessions", object{"mode": "difficult_practice"}, 201)
+	if practice["totalCards"] != float64(1) || practice["cards"].([]any)[0].(object)["cardId"] != secondCard {
+		t.Fatalf("difficult practice did not use today's Again: %v", practice)
+	}
+	history := f.request("GET", "/progress/history?limit=1", nil, 200)
+	next := f.request("GET", "/progress/history?limit=1&cursor="+history["nextCursor"].(string), nil, 200)
+	if next["nextCursor"] != nil || next["reviews"].([]any)[0].(object)["cardId"] != cid {
+		t.Fatalf("invalid next page: %v", next)
+	}
+	if upcoming := f.request("GET", "/progress/upcoming", nil, 200); len(upcoming["days"].([]any)) != 14 {
+		t.Fatal("default forecast should cover 14 days")
+	}
 
 	f.request("GET", "/fsrs-presets", nil, 200)
 	p := object{"name": "Focused", "desiredRetention": 0.9, "newCardsPerDay": 10, "maxReviewsPerDay": 80, "relearningSteps": []string{"10m"}}
 	preset := f.request("POST", "/fsrs-presets", p, 201)
 	p["newCardsPerDay"] = 15
 	pid := preset["presetId"].(string)
-	f.request("PUT", "/fsrs-presets/"+pid, p, 200)
+	p["applyToExistingNow"] = true
+	if updated := f.request("PUT", "/fsrs-presets/"+pid, p, 200); updated["rescheduledCount"] != float64(0) {
+		t.Fatalf("unassigned preset rescheduled existing cards: %v", updated)
+	}
 	f.request("GET", "/note-types", nil, 200)
 	custom := f.request("POST", "/note-types", object{"name": "Bird vocabulary", "cloneFromNoteTypeId": "basic"}, 201)
 	nt := custom["noteTypeId"].(string)
@@ -212,18 +328,51 @@ func TestOpenAPIJourney(t *testing.T) {
 	input["columnMapping"] = preview["suggestedMapping"]
 	input["skipInvalidRows"] = true
 	input["skipDuplicates"] = true
-	committed := f.request("POST", "/imports/commit", input, 201)
-	if committed["addedNotes"] != float64(1) || committed["addedCards"] != float64(1) {
+	importer := f
+	importer.importKey = "contract.fixture:import_01-A"
+	committed := importer.request("POST", "/imports/commit", input, 201)
+	if committed["addedNotes"] != float64(1) || committed["addedCards"] != float64(1) || committed["skippedInvalidRows"] != float64(2) || !reflect.DeepEqual(committed["skippedDuplicates"], []any{"swallow"}) {
 		t.Fatalf("unexpected import result: %v", committed)
 	}
-	f.request("POST", dp+"/export", object{"format": "csv_utf8", "includeMedia": true}, 200)
-	f.request("POST", "/account/backup", nil, 200)
+	if replay := importer.request("POST", "/imports/commit", input, 201); !reflect.DeepEqual(committed, replay) {
+		t.Fatalf("retry changed the import receipt: %v", replay)
+	}
+	input["content"] = "Front,Back\nmagpie,bird\n"
+	importer.request("POST", "/imports/commit", input, 409)
+	if notes := f.request("GET", "/notes?deckId="+deckID, nil, 200); notes["totalMatching"] != float64(2) {
+		t.Fatalf("retry or conflicting request mutated the library: %v", notes)
+	}
+	export := f.request("POST", dp+"/export", object{"format": "csv_utf8", "includeMedia": true}, 200)
+	exported := exportedFile(t, export, "Bird-book.csv")
+	csvRows, err := csv.NewReader(bytes.NewReader(exported)).ReadAll()
+	if err != nil || len(csvRows) != 3 || !bytes.Contains(exported, []byte("warbler")) || !bytes.Contains(exported, []byte("swallow")) {
+		t.Fatalf("missing imported or edited note in exported CSV: %v", err)
+	}
+	f.request("PATCH", "/me", object{"geminiApiKey": syntheticKey}, 200)
+	backup := exportedFile(t, f.request("POST", "/account/backup", nil, 200), "account.json")
+	var snapshot map[string][]object
+	if err := json.Unmarshal(backup, &snapshot); err != nil {
+		t.Fatal(err)
+	}
+	for _, section := range []string{"deck", "note", "noteType", "card", "preset", "profile", "review"} {
+		if len(snapshot[section]) == 0 {
+			t.Fatalf("empty account backup section: %s", section)
+		}
+	}
+	for _, sensitive := range []string{syntheticKey, "encryptedGeminiKey", "deviceSessionId", "tokenFamily", "accessToken"} {
+		if bytes.Contains(backup, []byte(sensitive)) {
+			t.Fatal("backup contained private credential or device metadata")
+		}
+	}
+	f.request("PATCH", "/me", object{"geminiApiKey": nil}, 200)
 	f.request("DELETE", np, nil, 200)
 	f.request("GET", "/trash", nil, 200)
 	f.request("POST", "/trash/note/"+nid+"/restore", nil, 200)
 	f.request("POST", dp+"/archive", nil, 200)
 	f.request("POST", dp+"/restore", nil, 200)
 	f.request("DELETE", dp, nil, 200)
+	f.request("GET", dp, nil, 404)
+	f.request("GET", "/trash", nil, 200)
 	f.request("POST", "/trash/deck/"+deckID+"/restore", nil, 200)
 	if restored := f.request("GET", dp, nil, 200); restored["noteCount"] != float64(2) {
 		t.Fatalf("lost notes on deck restore: %v", restored)
@@ -239,4 +388,135 @@ func TestOpenAPIJourney(t *testing.T) {
 	f.request("POST", "/media/search/audio/import", object{"sourceUrl": "https://example.invalid/bird.mp3", "filename": "bird.mp3", "accent": "us"}, 503)
 	f.request("POST", "/ai/kanji-distractors", object{"word": "自転車", "reading": "じてんしゃ", "meaning": "bicycle", "count": 5, "similarity": "mixed"}, 503)
 	f.request("POST", "/ai/cloze-choices", object{"passage": "An owl is a bird.", "gapIndex": 1, "answer": "bird"}, 503)
+}
+
+// These clients use http.DefaultTransport. Do not parallelize this test or
+// issue real requests: any unexpected provider or payload fails closed.
+// R2's dedicated S3 transport is not intercepted; exercise offline signing
+// only. Full object reads/writes are separate tests in internal/store/r2.
+const syntheticKey = "synthetic-gemini-key-for-fixtures"
+
+type contractProviders struct {
+	quota                     bool
+	workersCalls, geminiCalls int
+}
+
+func (mock *contractProviders) RoundTrip(req *http.Request) (*http.Response, error) {
+	if req.Body != nil {
+		defer req.Body.Close()
+	}
+	respond := func(mime, body string) (*http.Response, error) {
+		return &http.Response{
+			StatusCode: 200, Status: "200 OK", Header: http.Header{"Content-Type": []string{mime}},
+			Body: io.NopCloser(strings.NewReader(body)), ContentLength: int64(len(body)), Request: req,
+		}, nil
+	}
+	switch req.URL.Host {
+	case "cognito-idp.us-east-1.amazonaws.com":
+		switch req.Header.Get("X-Amz-Target") {
+		case "AWSCognitoIdentityProviderService.InitiateAuth":
+			return respond("application/x-amz-json-1.1", `{"Session":"synthetic-session","ChallengeName":"EMAIL_OTP"}`)
+		case "AWSCognitoIdentityProviderService.RespondToAuthChallenge":
+			return respond("application/x-amz-json-1.1", `{"AuthenticationResult":{"AccessToken":"synthetic-access","ExpiresIn":3600}}`)
+		}
+	case "api.pexels.com":
+		return respond("application/json", `{"photos":[{"id":1,"photographer":"Sam","src":{"medium":"https://images.pexels.com/photos/1/photo.jpeg","large":"https://images.pexels.com/photos/1/photo.jpeg"}}]}`)
+	case "api.dictionaryapi.dev":
+		return respond("application/json", `[{"phonetics":[{"audio":"https://api.dictionaryapi.dev/media/pronunciations/en/hello-uk.mp3","text":"/hello/"}]}]`)
+	case "generativelanguage.googleapis.com":
+		mock.geminiCalls++
+		if req.Header.Get("X-Goog-Api-Key") != syntheticKey || req.Header.Get("Authorization") != "" {
+			return nil, fmt.Errorf("incorrect Gemini credentials")
+		}
+		choices := `{"suggestions":[{"text":"dives","rationale":"Use the past tense."}],"excludedNote":"Dove is also valid."}`
+		data, err := json.Marshal(object{"candidates": []object{{"content": object{"parts": []object{{"text": choices}}}}}})
+		if err != nil {
+			return nil, err
+		}
+		return respond("application/json", string(data))
+	case "api.cloudflare.com":
+		mock.workersCalls++
+		if req.Header.Get("X-Goog-Api-Key") != "" || req.Header.Get("Authorization") != "Bearer fixture" {
+			return nil, fmt.Errorf("incorrect Workers AI credentials")
+		}
+		if mock.quota {
+			res, err := respond("application/json", "{}")
+			res.StatusCode, res.Status = 429, "429 Too Many Requests"
+			return res, err
+		}
+		body, err := io.ReadAll(req.Body)
+		if err != nil {
+			return nil, err
+		}
+		if bytes.Contains(body, []byte("火")) {
+			return respond("application/json", `{"success":true,"result":{"response":{"targets":[{"kanji":"火","reading":"ひ","gloss":"fire"}],"suggestions":[{"kanji":"水","gloss":"water","similarityType":"meaning","targetIndex":0}]}}}`)
+		}
+		if bytes.Contains(body, []byte("dived")) {
+			return respond("application/json", `{"success":true,"result":{"response":{"suggestions":[{"text":"dives","rationale":"Use the past tense."}],"excludedNote":"Dove is also valid."}}}`)
+		}
+	}
+	return nil, fmt.Errorf("unexpected provider request: %s %s", req.Method, req.URL.Host)
+}
+
+func TestOpenAPIProviders(t *testing.T) {
+	original := http.DefaultTransport
+	mock := &contractProviders{}
+	http.DefaultTransport = mock
+	t.Cleanup(func() { http.DefaultTransport = original })
+	f := contractAPI(t)
+	v, err := auth.New(auth.Config{
+		Region: "us-east-1", UserPoolID: "us-east-1_fixture", ClientID: "fixture",
+		EmailOTP: true, AllowedEmails: "invite@example.test", AESKey: make([]byte, 32),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	public := fixture{t: t, router: httpapi.New(store.NewMemory(), v, false, "", nil).Router()}
+	public.send("POST", "/auth/email-otp/request", object{"email": "not-invited@example.test"}, 403, false)
+	email := "invite@example.test"
+	r := public.send("POST", "/auth/email-otp/request", object{"email": email}, 202, false)
+	otp := object{"email": email, "code": "123456", "challenge": "invalid-challenge"}
+	public.send("POST", "/auth/email-otp/verify", otp, 403, false)
+	otp["challenge"] = r["challenge"]
+	result := public.send("POST", "/auth/email-otp/verify", otp, 200, false)
+	if result["accessToken"] != "synthetic-access" {
+		t.Fatal("missing access token")
+	}
+
+	f.session = f.request("POST", "/auth/sessions/register", object{"clientType": "web"}, 200)["deviceSessionId"].(string)
+	t.Setenv("R2_ACCOUNT_ID", strings.Repeat("a", 32))
+	t.Setenv("R2_ACCESS_KEY_ID", "fixture")
+	t.Setenv("R2_SECRET_ACCESS_KEY", "fixture")
+	t.Setenv("R2_BUCKET", "test-media")
+	t.Setenv("MEDIA_BASE_URL", "https://media.example.test")
+	t.Setenv("WORKERS_AI_TOKEN", "fixture")
+	t.Setenv("PEXELS_API_KEY", "fixture")
+	upload := f.request("POST", "/media/presign", object{"kind": "image", "filename": "bird.png", "mimeType": "image/png", "source": "upload", "sizeBytes": 72}, 200)
+	if !strings.Contains(upload["uploadUrl"].(string), "/test-media-private/pending/") {
+		t.Fatal("upload should target the staging bucket")
+	}
+	for _, path := range []string{"/media/search/images?q=bird", "/media/search/audio?q=hello&lang=en&scope=word"} {
+		if search := f.request("GET", path, nil, 200); len(search["results"].([]any)) != 1 {
+			t.Fatalf("missing discovery result: %s", path)
+		}
+	}
+	f.request("POST", "/ai/kanji-distractors", object{"word": "火", "reading": "ひ", "meaning": "fire", "count": 1, "similarity": "mixed"}, 200)
+	cloze := object{"passage": "She {{c1::dived}} yesterday", "gapIndex": 1, "answer": "dived", "count": 1}
+	f.request("POST", "/ai/cloze-choices", cloze, 200)
+	mock.quota = true
+	if result := f.request("POST", "/ai/cloze-choices", cloze, 429); result["code"] != "ai_quota" || mock.geminiCalls != 0 {
+		t.Fatal("provider quota must not trigger BYOK without a saved key")
+	}
+	profile := f.request("PATCH", "/me", object{"aiProvider": "workers_ai", "geminiApiKey": syntheticKey}, 200)
+	if profile["geminiKeyConfigured"] != true || profile["geminiKeyHint"] == syntheticKey || profile["geminiApiKey"] != nil || profile["encryptedGeminiKey"] != nil {
+		t.Fatal("provider key configuration or redaction failed")
+	}
+	before := mock.workersCalls
+	if result := f.request("POST", "/ai/cloze-choices", cloze, 200); result["providerUsed"] != "gemini_byok" || mock.workersCalls != before+1 || mock.geminiCalls != 1 {
+		t.Fatal("quota should fall back from Workers AI to configured Gemini once")
+	}
+	cloze["providerOverride"] = "workers_ai"
+	if result := f.request("POST", "/ai/cloze-choices", cloze, 429); result["code"] != "ai_quota" || mock.workersCalls != before+2 || mock.geminiCalls != 1 {
+		t.Fatal("explicit override silently switched provider")
+	}
 }

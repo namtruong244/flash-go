@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 	"unicode"
+	"unicode/utf16"
 	"unicode/utf8"
 )
 
@@ -21,6 +22,8 @@ type Choice struct {
 
 type Gap struct {
 	GapIndex             int      `json:"gapIndex"`
+	Start                *int     `json:"start,omitempty"`
+	End                  *int     `json:"end,omitempty"`
 	Answer               string   `json:"answer"`
 	Hint                 string   `json:"hint"`
 	Choices              []Choice `json:"choices"`
@@ -99,6 +102,34 @@ func (c Cloze) Validate() error {
 				return fmt.Errorf("invalid or conflicting distractor for gap %d", g.GapIndex)
 			}
 			distinct[key] = true
+		}
+	}
+	return nil
+}
+
+// Optional offsets come from an HTML textarea, so use UTF-16 code units
+// rather than UTF-8 bytes or Unicode code points. Without a valid selection
+// a repeated word would silently mask the wrong occurrence during review.
+func (c Cloze) validatePassage(passage string) error {
+	text := utf16.Encode([]rune(passage))
+	used := make([]bool, len(text))
+	for _, g := range c.Gaps {
+		if g.Start == nil && g.End == nil {
+			// Legacy cards have only the answer, not selection metadata.
+			if !strings.Contains(passage, g.Answer) {
+				return fmt.Errorf("gap %d is no longer in the passage", g.GapIndex)
+			}
+			continue
+		}
+		if g.Start == nil || g.End == nil || *g.Start < 0 || *g.Start >= *g.End || *g.End > len(text) ||
+			!slices.Equal(text[*g.Start:*g.End], utf16.Encode([]rune(g.Answer))) {
+			return fmt.Errorf("select gap %d again in the updated passage", g.GapIndex)
+		}
+		for i := *g.Start; i < *g.End; i++ {
+			if used[i] {
+				return errors.New("cloze gaps cannot overlap")
+			}
+			used[i] = true
 		}
 	}
 	return nil
@@ -243,6 +274,11 @@ func Generate(kind string, templates, fields, cloze, occlusion, kanji any) ([]Sp
 		if err := cfg.Validate(); err != nil {
 			return nil, err
 		}
+		if passage, ok := values["front"].(string); ok {
+			if err := cfg.validatePassage(passage); err != nil {
+				return nil, err
+			}
+		}
 		for _, gap := range cfg.Gaps {
 			add("cloze:"+strconv.Itoa(gap.GapIndex), layouts[0].TemplateID)
 		}
@@ -271,9 +307,18 @@ func Generate(kind string, templates, fields, cloze, occlusion, kanji any) ([]Sp
 	default:
 		return nil, errors.New("unknown note type")
 	}
+	// Explicit metadata survives reordering and cloning. Older optional
+	// layouts may omit it; prefer the built-in reverse ID over its position.
+	legacyReverse := -1
+	if (kind == "basic_optional_reversed" || kind == "optional_reversed") && !slices.ContainsFunc(layouts, func(t Template) bool { return t.OptionalReverseFlagFieldID != "" }) {
+		legacyReverse = slices.IndexFunc(layouts, func(t Template) bool { return t.TemplateID == "reverse" })
+		if legacyReverse < 0 {
+			legacyReverse = 1
+		}
+	}
 	for i, t := range layouts {
 		flag := t.OptionalReverseFlagFieldID
-		if flag == "" && (kind == "basic_optional_reversed" || kind == "optional_reversed") && i == 1 {
+		if i == legacyReverse {
 			flag = "reverse"
 		}
 		if flag != "" && !enabled(values[flag]) {

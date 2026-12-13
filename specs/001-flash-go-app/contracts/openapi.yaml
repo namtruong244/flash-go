@@ -4,7 +4,10 @@ info:
   version: 1.0.0
   description: >
     Versioned REST JSON API for Flash Go (Desktop Web App and future native Mobile Apps).
-    Deployed on AWS Lambda (Go ARM64) behind CloudFront (`api.<domain>`) using AWS Cognito Bearer JWT auth.
+    Deployed on AWS Lambda (Go ARM64) behind CloudFront (`api.<domain>`).
+    After Google sign-in or email OTP verification, register the device with a
+    Cognito access token. Send both the bearer token and X-Device-Session-Id
+    on subsequent authenticated calls. A revoked session requires a new sign-in.
 servers:
   - url: https://api.example.com/v1
     description: Production (CloudFront -> AWS Lambda Function URL)
@@ -12,6 +15,7 @@ servers:
     description: Local Go server
 security:
   - CognitoBearerAuth: []
+    DeviceSession: []
 tags:
   - name: Auth & Onboarding
   - name: Study & Review
@@ -110,8 +114,23 @@ paths:
               properties:
                 email: { type: string, format: email, maxLength: 254 }
       responses:
-        '202': { description: Code dispatched if email channel enabled and email allowlisted }
+        '202':
+          description: Code dispatched to an invited user when email OTP is enabled. Keep the challenge in memory for verification.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [challenge]
+                properties:
+                  challenge: { $ref: '#/components/schemas/EmailChallenge' }
+        '400': { $ref: '#/components/responses/BadRequest' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '503':
+          description: Email sign-in temporarily unavailable
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
 
   /auth/email-otp/verify:
     post:
@@ -124,18 +143,32 @@ paths:
           application/json:
             schema:
               type: object
-              required: [email, code]
+              required: [email, code, challenge]
               properties:
-                email: { type: string, format: email }
+                email: { type: string, format: email, maxLength: 254 }
+                challenge: { $ref: '#/components/schemas/EmailChallenge' }
                 code: { type: string, pattern: '^[0-9]{6}$' }
       responses:
-        '200': { description: Tokens returned }
-        '410': { description: Code expired (`CODE_EXPIRED`) }
+        '200':
+          description: Cognito tokens. Use accessToken to register this device before requesting /me.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EmailTokens' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '410':
+          description: Code expired (`CODE_EXPIRED`). Request a fresh code and challenge.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '429': { $ref: '#/components/responses/RateLimited' }
 
   /auth/sessions/register:
     post:
       tags: [Auth & Onboarding]
       summary: Register current device session for multi-device revocation control
+      security:
+        - CognitoBearerAuth: []
       requestBody:
         required: true
         content:
@@ -152,8 +185,9 @@ paths:
             application/json:
               schema:
                 type: object
+                required: [deviceSessionId]
                 properties:
-                  deviceSessionId: { type: string }
+                  deviceSessionId: { type: string, minLength: 1 }
 
   /auth/sessions/revoke-others:
     post:
@@ -166,8 +200,9 @@ paths:
             application/json:
               schema:
                 type: object
+                required: [revokedCount]
                 properties:
-                  revokedCount: { type: integer }
+                  revokedCount: { type: integer, minimum: 0 }
 
   # --- Study & Review (Prefetch-First) ---
   /study/today:
@@ -234,7 +269,11 @@ paths:
               properties:
                 studyTimeMs: { type: integer, minimum: 0 }
       responses:
-        '200': { description: Session paused }
+        '200':
+          description: Session paused
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PausedSessionResponse' }
 
   /study/sessions/{sessionId}/reviews:
     post:
@@ -290,7 +329,11 @@ paths:
               properties:
                 bookmarked: { type: boolean }
       responses:
-        '200': { description: Bookmark updated }
+        '200':
+          description: Bookmark updated
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BookmarkResponse' }
 
   # --- Decks ---
   /decks:
@@ -358,7 +401,7 @@ paths:
                 name: { type: string, minLength: 1, maxLength: 100 }
                 defaultNoteTypeId: { type: string }
                 fsrsPresetId: { type: string }
-                coverMediaId: { type: string, nullable: true }
+                coverMediaId: { type: [string, 'null'] }
       responses:
         '200':
           description: Deck updated
@@ -371,7 +414,11 @@ paths:
       parameters:
         - { name: deckId, in: path, required: true, schema: { type: string } }
       responses:
-        '200': { description: Deck moved to Trash }
+        '200':
+          description: Deck moved to Trash
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EmptyResponse' }
 
   /decks/{deckId}/archive:
     post:
@@ -380,7 +427,11 @@ paths:
       parameters:
         - { name: deckId, in: path, required: true, schema: { type: string } }
       responses:
-        '200': { description: Deck archived }
+        '200':
+          description: Deck archived
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EmptyResponse' }
 
   /decks/{deckId}/restore:
     post:
@@ -389,7 +440,11 @@ paths:
       parameters:
         - { name: deckId, in: path, required: true, schema: { type: string } }
       responses:
-        '200': { description: Deck restored }
+        '200':
+          description: Deck restored
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EmptyResponse' }
 
   # --- Notes ---
   /notes:
@@ -459,7 +514,11 @@ paths:
       parameters:
         - { name: noteId, in: path, required: true, schema: { type: string } }
       responses:
-        '200': { description: Note moved to Trash }
+        '200':
+          description: Note moved to Trash
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EmptyResponse' }
 
   /notes/bulk:
     post:
@@ -515,7 +574,7 @@ paths:
               required: [name]
               properties:
                 name: { type: string, minLength: 1, maxLength: 80 }
-                cloneFromNoteTypeId: { type: string, nullable: true }
+                cloneFromNoteTypeId: { type: [string, 'null'] }
                 createReverseCard: { type: boolean, default: false }
       responses:
         '201':
@@ -664,6 +723,17 @@ paths:
     post:
       tags: [Import & Export]
       summary: Commit mapped CSV/TSV rows (optionally skipping invalid rows and duplicates)
+      description: >
+        Generate a separate key for each logical import. Repeat the same key and
+        payload after a timeout or interrupted batch to resume work or retrieve
+        the previous result without adding the same notes twice. Receipts are
+        retained for seven days. Without a key the server uses a hash of the
+        request body, so supply a new key to intentionally repeat an import.
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: false
+          schema: { type: string, minLength: 1, maxLength: 128, pattern: '^[A-Za-z0-9._:-]+$' }
       requestBody:
         required: true
         content:
@@ -688,11 +758,28 @@ paths:
             application/json:
               schema:
                 type: object
+                required: [addedNotes, addedCards, skippedDuplicates, skippedInvalidRows]
                 properties:
                   addedNotes: { type: integer }
                   addedCards: { type: integer }
                   skippedDuplicates: { type: array, items: { type: string } }
                   skippedInvalidRows: { type: integer }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '409':
+          description: Idempotency-Key was already used with a different request payload, or the import conflicts with the current state.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '413':
+          description: Import exceeds safe size limits. Split the file or reduce the number of fields.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '503':
+          description: Import interrupted. Retry with the same file, mapping, options and Idempotency-Key.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
 
   /decks/{deckId}/export:
     post:
@@ -984,7 +1071,11 @@ paths:
         - { name: cursor, in: query, schema: { type: string } }
         - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 50, default: 20 } }
       responses:
-        '200': { description: Paginated review log list }
+        '200':
+          description: Paginated review log list
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ReviewHistoryResponse' }
 
   /progress/upcoming:
     get:
@@ -994,7 +1085,11 @@ paths:
         - { name: deckId, in: query, schema: { type: string } }
         - { name: days, in: query, schema: { type: integer, minimum: 7, maximum: 30, default: 14 } }
       responses:
-        '200': { description: Upcoming forecast payload }
+        '200':
+          description: Upcoming forecast payload
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UpcomingReviewsResponse' }
 
   /progress/difficult:
     get:
@@ -1003,7 +1098,11 @@ paths:
       parameters:
         - { name: deckId, in: query, schema: { type: string } }
       responses:
-        '200': { description: Difficult cards list }
+        '200':
+          description: Difficult cards list
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DifficultCardsResponse' }
 
   /progress/cards/{cardId}/timeline:
     get:
@@ -1012,7 +1111,11 @@ paths:
       parameters:
         - { name: cardId, in: path, required: true, schema: { type: string } }
       responses:
-        '200': { description: Card timeline payload }
+        '200':
+          description: Card timeline payload
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CardTimelineResponse' }
 
   # --- Settings, FSRS Presets & Trash ---
   /fsrs-presets:
@@ -1020,7 +1123,11 @@ paths:
       tags: [Settings & Trash]
       summary: List all FSRS scheduling presets for the user
       responses:
-        '200': { description: Preset list }
+        '200':
+          description: Preset list
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PresetListResponse' }
     post:
       tags: [Settings & Trash]
       summary: Create a new FSRS preset (optionally cloned from an existing preset and assigned to a deck)
@@ -1040,7 +1147,11 @@ paths:
                 maxReviewsPerDay: { type: integer, minimum: 1, maximum: 2000 }
                 relearningSteps: { type: array, minItems: 1, maxItems: 5, items: { type: string } }
       responses:
-        '201': { description: Preset created }
+        '201':
+          description: Preset created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FsrsPreset' }
 
   /fsrs-presets/{presetId}:
     put:
@@ -1063,14 +1174,22 @@ paths:
                 relearningSteps: { type: array, minItems: 1, maxItems: 5, items: { type: string } }
                 applyToExistingNow: { type: boolean, default: false }
       responses:
-        '200': { description: Preset updated (with rescheduled card count if applied immediately) }
+        '200':
+          description: Preset updated (with rescheduled card count if applied immediately)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PresetUpdateResponse' }
 
   /trash:
     get:
       tags: [Settings & Trash]
       summary: List soft-deleted notes and decks in Trash with remaining days countdown
       responses:
-        '200': { description: Trash items list }
+        '200':
+          description: Trash items list
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TrashListResponse' }
 
   /trash/{entityType}/{id}/restore:
     post:
@@ -1080,7 +1199,11 @@ paths:
         - { name: entityType, in: path, required: true, schema: { type: string, enum: [note, deck] } }
         - { name: id, in: path, required: true, schema: { type: string } }
       responses:
-        '200': { description: Item and linked cards restored }
+        '200':
+          description: Item and linked cards restored
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EmptyResponse' }
 
 components:
   securitySchemes:
@@ -1088,15 +1211,49 @@ components:
       type: http
       scheme: bearer
       bearerFormat: JWT
+      description: Cognito access token (token_use=access). Do not use the ID or refresh token as a bearer credential.
+    DeviceSession:
+      type: apiKey
+      in: header
+      name: X-Device-Session-Id
+      description: Device session ID from POST /auth/sessions/register, bound to the Cognito token family and valid for up to 30 days unless revoked.
 
   responses:
+    BadRequest:
+      description: Invalid request or code format
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+    RateLimited:
+      description: Too many sign-in attempts
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
     Forbidden:
-      description: Unauthorized or email not on allowlist
+      description: Sign-in disabled, email not invited, or code or challenge rejected
       content:
         application/json:
           schema: { $ref: '#/components/schemas/ErrorResponse' }
 
   schemas:
+    EmptyResponse:
+      type: object
+      maxProperties: 0
+
+    EmailChallenge:
+      type: string
+      minLength: 1
+      description: Opaque 10-minute challenge bound to the requested email. Submit unchanged with the code.
+
+    EmailTokens:
+      type: object
+      required: [accessToken, refreshToken, idToken, expiresIn]
+      properties:
+        accessToken: { type: string, minLength: 1 }
+        refreshToken: { type: [string, 'null'] }
+        idToken: { type: [string, 'null'] }
+        expiresIn: { type: integer, minimum: 0, description: Access token lifetime in seconds }
+
     ErrorResponse:
       type: object
       required: [code, message]
@@ -1107,11 +1264,12 @@ components:
 
     UserAccountResponse:
       type: object
+      required: [userId, email, displayName, onboardingCompleted, dailyGoalMinutes, reminderTime, reminderEnabled, timezone, interfaceLanguage, autoPlayAudio, showKeyboardHints, aiProvider, geminiKeyConfigured, lastSyncedAt]
       properties:
         userId: { type: string }
         email: { type: string }
         displayName: { type: string }
-        avatarUrl: { type: string, nullable: true }
+        avatarUrl: { type: [string, 'null'] }
         onboardingCompleted: { type: boolean }
         dailyGoalMinutes: { type: integer }
         reminderTime: { type: string }
@@ -1122,14 +1280,14 @@ components:
         showKeyboardHints: { type: boolean }
         aiProvider: { type: string, enum: [workers_ai, gemini_byok] }
         geminiKeyConfigured: { type: boolean }
-        geminiKeyHint: { type: string, nullable: true }
+        geminiKeyHint: { type: [string, 'null'] }
         lastSyncedAt: { type: string, format: date-time }
 
     UpdateProfileRequest:
       type: object
       properties:
         displayName: { type: string, minLength: 1, maxLength: 80 }
-        avatarMediaId: { type: string, nullable: true }
+        avatarMediaId: { type: [string, 'null'] }
         dailyGoalMinutes: { type: integer, minimum: 1, maximum: 240 }
         reminderTime: { type: string }
         reminderEnabled: { type: boolean }
@@ -1137,14 +1295,15 @@ components:
         autoPlayAudio: { type: boolean }
         showKeyboardHints: { type: boolean }
         aiProvider: { type: string, enum: [workers_ai, gemini_byok] }
-        geminiApiKey: { type: string, nullable: true, description: 'Write-only; encrypted at rest; empty string clears stored key' }
+        geminiApiKey: { type: [string, 'null'], writeOnly: true, description: 'Write-only; encrypted at rest; empty string clears stored key' }
 
     DeckResponse:
       type: object
+      required: [deckId, name, defaultNoteTypeId, fsrsPresetId, status, noteCount, cardCount, dueTodayCount, newTodayCount, estimatedMinutes, nextDueLabel]
       properties:
         deckId: { type: string }
         name: { type: string }
-        coverUrl: { type: string, nullable: true }
+        coverUrl: { type: [string, 'null'] }
         defaultNoteTypeId: { type: string }
         fsrsPresetId: { type: string }
         status: { type: string, enum: [active, archived, trashed] }
@@ -1154,7 +1313,7 @@ components:
         newTodayCount: { type: integer }
         estimatedMinutes: { type: integer }
         nextDueLabel: { type: string }
-        archivedAt: { type: string, format: date-time, nullable: true }
+        archivedAt: { type: [string, 'null'], format: date-time }
 
     DeckDetailResponse:
       allOf:
@@ -1164,20 +1323,31 @@ components:
             recentlyEdited: { type: array, items: { $ref: '#/components/schemas/NoteSummary' } }
             next7Days:
               type: array
-              items:
-                type: object
-                properties:
-                  date: { type: string, format: date }
-                  dayLabel: { type: string }
-                  count: { type: integer }
+              minItems: 7
+              maxItems: 7
+              items: { $ref: '#/components/schemas/ForecastDay' }
 
     StudyTodayResponse:
       type: object
+      required: [state, dateLabel, resumableSession, primaryDeck, otherDecks, todayStats]
       properties:
         state: { type: string, enum: [ready, resume, caught_up] }
         dateLabel: { type: string }
-        resumableSession: { type: object, nullable: true }
-        primaryDeck: { $ref: '#/components/schemas/DeckResponse' }
+        resumableSession:
+          type: [object, 'null']
+          required: [sessionId, deckId, deckName, totalCards, currentIndex, reviewedCount, updatedAt]
+          properties:
+            sessionId: { type: string }
+            deckId: { type: [string, 'null'] }
+            deckName: { type: string }
+            totalCards: { type: integer, minimum: 0 }
+            currentIndex: { type: integer, minimum: 0 }
+            reviewedCount: { type: integer, minimum: 0 }
+            updatedAt: { type: string, format: date-time }
+        primaryDeck:
+          oneOf:
+            - $ref: '#/components/schemas/DeckResponse'
+            - type: 'null'
         otherDecks: { type: array, items: { $ref: '#/components/schemas/DeckResponse' } }
         todayStats:
           type: object
@@ -1188,12 +1358,26 @@ components:
             currentStreakDays: { type: integer }
             dueTomorrowCount: { type: integer }
 
+    PausedSessionResponse:
+      type: object
+      required: [status, currentIndex]
+      properties:
+        status: { type: string, enum: [paused] }
+        currentIndex: { type: integer, minimum: 0 }
+
+    BookmarkResponse:
+      type: object
+      required: [bookmarked]
+      properties:
+        bookmarked: { type: boolean }
+
     PreloadedSessionResponse:
       type: object
+      required: [sessionId, mode, deckId, deckName, status, currentIndex, reviewedCount, totalCards, studyTimeMs, autoPlayAudio, canUndo, cards]
       properties:
         sessionId: { type: string }
         mode: { type: string, enum: [deck_review, difficult_practice] }
-        deckId: { type: string, nullable: true }
+        deckId: { type: [string, 'null'] }
         deckName: { type: string }
         status: { type: string, enum: [active, paused, completed] }
         currentIndex: { type: integer }
@@ -1217,9 +1401,9 @@ components:
               bookmarked: { type: boolean }
               fields: { type: object }
               template: { $ref: '#/components/schemas/CardTemplateInput' }
-              clozePayload: { type: object, nullable: true }
-              occlusionPayload: { type: object, nullable: true }
-              kanjiPayload: { type: object, nullable: true }
+              clozePayload: { type: [object, 'null'] }
+              occlusionPayload: { type: [object, 'null'] }
+              kanjiPayload: { type: [object, 'null'] }
               mediaUrls: { type: array, items: { type: string, format: uri } }
               intervalPreviews:
                 type: object
@@ -1238,16 +1422,36 @@ components:
 
     ReviewSubmitResponse:
       type: object
+      required: [deduplicated, reviewedCount, currentIndex, completed, sessionSummary, requeueCard]
       properties:
         deduplicated: { type: boolean }
         reviewedCount: { type: integer }
         currentIndex: { type: integer }
         completed: { type: boolean }
-        sessionSummary: { type: object, nullable: true }
-        requeueCard: { type: object, nullable: true }
+        sessionSummary:
+          type: [object, 'null']
+          required: [deckName, totalCards, reviewedCount, recalled, studyTimeMs, ratingCounts, againCardIds, recallRatio]
+          properties:
+            deckName: { type: string }
+            totalCards: { type: integer, minimum: 0 }
+            reviewedCount: { type: integer, minimum: 0 }
+            recalled: { type: integer, minimum: 0 }
+            studyTimeMs: { type: integer, minimum: 0 }
+            ratingCounts:
+              type: object
+              required: [again, hard, good, easy]
+              properties:
+                again: { type: integer, minimum: 0 }
+                hard: { type: integer, minimum: 0 }
+                good: { type: integer, minimum: 0 }
+                easy: { type: integer, minimum: 0 }
+            againCardIds: { type: array, items: { type: string } }
+            recallRatio: { type: number, minimum: 0, maximum: 1 }
+        requeueCard: { type: [object, 'null'] }
 
     NoteSummary:
       type: object
+      required: [noteId, deckId, noteTypeId, noteTypeName, primaryText, secondaryText, cardCount, nextReviewLabel, tags, suspended]
       properties:
         noteId: { type: string }
         deckId: { type: string }
@@ -1262,10 +1466,11 @@ components:
 
     NoteListResponse:
       type: object
+      required: [notes, totalMatching, nextCursor]
       properties:
         notes: { type: array, items: { $ref: '#/components/schemas/NoteSummary' } }
         totalMatching: { type: integer }
-        nextCursor: { type: string, nullable: true }
+        nextCursor: { type: [string, 'null'] }
 
     UpsertNoteRequest:
       type: object
@@ -1275,21 +1480,22 @@ components:
         noteTypeId: { type: string }
         fields: { type: object }
         tags: { type: array, items: { type: string } }
-        clozeConfig: { type: object, nullable: true }
-        occlusionConfig: { type: object, nullable: true }
-        kanjiConfig: { type: object, nullable: true }
+        clozeConfig: { type: [object, 'null'] }
+        occlusionConfig: { type: [object, 'null'] }
+        kanjiConfig: { type: [object, 'null'] }
 
     NoteResponse:
       type: object
+      required: [noteId, deckId, noteTypeId, fields, tags, cards, updatedAt]
       properties:
         noteId: { type: string }
         deckId: { type: string }
         noteTypeId: { type: string }
         fields: { type: object }
         tags: { type: array, items: { type: string } }
-        clozeConfig: { type: object, nullable: true }
-        occlusionConfig: { type: object, nullable: true }
-        kanjiConfig: { type: object, nullable: true }
+        clozeConfig: { type: [object, 'null'] }
+        occlusionConfig: { type: [object, 'null'] }
+        kanjiConfig: { type: [object, 'null'] }
         cards: { type: array, items: { type: object } }
         updatedAt: { type: string, format: date-time }
 
@@ -1314,14 +1520,16 @@ components:
         name: { type: string, minLength: 1, maxLength: 80 }
         frontBlocks: { type: array, items: { type: object } }
         backBlocks: { type: array, items: { type: object } }
-        frontHtml: { type: string, nullable: true, maxLength: 16384 }
-        backHtml: { type: string, nullable: true, maxLength: 16384 }
-        css: { type: string, nullable: true, maxLength: 16384 }
+        frontHtml: { type: [string, 'null'], maxLength: 16384 }
+        backHtml: { type: [string, 'null'], maxLength: 16384 }
+        css: { type: [string, 'null'], maxLength: 16384 }
         useCustomHtml: { type: boolean, default: false }
-        typeAnswerFieldId: { type: string, nullable: true }
+        typeAnswerFieldId: { type: [string, 'null'] }
+        optionalReverseFlagFieldId: { type: [string, 'null'] }
 
     NoteType:
       type: object
+      required: [noteTypeId, name, kind, isBuiltIn, fields, templates]
       properties:
         noteTypeId: { type: string }
         name: { type: string }
@@ -1332,6 +1540,7 @@ components:
 
     ImportPreviewResponse:
       type: object
+      required: [headers, sampleRows, suggestedMapping, newNoteCount, duplicateCount, duplicateSamples, invalidRows]
       properties:
         headers: { type: array, items: { type: string } }
         sampleRows: { type: array, items: { type: object } }
@@ -1357,11 +1566,152 @@ components:
         sizeBytes: { type: integer }
         filename: { type: string }
         publicUrl: { type: string, format: uri }
-        audioMeta: { type: object, nullable: true }
-        cropMeta: { type: object, nullable: true }
+        audioMeta: { type: [object, 'null'] }
+        cropMeta: { type: [object, 'null'] }
+
+    FsrsPreset:
+      type: object
+      required: [presetId, name, desiredRetention, newCardsPerDay, maxReviewsPerDay, relearningSteps, maximumIntervalDays]
+      properties:
+        presetId: { type: string }
+        isDefault: { type: boolean }
+        name: { type: string, minLength: 1, maxLength: 60 }
+        desiredRetention: { type: number, minimum: 0.70, maximum: 0.99 }
+        newCardsPerDay: { type: integer, minimum: 0, maximum: 500 }
+        maxReviewsPerDay: { type: integer, minimum: 1, maximum: 2000 }
+        relearningSteps: { type: array, minItems: 1, maxItems: 5, items: { type: string, pattern: '^[1-9][0-9]{0,3}[mh]$' } }
+        maximumIntervalDays: { type: integer, minimum: 30, maximum: 36500 }
+        weights: { type: array, minItems: 19, maxItems: 19, items: { type: number } }
+
+    PresetListResponse:
+      type: object
+      required: [presets]
+      properties:
+        presets: { type: array, items: { $ref: '#/components/schemas/FsrsPreset' } }
+
+    PresetUpdateResponse:
+      allOf:
+        - $ref: '#/components/schemas/FsrsPreset'
+        - type: object
+          properties:
+            rescheduledCount: { type: integer, minimum: 0, description: Cards rescheduled when applyToExistingNow was requested }
+
+    TrashListResponse:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            required: [entityType, id, name, deletedAt, purgeAt, daysRemaining]
+            properties:
+              entityType: { type: string, enum: [note, deck] }
+              id: { type: string }
+              name: { type: string }
+              deletedAt: { type: string, format: date-time }
+              purgeAt: { type: string, format: date-time }
+              daysRemaining: { type: integer, minimum: 1, maximum: 30 }
+              deckId: { type: string }
+              noteId: { type: string }
+
+    FsrsState:
+      type: object
+      required: [state, due, stability, difficulty, elapsedDays, scheduledDays, reps, lapses, step, lastReview]
+      properties:
+        state: { type: string, enum: [new, learning, review, relearning] }
+        due: { type: string, format: date-time }
+        stability: { type: number, minimum: 0 }
+        difficulty: { type: number, minimum: 0, maximum: 10 }
+        elapsedDays: { type: integer, minimum: 0 }
+        scheduledDays: { type: integer, minimum: 0 }
+        reps: { type: integer, minimum: 0 }
+        lapses: { type: integer, minimum: 0 }
+        step: { type: integer, minimum: 0 }
+        lastReview: { type: [string, 'null'], format: date-time }
+
+    ReviewHistoryEntry:
+      type: object
+      required: [reviewEventId, sessionId, cardId, noteId, deckId, cardLabel, rating, durationMs, reviewedAt, localDate, prevFsrs, nextFsrs, intervalDays, intervalLabel]
+      properties:
+        reviewEventId: { type: string, format: uuid }
+        sessionId: { type: string }
+        cardId: { type: string }
+        noteId: { type: string }
+        deckId: { type: string }
+        cardLabel: { type: string }
+        rating: { type: string, enum: [again, hard, good, easy] }
+        durationMs: { type: integer, minimum: 0, maximum: 600000 }
+        reviewedAt: { type: string, format: date-time }
+        localDate: { type: string, format: date }
+        prevFsrs: { $ref: '#/components/schemas/FsrsState' }
+        nextFsrs: { $ref: '#/components/schemas/FsrsState' }
+        intervalDays: { type: number, minimum: 0 }
+        intervalLabel: { type: string }
+
+    ReviewHistoryResponse:
+      type: object
+      required: [reviews, nextCursor]
+      properties:
+        reviews: { type: array, items: { $ref: '#/components/schemas/ReviewHistoryEntry' } }
+        nextCursor: { type: [string, 'null'] }
+
+    CardTimelineResponse:
+      type: object
+      required: [cardId, reviews, preset]
+      properties:
+        cardId: { type: string }
+        reviews: { type: array, items: { $ref: '#/components/schemas/ReviewHistoryEntry' } }
+        preset: { $ref: '#/components/schemas/FsrsPreset' }
+
+    DifficultCardsResponse:
+      type: object
+      required: [cards]
+      properties:
+        cards:
+          type: array
+          maxItems: 500
+          items:
+            type: object
+            required: [cardId, noteId, deckId, primaryText, secondaryText, fsrs]
+            properties:
+              cardId: { type: string }
+              noteId: { type: string }
+              deckId: { type: string }
+              primaryText: { type: string }
+              secondaryText: { type: string }
+              fsrs: { $ref: '#/components/schemas/FsrsState' }
+
+    ForecastDay:
+      type: object
+      required: [date, dayLabel, count]
+      properties:
+        date: { type: string, format: date }
+        dayLabel: { type: string }
+        count: { type: integer, minimum: 0 }
+
+    UpcomingReviewsResponse:
+      type: object
+      required: [days, tomorrowByDeck]
+      properties:
+        days:
+          type: array
+          minItems: 7
+          maxItems: 30
+          items: { $ref: '#/components/schemas/ForecastDay' }
+        tomorrowByDeck:
+          type: array
+          items:
+            type: object
+            required: [deckId, deckName, count]
+            properties:
+              deckId: { type: string }
+              deckName: { type: string }
+              count: { type: integer, minimum: 1 }
 
     ProgressSummaryResponse:
       type: object
+      required: [rangeLabel, reviews, recallRatePercent, studyTimeMinutes, streakDays, recalledCount, againCount, dailyBars, explore]
       properties:
         rangeLabel: { type: string }
         reviews: { type: integer }

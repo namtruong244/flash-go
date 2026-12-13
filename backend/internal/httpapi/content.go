@@ -5,7 +5,6 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
 	"os"
 	"slices"
@@ -52,34 +51,6 @@ func csvPreview(c *call) (*csvio.Result, error) {
 		return nil, bad(e.Error())
 	}
 	return v, nil
-}
-func csvCommit(c *call) (any, error) {
-	p, e := csvPreview(c)
-	if e != nil {
-		return nil, e
-	}
-	if len(p.InvalidRows) > 0 && !flag(c.in, "skipInvalidRows") {
-		return nil, bad("Correct invalid rows or choose to skip them.")
-	}
-	added, cards := 0, 0
-	skipped := []string{}
-	skipDuplicates := true
-	if v, ok := c.in["skipDuplicates"].(bool); ok {
-		skipDuplicates = v
-	}
-	for _, row := range p.Rows {
-		if row.Duplicate && skipDuplicates {
-			skipped = append(skipped, row.Primary)
-			continue
-		}
-		n, e := putNote(c, id(), M{"deckId": c.in["deckId"], "noteTypeId": c.in["noteTypeId"], "fields": row.Fields, "tags": row.Tags})
-		if e != nil {
-			return nil, bad(fmt.Sprintf("Row %d: %s", row.RowNumber, e.Error()))
-		}
-		added++
-		cards += len(rows(n["cards"]))
-	}
-	return M{"addedNotes": added, "addedCards": cards, "skippedDuplicates": skipped, "skippedInvalidRows": len(p.InvalidRows)}, nil
 }
 func fileName(s string) string {
 	s = strings.Map(func(r rune) rune {
@@ -296,6 +267,9 @@ func mediaComplete(c *call) (any, error) {
 	if m == nil {
 		return nil, missing("Media")
 	}
+	if flag(m, "gc") {
+		return nil, missing("Media")
+	}
 	if flag(m, "complete") {
 		return visibleMedia(m), nil
 	}
@@ -401,16 +375,18 @@ func (s *Server) suggest(c *call, task string) (any, error) {
 		return nil, bad("Unknown AI provider.")
 	}
 	cl := ai.Client{AccountID: os.Getenv("R2_ACCOUNT_ID"), WorkersToken: os.Getenv("WORKERS_AI_TOKEN"), WorkersModel: os.Getenv("WORKERS_AI_MODEL"), GeminiModel: os.Getenv("GEMINI_MODEL")}
-	if provider == "gemini_byok" {
-		cipher := str(p, "encryptedGeminiKey")
-		if cipher == "" {
-			return nil, unavailable("Add your Gemini API key in settings.")
-		}
+	cipher := str(p, "encryptedGeminiKey")
+	if provider == "gemini_byok" && cipher == "" {
+		return nil, unavailable("Add your Gemini API key in settings.")
+	}
+	if cipher != "" && (provider == "gemini_byok" || str(c.in, "providerOverride") == "") {
 		k, e := crypto.Decrypt(s.key, c.identity.UserID, cipher)
-		if e != nil {
+		if e != nil && provider == "gemini_byok" {
 			return nil, unavailable("Gemini API key could not be read.")
 		}
-		cl.GeminiKey = k
+		if e == nil {
+			cl.GeminiKey = k
+		}
 	}
 	m, e := cl.Suggest(c.r.Context(), provider, task, c.in)
 	if errors.Is(e, ai.ErrInvalid) {
@@ -426,7 +402,7 @@ func (s *Server) suggest(c *call, task string) (any, error) {
 }
 func (s *Server) contentRoutes(r chi.Router) {
 	r.Post("/imports/preview", s.handle(200, func(c *call) (any, error) { return csvPreview(c) }))
-	r.Post("/imports/commit", s.handle(201, csvCommit))
+	r.Post("/imports/commit", s.handle(201, s.commitImport))
 	r.Post("/decks/{deckId}/export", s.handle(200, func(c *call) (any, error) { return makeExport(c, false) }))
 	r.Post("/account/backup", s.handle(200, func(c *call) (any, error) { return makeExport(c, true) }))
 	r.Post("/media/presign", s.handle(200, presign))

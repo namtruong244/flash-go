@@ -19,9 +19,29 @@ func DayBounds(now time.Time, zone string) (start, end time.Time, err error) {
 		return start, end, errors.New("unknown time zone")
 	}
 	y, m, d := now.In(loc).Date()
-	start = time.Date(y, m, d, 0, 0, 0, 0, loc)
-	end = time.Date(y, m, d+1, 0, 0, 0, 0, loc)
-	return start.UTC(), end.UTC(), nil
+	wall := time.Date(y, m, d, 0, 0, 0, 0, time.UTC)
+	return dayBoundary(wall, loc), dayBoundary(wall.Add(day), loc), nil
+}
+
+// Convert a nominal midnight to the first valid instant of that civil date.
+// time.Date can choose either side of an offset change, including a time on
+// the previous date. Start with the preceding offset to get the first of two
+// repeated midnights. If the offset already changed, recalculate with it.
+func dayBoundary(wall time.Time, loc *time.Location) time.Time {
+	_, before := wall.Add(-day).In(loc).Zone()
+	first := wall.Add(-time.Duration(before) * time.Second)
+	_, after := first.In(loc).Zone()
+	if before == after {
+		return first
+	}
+	second := wall.Add(-time.Duration(after) * time.Second)
+	if _, offset := second.In(loc).Zone(); offset == after {
+		return second
+	}
+	// Neither offset yields midnight: a forward jump skipped midnight
+	// (or even the whole date). Use the exact transition instead.
+	transition, _ := first.In(loc).ZoneBounds()
+	return transition.UTC()
 }
 
 type Options struct {

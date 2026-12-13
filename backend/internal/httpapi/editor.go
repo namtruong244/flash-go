@@ -51,6 +51,7 @@ func builtin(kind string) (string, []M, []M) {
 	case "type_answer":
 		name = "Type Answer"
 		t["typeAnswerFieldId"] = "back"
+		f = append(f, field("hint", "Hint", "text", false, 4), field("example", "Example", "text", false, 5))
 	case "cloze":
 		name = "Cloze + Multiple Choice"
 		f[0]["name"] = "Text"
@@ -71,6 +72,25 @@ func builtin(kind string) (string, []M, []M) {
 		f[2]["required"] = true
 	}
 	return name, f, []M{t}
+}
+func searchable(fields M, tags []string) string {
+	keys := []string{}
+	for k := range fields {
+		keys = append(keys, k)
+	}
+	slices.Sort(keys)
+	words := []string{}
+	for _, k := range keys {
+		switch v := fields[k].(type) {
+		case string:
+			words = append(words, v)
+		case float64:
+			words = append(words, fmt.Sprint(v))
+		case []any:
+			words = append(words, stringsOf(v)...)
+		}
+	}
+	return shortRunes(cardgen.NormalizeSearch(append(words, tags...)...), 2000)
 }
 func primaryTexts(n M, nt M) (string, string) {
 	fs := obj(n["fields"])
@@ -281,7 +301,7 @@ func putNote(c *call, nid string, in M) (M, error) {
 	a, b := primaryTexts(n, nt)
 	n["primaryText"] = shortRunes(a, 200)
 	n["secondaryText"] = shortRunes(b, 400)
-	n["searchText"] = shortRunes(cardgen.NormalizeSearch(append([]string{fmt.Sprint(f)}, cleanTags...)...), 2000)
+	n["searchText"] = searchable(f, cleanTags)
 	c.s.set("note", nid, n)
 	return noteOut(c, n), nil
 }
@@ -347,7 +367,7 @@ func listNotes(c *call) (any, error) {
 		}
 		return strings.Compare(y, x)
 	})
-	p, next, e := page(nought, "noteId", q.Get("cursor"), limit(c.r, 40, 100))
+	p, next, e := page(nought, "noteId", q.Get("cursor"), limit(c.r, 20, 100))
 	if e != nil {
 		return nil, e
 	}
@@ -411,8 +431,7 @@ func bulk(c *call) (any, error) {
 			return nil, bad("Too many tags.")
 		}
 		n["tags"] = ns
-		compare := []string{fmt.Sprint(n["fields"])}
-		n["searchText"] = cardgen.NormalizeSearch(append(compare, ns...)...)
+		n["searchText"] = searchable(obj(n["fields"]), ns)
 		n["updatedAt"] = stamp(c.now)
 		if flag(c.in, "deleteToTrash") {
 			trashItem(c, n, "active")
@@ -431,9 +450,7 @@ func createType(c *call) (any, error) {
 	}
 	k := id()
 	_, f, t := builtin("basic")
-	if flag(c.in, "createReverseCard") {
-		_, f, t = builtin("basic_reversed")
-	}
+
 	if src := str(c.in, "cloneFromNoteTypeId"); src != "" {
 		old := c.s.get("noteType", src)
 		if old == nil {
@@ -441,6 +458,14 @@ func createType(c *call) (any, error) {
 		}
 		f, t = rows(old["fields"]), rows(old["templates"])
 	}
+	if flag(c.in, "createReverseCard") {
+		if len(t) < 1 || len(t) >= 10 {
+			return nil, bad("Cannot add a reverse template to this note type.")
+		}
+		front, back := rows(t[0]["backBlocks"]), rows(t[0]["frontBlocks"])
+		t = append(t, tpl(id(), "Reverse", front, back))
+	}
+
 	nt := M{"noteTypeId": k, "name": name, "kind": "custom", "isBuiltIn": false, "fields": f, "templates": t}
 	c.s.set("noteType", k, nt)
 	return nt, nil
@@ -599,7 +624,7 @@ func removeField(c *call) (any, error) {
 			if _, ok := f[k]; ok {
 				delete(f, k)
 				affected++
-				n["searchText"] = cardgen.NormalizeSearch(fmt.Sprint(f))
+				n["searchText"] = searchable(f, stringsOf(n["tags"]))
 				n["updatedAt"] = stamp(c.now)
 			}
 		}

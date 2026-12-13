@@ -82,6 +82,10 @@ func (m *memory) Load(ctx context.Context, user string) ([]Record, int64, error)
 		return nil, 0, err
 	}
 	p := m.users[user]
+	return orderedRecords(p), p.version, nil
+}
+
+func orderedRecords(p partition) []Record {
 	keys := make([]string, 0, len(p.items))
 	for k := range p.items {
 		keys = append(keys, k)
@@ -93,7 +97,7 @@ func (m *memory) Load(ctx context.Context, user string) ([]Record, int64, error)
 		r.Data = bytes.Clone(r.Data)
 		out = append(out, r)
 	}
-	return out, p.version, nil
+	return out
 }
 
 func (m *memory) Apply(ctx context.Context, user string, version int64, puts, deletes []Record) error {

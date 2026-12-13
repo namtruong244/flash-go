@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/url"
 	"strconv"
+	"time"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/config"
@@ -20,6 +21,7 @@ const MaxChanges = 99 // TransactWriteItems permits 100 operations, including th
 type dynamo struct {
 	db    *dynamodb.Client
 	table string
+	cache warmCache
 }
 
 // An explicit emulator URL never receives a user's configured AWS credentials.
@@ -95,6 +97,9 @@ func (d *dynamo) Load(ctx context.Context, user string) ([]Record, int64, error)
 		if err != nil {
 			return nil, 0, err
 		}
+		if rows, ok := d.cache.read(user, before, time.Now()); ok {
+			return rows, before, nil
+		}
 		pages := dynamodb.NewQueryPaginator(d.db, &dynamodb.QueryInput{
 			TableName: &d.table, KeyConditionExpression: aws.String("PK = :pk"),
 			ExpressionAttributeValues: item{":pk": str(pk)}, ConsistentRead: aws.Bool(true),
@@ -124,6 +129,7 @@ func (d *dynamo) Load(ctx context.Context, user string) ([]Record, int64, error)
 			return nil, 0, err
 		}
 		if before == after {
+			d.cache.fill(user, after, records, time.Now())
 			return records, after, nil
 		}
 	}
@@ -204,6 +210,10 @@ func (d *dynamo) Apply(ctx context.Context, user string, version int64, puts, de
 		return ErrTooLarge
 	}
 	_, err = d.db.TransactWriteItems(ctx, &dynamodb.TransactWriteItemsInput{TransactItems: writes})
+	if err == nil {
+		d.cache.advance(user, version, ops, time.Now())
+		return nil
+	}
 	var canceled *types.TransactionCanceledException
 	if errors.As(err, &canceled) {
 		for _, reason := range canceled.CancellationReasons {

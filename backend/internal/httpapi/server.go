@@ -363,7 +363,7 @@ func (s *Server) Router() http.Handler {
 				if r.Header.Get("Origin") == s.origin {
 					w.Header().Set("Access-Control-Allow-Origin", s.origin)
 					w.Header().Set("Access-Control-Allow-Methods", "GET, POST, DELETE, PATCH, PUT, OPTIONS")
-					w.Header().Set("Access-Control-Allow-Headers", "Authorization, Content-Type, X-Device-Session-Id")
+					w.Header().Set("Access-Control-Allow-Headers", "Authorization, Content-Type, X-Device-Session-Id, Idempotency-Key")
 				}
 			}
 			if e := s.verifier.CheckOrigin(r); e != nil {

@@ -12,7 +12,9 @@ import (
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/config"
 	cognito "github.com/aws/aws-sdk-go-v2/service/cognitoidentityprovider"
+	"github.com/namtruong244/flash-go/backend/internal/auth"
 	"github.com/namtruong244/flash-go/backend/internal/store"
+	"github.com/namtruong244/flash-go/backend/internal/store/r2"
 )
 
 type entry struct {
@@ -60,7 +62,7 @@ func selectExpired(rs []store.Record, t time.Time) []store.Record {
 	}
 	// Delete dependants first so a subsequent run can still identify a partially purged parent.
 	add(func(r store.Record, m entry) bool {
-		return (r.Kind == "review" || r.Kind == "revEvent") && (card[m.CardID] || note[m.NoteID] || deck[m.DeckID]) || r.Kind == "session" && deck[m.DeckID]
+		return (r.Kind == "review" || (r.Kind == "revEvent" || r.Kind == "revevent")) && (card[m.CardID] || note[m.NoteID] || deck[m.DeckID]) || r.Kind == "session" && deck[m.DeckID]
 	})
 	add(func(r store.Record, m entry) bool { return r.Kind == "card" && card[m.CardID] })
 	add(func(r store.Record, m entry) bool { return r.Kind == "note" && note[m.NoteID] })
@@ -82,9 +84,20 @@ func main() {
 		log.Fatal(e)
 	}
 	users := cognito.NewFromConfig(cfg)
+	var rm objectRemover
+	if os.Getenv("R2_GC_ENABLED") == "true" {
+		if e := auth.LoadParameters(ctx); e != nil {
+			log.Fatal(e)
+		}
+		client, e := r2.New(os.Getenv("R2_ACCOUNT_ID"), os.Getenv("R2_ACCESS_KEY_ID"), os.Getenv("R2_SECRET_ACCESS_KEY"), os.Getenv("R2_BUCKET"), os.Getenv("MEDIA_BASE_URL"))
+		if e != nil {
+			log.Fatal(e)
+		}
+		rm = client
+	}
 	lambda.Start(func(ctx context.Context) (map[string]int, error) {
 		now := time.Now().UTC()
-		out := map[string]int{"usersChecked": 0, "recordsPurged": 0}
+		out := map[string]int{"usersChecked": 0, "recordsPurged": 0, "mediaPurged": 0}
 		iter := cognito.NewListUsersPaginator(users, &cognito.ListUsersInput{UserPoolId: aws.String(pool)})
 		for iter.HasMorePages() {
 			pg, e := iter.NextPage(ctx)
@@ -117,6 +130,13 @@ func main() {
 						return nil, e
 					}
 					out["recordsPurged"] += n
+				}
+				if rm != nil {
+					n, e := purgeMedia(ctx, db, rm, sub, now)
+					if e != nil {
+						return nil, e
+					}
+					out["mediaPurged"] += n
 				}
 			}
 		}
