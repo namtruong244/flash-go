@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"bytes"
+	"context"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
@@ -125,8 +126,32 @@ func makeCSV(c *call, did string) ([]byte, map[string]bool, error) {
 func blobEntry(name string, b []byte) csvio.File {
 	return csvio.File{Name: name, Write: func(w io.Writer) error { _, e := w.Write(b); return e }}
 }
-func r2FromEnv() (*r2.Client, error) {
-	return r2.New(os.Getenv("R2_ACCOUNT_ID"), os.Getenv("R2_ACCESS_KEY_ID"), os.Getenv("R2_SECRET_ACCESS_KEY"), os.Getenv("R2_BUCKET"), os.Getenv("MEDIA_BASE_URL"))
+
+// MediaStore abstracts ownership-scoped storage from the HTTP adapter.
+// Production uses the configured R2 adapter; contract tests provide a double.
+type MediaStore interface {
+	Presign(context.Context, string, string, string, int64) (r2.Upload, error)
+	Complete(context.Context, string, string, string, int64) error
+	Put(context.Context, string, string, string, []byte) (string, string, error)
+	Get(context.Context, string, string) ([]byte, error)
+	Export(context.Context, string, string, io.Reader) (string, time.Time, error)
+}
+
+// WithMediaStore returns an independent server configuration. It does not change
+// authentication, metadata validation, credentials or the original instance.
+func (s *Server) WithMediaStore(store MediaStore) *Server {
+	next := *s
+	if store != nil {
+		next.media = func() (MediaStore, error) { return store, nil }
+	}
+	return &next
+}
+func r2FromEnv() (MediaStore, error) {
+	v, e := r2.New(os.Getenv("R2_ACCOUNT_ID"), os.Getenv("R2_ACCESS_KEY_ID"), os.Getenv("R2_SECRET_ACCESS_KEY"), os.Getenv("R2_BUCKET"), os.Getenv("MEDIA_BASE_URL"))
+	if e != nil {
+		return nil, e
+	}
+	return v, nil
 }
 
 type limitedBuffer struct {
@@ -147,7 +172,7 @@ func makeExport(c *call, all bool) (any, error) {
 	kind := "text/csv"
 	name := "flash-go-account.zip"
 	var data []byte
-	client, r2Err := r2FromEnv()
+	client, r2Err := c.media()
 	include := all || flag(c.in, "includeMedia")
 	assets := map[string]bool{}
 	if all {
@@ -252,7 +277,7 @@ func presign(c *call) (any, error) {
 	if e := media.Validate(typ, mime, name, size); e != nil {
 		return nil, bad("Unsupported media type, filename, or size.")
 	}
-	client, e := r2FromEnv()
+	client, e := c.media()
 	if e != nil {
 		return nil, unavailable("Media storage is not configured.")
 	}
@@ -284,7 +309,7 @@ func mediaComplete(c *call) (any, error) {
 	if e := media.ValidateMeta(str(m, "kind"), obj(c.in["audioMeta"]), obj(c.in["cropMeta"])); e != nil {
 		return nil, bad("Invalid media metadata.")
 	}
-	cl, e := r2FromEnv()
+	cl, e := c.media()
 	if e != nil {
 		return nil, unavailable("Media storage is not configured.")
 	}
@@ -321,7 +346,7 @@ func mediaSearch(c *call, kind string) (any, error) {
 	return out, nil
 }
 func mediaImport(c *call, kind string) (any, error) {
-	cl, e := r2FromEnv()
+	cl, e := c.media()
 	if e != nil {
 		return nil, unavailable("Media storage is not configured.")
 	}

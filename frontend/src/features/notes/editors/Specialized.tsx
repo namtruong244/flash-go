@@ -1,49 +1,285 @@
-import {useRef,useState} from 'react'
-import {X,Sparkles} from 'lucide-react'
-import type {Gap,Kanji,Pin} from '../../../api/models'
-import {Btn,Label,Problem,Toggle,useAction,useToast} from '../../../design-system'
-import {api} from '../../../api/client'
-import {Pins} from '../../study/cards/ImageOcclusionCardView'
-import {KanjiSuggestions} from '../../ai-assist/DistractorPanels'
-export function ClozeEditor({passage,change,gaps,save}:{passage:string;change:(text:string)=>void;gaps:Gap[];save:(values:Gap[])=>void}){
- const area=useRef<HTMLTextAreaElement>(null),a=useAction(),toast=useToast(),[current,set]=useState(0)
- const gap=gaps[current]
- function patch(data:Partial<Gap>){save(gaps.map((g,i)=>i===current?{...g,...data}:g))}
- function add(){
- const {selectionStart:start,selectionEnd:end}=area.current!
- const answer=passage.slice(start,end)
- if(!answer.trim()||Array.from(answer).length>200){a.setError('Select a word or phrase of up to 200 characters in the passage.');return}
- const gapIndex=Array.from({length:20},(_,i)=>i+1).find(x=>!gaps.some(g=>g.gapIndex===x))
- if(!gapIndex||gaps.some(g=>g.start!=null&&g.end!=null&&start<g.end&&end>g.start)){a.setError('Choose a separate gap, up to 20 per note.');return}
- a.setError('');save([...gaps,{gapIndex,answer,start,end,hint:'',shuffleChoices:true,choices:[]}]);set(gaps.length)
- }
- return <div className="stack"><Label label="Text"><textarea ref={area} value={passage} maxLength={4000} placeholder="Write a passage, then select words to turn into gaps." onChange={e=>change(e.target.value)}/></Label>
- <div className="row wrap"><Btn className="compact" tone="plain" onClick={add}>Add gap</Btn>
- {gaps.map((g,i)=><button type="button" key={g.gapIndex} onClick={()=>set(i)} className={'btn compact '+(current===i?'ink':'plain')}>{g.gapIndex} · {g.answer}</button>)}</div>
- {gap&&<div className="stack dropzone">
- <div className="row spread"><strong>Gap {gap.gapIndex} · {gap.answer}</strong><button type="button" aria-label="Remove gap" onClick={()=>{save(gaps.filter(g=>g!==gap));set(0)}}><X/></button></div>
- <Label label="Hint"><input maxLength={200} value={gap.hint} onChange={e=>patch({hint:e.target.value})}/></Label>
- <div className="row spread"><h3>Multiple choice</h3><Btn className="compact" icon={Sparkles} disabled={a.busy} onClick={()=>a.run(async()=>{
- const r=await api<{suggestions:Gap['choices'];excludedNote:string}>('/ai/cloze-choices','POST',{passage,gapIndex:gap.gapIndex,answer:gap.answer,hint:gap.hint,count:3})
- patch({choices:r.suggestions,excludedAlternatives:r.excludedNote?[r.excludedNote]:[]});toast('AI choices applied.',()=>save(gaps))
- })}>AI choices</Btn></div>
- {(gap.choices||[]).map((c,i)=><div className="row" key={i}><Label label={'Choice '+(i+1)}><input maxLength={200} value={c.text} onChange={e=>patch({choices:gap.choices.map(x=>x===c?{...x,text:e.target.value}:x)})}/></Label><Label label="Why it doesn’t fit"><input maxLength={300} value={c.rationale} onChange={e=>patch({choices:gap.choices.map(x=>x===c?{...x,rationale:e.target.value}:x)})}/></Label><button type="button" aria-label="Remove choice" onClick={()=>patch({choices:gap.choices.filter(x=>x!==c)})}><X size={15}/></button></div>)}
- {(gap.choices||[]).length<3&&<button type="button" onClick={()=>patch({choices:[...(gap.choices||[]),{text:'',rationale:''}]})}>+ Add distractor</button>}
- <Toggle label="Shuffle choices" value={gap.shuffleChoices} onChange={shuffleChoices=>patch({shuffleChoices})}/><small>{gap.excludedAlternatives?.join(' · ')}</small></div>}
- <Problem error={a.error}/></div>
+import { useRef, useState } from 'react'
+import { X, Sparkles } from 'lucide-react'
+import type { Gap, Kanji, Pin } from '../../../api/models'
+import { Btn, Label, Problem, Toggle, useAction } from '../../../design-system'
+import { Pins } from '../../study/cards/ImageOcclusionCardView'
+import { KanjiSuggestions, ClozeSuggestions } from '../../ai-assist/DistractorPanels'
+export function ClozeEditor({
+  passage,
+  change,
+  gaps,
+  save,
+}: {
+  passage: string
+  change: (text: string) => void
+  gaps: Gap[]
+  save: (values: Gap[]) => void
+}) {
+  const area = useRef<HTMLTextAreaElement>(null),
+    a = useAction(),
+    [choices, show] = useState(false),
+    [current, set] = useState(0)
+  const gap = gaps[current]
+  function patch(data: Partial<Gap>) {
+    save(gaps.map((g, i) => (i === current ? { ...g, ...data } : g)))
+  }
+  function add() {
+    const { selectionStart: start, selectionEnd: end } = area.current!
+    const answer = passage.slice(start, end)
+    if (!answer.trim() || Array.from(answer).length > 200) {
+      a.setError('Select a word or phrase of up to 200 characters in the passage.')
+      return
+    }
+    const gapIndex = Array.from({ length: 20 }, (_, i) => i + 1).find(
+      (x) => !gaps.some((g) => g.gapIndex === x),
+    )
+    if (
+      !gapIndex ||
+      gaps.some((g) => g.start != null && g.end != null && start < g.end && end > g.start)
+    ) {
+      a.setError('Choose a separate gap, up to 20 per note.')
+      return
+    }
+    a.setError('')
+    save([...gaps, { gapIndex, answer, start, end, hint: '', shuffleChoices: true, choices: [] }])
+    set(gaps.length)
+  }
+  return (
+    <div className="stack">
+      <Label label="Text">
+        <textarea
+          ref={area}
+          value={passage}
+          maxLength={4000}
+          placeholder="Write a passage, then select words to turn into gaps."
+          onChange={(e) => change(e.target.value)}
+        />
+      </Label>
+      <div className="row wrap">
+        <Btn className="compact" tone="plain" onClick={add}>
+          Add gap
+        </Btn>
+        {gaps.map((g, i) => (
+          <button
+            type="button"
+            key={g.gapIndex}
+            onClick={() => set(i)}
+            className={'btn compact ' + (current === i ? 'ink' : 'plain')}
+          >
+            {g.gapIndex} · {g.answer}
+          </button>
+        ))}
+      </div>
+      {gap && (
+        <div className="stack dropzone">
+          <div className="row spread">
+            <strong>
+              Gap {gap.gapIndex} · {gap.answer}
+            </strong>
+            <button
+              type="button"
+              aria-label="Remove gap"
+              onClick={() => {
+                save(gaps.filter((g) => g !== gap))
+                set(0)
+              }}
+            >
+              <X />
+            </button>
+          </div>
+          <Label label="Hint">
+            <input maxLength={200} value={gap.hint} onChange={(e) => patch({ hint: e.target.value })} />
+          </Label>
+          <div className="row spread">
+            <h3>Multiple choice</h3>
+            <Btn className="compact" icon={Sparkles} onClick={() => show(true)}>
+              AI choices
+            </Btn>
+          </div>
+          {(gap.choices || []).map((c, i) => (
+            <div className="row" key={i}>
+              <Label label={'Choice ' + (i + 1)}>
+                <input
+                  maxLength={200}
+                  value={c.text}
+                  onChange={(e) =>
+                    patch({
+                      choices: gap.choices.map((x) => (x === c ? { ...x, text: e.target.value } : x)),
+                    })
+                  }
+                />
+              </Label>
+              <Label label="Why it doesn’t fit">
+                <input
+                  maxLength={300}
+                  value={c.rationale}
+                  onChange={(e) =>
+                    patch({
+                      choices: gap.choices.map((x) =>
+                        x === c ? { ...x, rationale: e.target.value } : x,
+                      ),
+                    })
+                  }
+                />
+              </Label>
+              <button
+                type="button"
+                aria-label="Remove choice"
+                onClick={() => patch({ choices: gap.choices.filter((x) => x !== c) })}
+              >
+                <X size={15} />
+              </button>
+            </div>
+          ))}
+          {(gap.choices || []).length < 3 && (
+            <button
+              type="button"
+              onClick={() => patch({ choices: [...(gap.choices || []), { text: '', rationale: '' }] })}
+            >
+              + Add distractor
+            </button>
+          )}
+          <Toggle
+            label="Shuffle choices"
+            value={gap.shuffleChoices}
+            onChange={(shuffleChoices) => patch({ shuffleChoices })}
+          />
+          <small>{gap.excludedAlternatives?.join(' · ')}</small>
+        </div>
+      )}
+      <Problem error={a.error} />
+      {choices && gap && (
+        <ClozeSuggestions
+          passage={passage}
+          gaps={gaps}
+          initial={current}
+          save={save}
+          close={() => show(false)}
+        />
+      )}
+    </div>
+  )
 }
-export function OcclusionEditor({src,pins,hide,save,toggle}:{src:string;pins:Pin[];hide:boolean;save:(pins:Pin[])=>void;toggle:(value:boolean)=>void}){
- return <div className="stack"><p>{src?'Click the image to add a pin. Drag a dot or its label to reposition it.':'Choose an image to place pins.'}</p>
- {src&&<Pins pins={pins} src={src} onChange={save}/>}
- {pins.map((pin,i)=><div className="row" key={pin.labelIndex}><strong>{pin.labelIndex}</strong><input className="grow" aria-label={'Label '+pin.labelIndex} maxLength={120} value={pin.text} onChange={e=>save(pins.map((p,j)=>j===i?{...p,text:e.target.value}:p))}/><button type="button" aria-label={'Remove label '+pin.labelIndex} onClick={()=>save(pins.filter(p=>p!==pin))}><X/></button></div>)}
- <Toggle label="Hide other labels" value={hide} onChange={toggle}/></div>
+export function OcclusionEditor({
+  src,
+  pins,
+  hide,
+  save,
+  toggle,
+}: {
+  src: string
+  pins: Pin[]
+  hide: boolean
+  save: (pins: Pin[]) => void
+  toggle: (value: boolean) => void
+}) {
+  return (
+    <div className="stack">
+      <p>
+        {src
+          ? 'Click the image to add a pin. Drag a dot or its label to reposition it.'
+          : 'Choose an image to place pins.'}
+      </p>
+      {src && <Pins pins={pins} src={src} onChange={save} />}
+      {pins.map((pin, i) => (
+        <div className="row" key={pin.labelIndex}>
+          <strong>{pin.labelIndex}</strong>
+          <input
+            className="grow"
+            aria-label={'Label ' + pin.labelIndex}
+            maxLength={120}
+            value={pin.text}
+            onChange={(e) => save(pins.map((p, j) => (j === i ? { ...p, text: e.target.value } : p)))}
+          />
+          <button
+            type="button"
+            aria-label={'Remove label ' + pin.labelIndex}
+            onClick={() => save(pins.filter((p) => p !== pin))}
+          >
+            <X />
+          </button>
+        </div>
+      ))}
+      <Toggle label="Hide other labels" value={hide} onChange={toggle} />
+    </div>
+  )
 }
-export function KanjiEditor({config,save,reading,meaning}:{config:Kanji;save:(v:Kanji)=>void;reading:string;meaning:string}){
- const [open,set]=useState(false)
- return <div className="stack">
- <div className="row spread"><h3>Kanji tiles</h3><Btn className="compact" disabled={!config.targetWord} icon={Sparkles} onClick={()=>set(true)}>AI suggest</Btn></div>
- <Label label="Distractor kanji"><input placeholder="Add characters, e.g. 車 行 千" value={config.distractors.map(d=>d.kanji).join('')} onChange={e=>save({...config,distractors:Array.from(e.target.value.replace(/[\s,]/g,'')).slice(0,11).map(k=>config.distractors.find(d=>d.kanji===k)||{kanji:k,gloss:'',targetIndex:0,pinned:false,similarityType:'manual'})})}/></Label>
- <div className="two">{Array.from(config.targetWord).map((k,i)=><Label label={k+' · meaning'} key={i}><input maxLength={80} value={config.targetGlosses.find(t=>t.kanji===k)?.gloss||''} onChange={e=>save({...config,targetGlosses:[...config.targetGlosses.filter(t=>t.kanji!==k),{kanji:k,gloss:e.target.value}]})}/></Label>)}</div>
- <Toggle label="Shuffle tiles" value={config.shuffleTiles} onChange={shuffleTiles=>save({...config,shuffleTiles})}/>
- {open&&<KanjiSuggestions initial={config} reading={reading} meaning={meaning} save={save} close={()=>set(false)}/>}</div>
+export function KanjiEditor({
+  config,
+  save,
+  reading,
+  meaning,
+}: {
+  config: Kanji
+  save: (v: Kanji) => void
+  reading: string
+  meaning: string
+}) {
+  const [open, set] = useState(false)
+  return (
+    <div className="stack">
+      <div className="row spread">
+        <h3>Kanji tiles</h3>
+        <Btn className="compact" disabled={!config.targetWord} icon={Sparkles} onClick={() => set(true)}>
+          AI suggest
+        </Btn>
+      </div>
+      <Label label="Distractor kanji">
+        <input
+          placeholder="Add characters, e.g. 車 行 千"
+          value={config.distractors.map((d) => d.kanji).join('')}
+          onChange={(e) =>
+            save({
+              ...config,
+              distractors: Array.from(e.target.value.replace(/[\s,]/g, ''))
+                .slice(0, 11)
+                .map(
+                  (k) =>
+                    config.distractors.find((d) => d.kanji === k) || {
+                      kanji: k,
+                      gloss: '',
+                      targetIndex: 0,
+                      pinned: false,
+                      similarityType: 'manual',
+                    },
+                ),
+            })
+          }
+        />
+      </Label>
+      <div className="two">
+        {Array.from(config.targetWord).map((k, i) => (
+          <Label label={k + ' · meaning'} key={i}>
+            <input
+              maxLength={80}
+              value={config.targetGlosses.find((t) => t.kanji === k)?.gloss || ''}
+              onChange={(e) =>
+                save({
+                  ...config,
+                  targetGlosses: [
+                    ...config.targetGlosses.filter((t) => t.kanji !== k),
+                    { kanji: k, gloss: e.target.value },
+                  ],
+                })
+              }
+            />
+          </Label>
+        ))}
+      </div>
+      <Toggle
+        label="Shuffle tiles"
+        value={config.shuffleTiles}
+        onChange={(shuffleTiles) => save({ ...config, shuffleTiles })}
+      />
+      {open && (
+        <KanjiSuggestions
+          initial={config}
+          reading={reading}
+          meaning={meaning}
+          save={save}
+          close={() => set(false)}
+        />
+      )}
+    </div>
+  )
 }

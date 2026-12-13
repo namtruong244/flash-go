@@ -203,7 +203,7 @@ func presetSave(c *call, update bool) (any, error) {
 	if flag(c.in, "applyToExistingNow") {
 		for _, card := range c.s.all("card") {
 			d := c.s.get("deck", str(card, "deckId"))
-			if str(d, "fsrsPresetId") != k || str(card, "status") != "active" {
+			if str(d, "fsrsPresetId") != k || str(d, "status") == "trashed" || str(card, "status") != "active" {
 				continue
 			}
 			var f study.State
@@ -218,12 +218,9 @@ func presetSave(c *call, update bool) (any, error) {
 			count++
 		}
 	}
-	if update {
-		response := cp(out)
-		response["rescheduledCount"] = count
-		return response, nil
-	}
-	return out, nil
+	response := cp(out)
+	response["rescheduledCount"] = count
+	return response, nil
 }
 func trashList(c *call) (any, error) {
 	all := []M{}
@@ -313,8 +310,8 @@ func (s *Server) progressRoutes(r chi.Router) {
 	}))
 	r.Get("/progress/cards/{cardId}/timeline", s.handle(200, timeline))
 	r.Get("/fsrs-presets", s.handle(200, func(c *call) (any, error) { seed(c); return M{"presets": c.s.all("preset")}, nil }))
-	r.Post("/fsrs-presets", s.handle(201, func(c *call) (any, error) { return presetSave(c, false) }))
-	r.Put("/fsrs-presets/{presetId}", s.handle(200, func(c *call) (any, error) { return presetSave(c, true) }))
+	r.Post("/fsrs-presets", s.handle(201, s.savePreset(false)))
+	r.Put("/fsrs-presets/{presetId}", s.handle(200, s.savePreset(true)))
 	r.Get("/trash", s.handle(200, trashList))
 	r.Post("/trash/{entityType}/{id}/restore", s.handle(200, trashRestore))
 }

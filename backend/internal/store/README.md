@@ -16,6 +16,8 @@ One transaction accepts **at most 99 changed records** plus the revision, subjec
 
 CSV import is a multi-transaction operation. It validates all mapped rows before starting and commits **whole notes with their cards** alongside a per-user progress receipt. Other devices can see committed batches before the file is complete. On timeout, interruption or a concurrent edit, retry with the same body and `Idempotency-Key` within seven days of the last committed batch. The receipt includes a body fingerprint, a valid-row cursor and counts; repeating a completed request returns the original result without writing more notes. A key reused for another request returns 409. Use a fresh key per intentional import, particularly if duplicates are allowed. Omitting the key coalesces identical bodies. An expired receipt cannot protect against duplicates; check the library before starting again.
 
+FSRS preset changes validate all affected schedules before publishing anything. If the changed cards do not fit a single write, one transaction publishes the preset, deck assignment, receipt and compact pages of recalculated intervals. Every API read overlays these intervals immediately, including review, undo, and backup. Physical card rows and GSI2 are updated in bounded transactions; **an index-only reader must also account for pending pages**. Newer ratings take precedence. A timeout can leave a logically active schedule awaiting physical updates. Retry the same request and `Idempotency-Key` to finish; the next preset change also finishes pending work first. Pending pages have no TTL. Explicit keys replay the completed result for seven days. Requests exceeding the 3 MiB publication or 64 MiB prepared-card budgets fail before publication.
+
 A cold load paginates one whole user partition with strong reads, fenced by revision reads. It never scans the table. One in-process snapshot is eligible for reuse for up to 30 seconds, capped at 32,768 records and an estimated 16 MiB of keys, bodies and record overhead, never beyond the earliest record TTL. Each hit checks the current revision with a consistent read. No request may rely on asynchronous TTL deletion to enforce session expiry. All writers must use the revision protocol.
 
 Cold reads scale with the user's full history and may exceed the latency or throughput budget on large accounts. The adapter writes GSI1 and GSI2 projections; serving hot paths directly from bounded index queries rather than a full snapshot is still work for production scale. DynamoDB Local does not validate AWS provisioned-capacity or billing behavior.
@@ -28,10 +30,10 @@ From a checkout with DynamoDB Local running on loopback (port 8000):
 infra/scripts/init-dynamodb.sh
 cd backend
 DYNAMODB_TEST_ENDPOINT=http://127.0.0.1:8000 go test -race -count=1 ./internal/store/...
-DYNAMODB_TEST_ENDPOINT=http://127.0.0.1:8000 go test -race -count=1 ./internal/httpapi -run '^TestImportBatch'
+DYNAMODB_TEST_ENDPOINT=http://127.0.0.1:8000 go test -race -count=1 ./internal/httpapi -run '^Test(ImportBatch|Preset)'
 ```
 
-Without this explicit test endpoint, no process contacts DynamoDB. The opt-in tests use random subjects on the local table; they exercise conditional writes, pagination, queue membership, isolation and a 500-note HTTP import with a cold read and retry. The R2 tests use an in-memory HTTP transport, not real provider credentials.
+Without this explicit test endpoint, no process contacts DynamoDB. The opt-in tests use random subjects on the local table; they exercise conditional writes, pagination, queue membership, isolation, a 500-note HTTP import with a cold read and retry, and a 210-card reschedule interrupted during materialization. The R2 tests use an in-memory HTTP transport, not real provider credentials.
 
 ## R2 boundaries
 

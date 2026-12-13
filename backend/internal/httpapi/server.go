@@ -60,6 +60,9 @@ func load(records []store.Record) (*state, error) {
 		s.set(r.Kind, r.ID, v)
 		s.old[r.Kind+"\x00"+r.ID] = r
 	}
+	if e := overlayPreset(s); e != nil {
+		return nil, e
+	}
 	return s, nil
 }
 func (s *state) diff() ([]store.Record, []store.Record, error) {
@@ -220,6 +223,7 @@ type Server struct {
 	origin   string
 	key      []byte
 	now      func() time.Time
+	media    func() (MediaStore, error)
 }
 type call struct {
 	s        *state
@@ -228,11 +232,12 @@ type call struct {
 	identity auth.Identity
 	now      time.Time
 	dev      bool
+	media    func() (MediaStore, error)
 }
 type endpoint func(*call) (any, error)
 
 func New(repo store.Repository, verifier *auth.Verifier, dev bool, origin string, key []byte) *Server {
-	return &Server{repo, verifier, dev, origin, key, time.Now}
+	return &Server{repo: repo, verifier: verifier, dev: dev, origin: origin, key: key, now: time.Now, media: r2FromEnv}
 }
 func FromEnv(ctx context.Context, lambda bool) (*Server, error) {
 	if e := auth.LoadParameters(ctx); e != nil {
@@ -323,7 +328,7 @@ func (s *Server) handle(status int, f endpoint) http.HandlerFunc {
 					return
 				}
 			}
-			data, e := f(&call{s: st, r: r, in: in, identity: ident, now: now, dev: s.dev})
+			data, e := f(&call{s: st, r: r, in: in, identity: ident, now: now, dev: s.dev, media: s.media})
 			if e != nil {
 				fail(w, e)
 				return

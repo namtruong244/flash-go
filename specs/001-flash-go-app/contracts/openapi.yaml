@@ -730,10 +730,7 @@ paths:
         retained for seven days. Without a key the server uses a hash of the
         request body, so supply a new key to intentionally repeat an import.
       parameters:
-        - name: Idempotency-Key
-          in: header
-          required: false
-          schema: { type: string, minLength: 1, maxLength: 128, pattern: '^[A-Za-z0-9._:-]+$' }
+        - { $ref: '#/components/parameters/IdempotencyKey' }
       requestBody:
         required: true
         content:
@@ -850,6 +847,7 @@ paths:
             application/json:
               schema:
                 type: object
+                required: [mediaId, uploadUrl, publicUrl, expiresAt]
                 properties:
                   mediaId: { type: string }
                   uploadUrl: { type: string, format: uri }
@@ -1131,6 +1129,12 @@ paths:
     post:
       tags: [Settings & Trash]
       summary: Create a new FSRS preset (optionally cloned from an existing preset and assigned to a deck)
+      description: >
+        Retrying with the same key and payload returns the original preset without
+        duplicating it. Without a key, identical creates are recognized by request
+        hash; use a fresh key to intentionally create an identical preset.
+      parameters:
+        - { $ref: '#/components/parameters/IdempotencyKey' }
       requestBody:
         required: true
         content:
@@ -1142,6 +1146,7 @@ paths:
                 name: { type: string, minLength: 1, maxLength: 60 }
                 cloneFromPresetId: { type: string }
                 applyToDeckId: { type: string }
+                applyToExistingNow: { type: boolean, default: false }
                 desiredRetention: { type: number, minimum: 0.70, maximum: 0.99 }
                 newCardsPerDay: { type: integer, minimum: 0, maximum: 500 }
                 maxReviewsPerDay: { type: integer, minimum: 1, maximum: 2000 }
@@ -1151,13 +1156,22 @@ paths:
           description: Preset created
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/FsrsPreset' }
+              schema: { $ref: '#/components/schemas/PresetUpdateResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '409': { $ref: '#/components/responses/PresetConflict' }
+        '413': { $ref: '#/components/responses/ScheduleTooLarge' }
+        '503': { $ref: '#/components/responses/ScheduleInterrupted' }
 
   /fsrs-presets/{presetId}:
     put:
       tags: [Settings & Trash]
       summary: Update FSRS preset and optionally reschedule existing cards immediately
+      description: >
+        Repeat a key with the same target and payload to recover the original
+        response without rescheduling again. An unkeyed PUT is re-evaluated,
+        even if its payload was applied before a subsequent change.
       parameters:
+        - { $ref: '#/components/parameters/IdempotencyKey' }
         - { name: presetId, in: path, required: true, schema: { type: string } }
       requestBody:
         required: true
@@ -1167,6 +1181,7 @@ paths:
               type: object
               required: [desiredRetention, newCardsPerDay, maxReviewsPerDay, relearningSteps]
               properties:
+                applyToDeckId: { type: string }
                 name: { type: string, minLength: 1, maxLength: 60 }
                 desiredRetention: { type: number, minimum: 0.70, maximum: 0.99 }
                 newCardsPerDay: { type: integer, minimum: 0, maximum: 500 }
@@ -1179,6 +1194,10 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/PresetUpdateResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '409': { $ref: '#/components/responses/PresetConflict' }
+        '413': { $ref: '#/components/responses/ScheduleTooLarge' }
+        '503': { $ref: '#/components/responses/ScheduleInterrupted' }
 
   /trash:
     get:
@@ -1218,7 +1237,32 @@ components:
       name: X-Device-Session-Id
       description: Device session ID from POST /auth/sessions/register, bound to the Cognito token family and valid for up to 30 days unless revoked.
 
+  parameters:
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: false
+      description: >
+        Unique per logical operation. Reuse only with the same method, target
+        and JSON payload for retries. Completed receipts are kept for seven days.
+      schema: { type: string, minLength: 1, maxLength: 128, pattern: '^[A-Za-z0-9._:-]+$' }
+
   responses:
+    PresetConflict:
+      description: Key already used for different settings or concurrent library update.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+    ScheduleTooLarge:
+      description: Schedule exceeds the safe transaction limit. No new schedule was published.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+    ScheduleInterrupted:
+      description: Schedule may already be active. Retry with the same settings and Idempotency-Key to finish saving.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
     BadRequest:
       description: Invalid request or code format
       content:
@@ -1559,6 +1603,7 @@ components:
 
     MediaAsset:
       type: object
+      required: [mediaId, kind, mimeType, sizeBytes, filename, publicUrl]
       properties:
         mediaId: { type: string }
         kind: { type: string, enum: [image, audio] }
@@ -1593,6 +1638,7 @@ components:
       allOf:
         - $ref: '#/components/schemas/FsrsPreset'
         - type: object
+          required: [rescheduledCount]
           properties:
             rescheduledCount: { type: integer, minimum: 0, description: Cards rescheduled when applyToExistingNow was requested }
 

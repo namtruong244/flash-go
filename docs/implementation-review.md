@@ -17,10 +17,10 @@ This ledger tracks the [82 tasks](../specs/001-flash-go-app/tasks.md) without si
 | T053–T058 | Allowlisted HTML and scoped CSS, Mustache validation, field and template lifecycle, visual/code studio. Unit and contract validation. | See UI review for preview and interaction fidelity. |
 | T059–T063 | CSV/TSV parser, mapped previews, row validation, duplicate handling, safe CSV and ZIP, resumable idempotent import batches, R2 streamed export, local download paths. | Production upload/download and capacity are not verified; 500 rows / 500 cards took about 1.45 s in DynamoDB Local; recheck timing on provisioned AWS before closing SC-005. |
 | T064–T071 | Configurable Workers AI and Gemini adapters, validation, 429 handling, image/audio import, Cloze/Kanji assists and review. Provider transport mocked. | Planned older model IDs are configurable rather than assumed available. Live quotas, media catalogs and physical microphone behavior need verification. |
-| T072–T077 | Progress, streaks, timeline, preset create/reschedule, Trash retention/restore and opt-in orphan media cleanup. Integration tests preserve FSRS through restoration. | Large batch rescheduling and deployment of the daily schedule are not verified. |
+| T072–T077 | Progress, streaks, timeline, preset create/reschedule, Trash retention/restore and opt-in orphan media cleanup. Integration tests preserve FSRS through restoration. | Large reschedule manifests and request interruption/replay are covered in local tests. Live schedule deployment is not verified. |
 | T078–T079 | Terraform source, local DynamoDB schema and repeatable ARM64 Lambda builds. GitHub Actions separates CI from protected manual deployment. | No Terraform apply or live protected production publish. Check the Actions run and provider validation before release. |
-| T080 | Contract walker compares all 57 registered operations to OpenAPI, checks authentication, validates 54 success schemas and 19 additional error cases. | R2 object operations are verified with the lower-layer mock and negative endpoint cases, not a live bucket. |
-| T081–T082 | Browser journey and field/review exercises, Go and frontend gates; refer to the test files and UI review. | Do not infer all acceptance cases or pixel parity from a green test run; confirm the details in the QA ledger. |
+| T080 | Contract walker compares all 57 registered operations to OpenAPI, checks authentication, validates all 57 success schemas and 28 additional negative cases. | Media success paths use an injected tenant-scoped store and deterministic providers; the R2 adapter also has transport tests. No live bucket was tested. |
+| T081–T082 | 20 Vitest checks and two Chromium browser journeys exercising portions of A–F, plus the [82-frame audit](ui-review.md). | The audit records 68 local and 14 fixture frame equivalents. This is not a 100% parity score. Live providers, physical mic and desktop Safari remain unverified. |
 
 ## Review priorities before release
 
@@ -28,3 +28,7 @@ This ledger tracks the [82 tasks](../specs/001-flash-go-app/tasks.md) without si
 2. Compare the desktop layout and interactions against all 82 named frames; review different browser engines and keyboard-only flows.
 3. Benchmark DynamoDB workload and study p95; identify read paths that should query projected keys before production use. Provider free offers are not hard cost ceilings.
 4. Confirm GitHub CI on the implementation branch. Configure a protected production environment, review the plan, and explicitly approve any cloud deployment.
+
+## Local dependency review
+
+The production pnpm advisory check reported no known vulnerabilities. Go vulnerability analysis reported no reachable affected symbols; imported packages and required modules still had non-reachable advisories. These checks are a snapshot, not proof of full security.

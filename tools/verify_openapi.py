@@ -4,7 +4,7 @@
 From the repo root: python3 tools/verify_openapi.py
 Requires the project's Go toolchain, Python >= 3.10, PyYAML and jsonschema >= 4.18.
 The Go test suite uses a fresh in-memory tenant, mocked provider transports
-and no live credentials. R2 data operations are isolated in the storage tests.
+and no live credentials. R2 storage is replaced with a tenant-scoped memory double.
 """
 
 import json
@@ -22,15 +22,6 @@ ROOT = Path(__file__).resolve().parent.parent
 SOURCE = ROOT / "specs/001-flash-go-app/contracts/openapi.yaml"
 PREFIX = "FLASH_GO_FIXTURE "
 METHODS = {"get", "post", "put", "patch", "delete", "trace", "options", "head"}
-
-
-# These handlers use the dedicated S3 SDK client. A disabled/missing-object
-# error here is deliberate. Removing any other successful example is a failure.
-R2_OPERATIONS = {
-    ("POST", "/v1/media/{mediaId}/complete"),
-    ("POST", "/v1/media/search/images/import"),
-    ("POST", "/v1/media/search/audio/import"),
-}
 
 
 # The base jsonschema package silently skips these two formats without
@@ -69,6 +60,18 @@ class UniqueKeys(yaml.SafeLoader):
         return mapping
 
 
+def resolve(value, root):
+    if "$ref" not in value:
+        return value
+    pointer = value["$ref"]
+    if not pointer.startswith("#/components/"):
+        raise ValueError(f"Only local components are allowed: {pointer}")
+    node = root
+    for part in pointer[2:].split("/"):
+        node = node[part.replace("~1", "/").replace("~0", "~")]
+    return node
+
+
 def check_references(value, root):
     if isinstance(value, list):
         for child in value:
@@ -76,13 +79,7 @@ def check_references(value, root):
     if isinstance(value, dict):
         if "nullable" in value:
             raise ValueError("Use an explicit null type instead of the OpenAPI 3.0 nullable annotation")
-        if "$ref" in value:
-            pointer = value["$ref"]
-            if not pointer.startswith("#/components/"):
-                raise ValueError(f"Only local components are allowed: {pointer}")
-            node = root
-            for part in pointer[2:].split("/"):
-                node = node[part.replace("~1", "/").replace("~0", "~")]
+        resolve(value, root)
         for child in value.values():
             check_references(child, root)
 
@@ -105,7 +102,7 @@ def validators(spec):
             if verb not in METHODS:
                 continue
             label = (verb.upper(), "/v1" + path)
-            params = entry.get("parameters", []) + op.get("parameters", [])
+            params = [resolve(p, spec) for p in entry.get("parameters", []) + op.get("parameters", [])]
             actual = {p["name"] for p in params if p["in"] == "path" and p.get("required")}
             if actual != set(re.findall(r"{([^}]+)}", path)):
                 raise ValueError(f"{label}: incorrect path parameters")
@@ -116,7 +113,7 @@ def validators(spec):
                                      for v in successful):
                 raise ValueError(f"{label}: missing success status or application/json schema")
             for source in [op.get("requestBody", {}), *op["responses"].values()]:
-                for content in source.get("content", {}).values():
+                for content in resolve(source, spec).get("content", {}).values():
                     Draft202012Validator.check_schema(content["schema"])
             result[label] = (op, params)
     return result
@@ -191,9 +188,7 @@ def check_example(spec, op, params, example):
             validate(body["content"]["application/json"]["schema"], example["request"], "request")
 
     if status >= 400:
-        response = op["responses"].get(str(status))
-        if response and "$ref" in response:
-            response = spec["components"]["responses"][response["$ref"].split("/")[-1]]
+        response = resolve(op["responses"].get(str(status), {}), spec)
         schema = (response["content"]["application/json"]["schema"] if response
                   else spec["components"]["schemas"]["ErrorResponse"])
         validate(schema, example["response"], "error")
@@ -236,16 +231,13 @@ def main():
             errors.append(f"{label}: no session guard check")
         if label not in checked:
             errors.append(f"{label}: no request example beyond auth checks")
-        elif label not in success and label not in R2_OPERATIONS:
+        elif label not in success:
             errors.append(f"{label}: no successful response example")
     if errors:
         raise SystemExit("\n".join(errors))
     print(f"{len(probes)} operations checked against chi and auth policy; {len(session_checks)} device guards.")
     print(f"{len(success)} operations with valid success schemas (offline, including mocked providers).")
     print(f"{negative} additional error responses validated.")
-    if probes - success:
-        print("Negative/disabled paths only: " + ", ".join(
-            f"{method} {route}" for method, route in sorted(probes - success)))
 
 
 if __name__ == "__main__":

@@ -14,7 +14,7 @@ func profile(c *call) M {
 	if p := c.s.get("profile", "me"); p != nil {
 		return p
 	}
-	return M{"userId": c.identity.UserID, "email": c.identity.Email, "displayName": "", "avatarUrl": nil, "onboardingCompleted": false, "dailyGoalMinutes": 10, "reminderTime": "19:00", "reminderEnabled": true, "timezone": "UTC", "interfaceLanguage": "en", "autoPlayAudio": false, "showKeyboardHints": true, "aiProvider": "workers_ai", "geminiKeyConfigured": false, "geminiKeyHint": nil, "lastSyncedAt": stamp(c.now)}
+	return M{"userId": c.identity.UserID, "email": c.identity.Email, "displayName": "", "avatarUrl": nil, "onboardingCompleted": false, "dailyGoalMinutes": 10, "reminderTime": "08:00", "reminderEnabled": true, "timezone": "UTC", "interfaceLanguage": "en", "autoPlayAudio": false, "showKeyboardHints": true, "aiProvider": "workers_ai", "geminiKeyConfigured": false, "geminiKeyHint": nil, "lastSyncedAt": stamp(c.now)}
 }
 func publicProfile(p M) M {
 	out := cp(p)

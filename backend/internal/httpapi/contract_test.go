@@ -3,10 +3,13 @@ package httpapi_test
 import (
 	"archive/zip"
 	"bytes"
+	"context"
 	"encoding/base64"
 	"encoding/csv"
 	"encoding/json"
 	"fmt"
+	"image"
+	"image/jpeg"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -16,11 +19,14 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/namtruong244/flash-go/backend/internal/auth"
 	"github.com/namtruong244/flash-go/backend/internal/httpapi"
+	"github.com/namtruong244/flash-go/backend/internal/media"
 	"github.com/namtruong244/flash-go/backend/internal/store"
+	"github.com/namtruong244/flash-go/backend/internal/store/r2"
 )
 
 // The optional JSON transcript lets tools/verify_openapi.py validate the actual
@@ -30,11 +36,12 @@ const fixtureOrigin = "https://app.example.test"
 
 type object = map[string]any
 type fixture struct {
-	t         *testing.T
-	router    http.Handler
-	session   string
-	probe     string
-	importKey string
+	t              *testing.T
+	server         *httpapi.Server
+	router         http.Handler
+	session        string
+	probe          string
+	idempotencyKey string
 }
 
 func contractAPI(t *testing.T) fixture {
@@ -49,7 +56,8 @@ func contractAPI(t *testing.T) fixture {
 		t.Fatal(err)
 	}
 	// Use a local identity but exercise the real device-session gate.
-	return fixture{t: t, router: httpapi.New(store.NewMemory(), v, false, fixtureOrigin, make([]byte, 32)).Router()}
+	server := httpapi.New(store.NewMemory(), v, false, fixtureOrigin, make([]byte, 32))
+	return fixture{t: t, server: server, router: server.Router()}
 }
 
 func (f fixture) send(method, path string, in object, status int, authenticated bool) object {
@@ -70,8 +78,8 @@ func (f fixture) send(method, path string, in object, status int, authenticated 
 	if f.session != "" {
 		req.Header.Set("X-Device-Session-Id", f.session)
 	}
-	if f.importKey != "" {
-		req.Header.Set("Idempotency-Key", f.importKey)
+	if f.idempotencyKey != "" {
+		req.Header.Set("Idempotency-Key", f.idempotencyKey)
 	}
 	if in != nil {
 		req.Header.Set("Content-Type", "application/json")
@@ -93,7 +101,7 @@ func (f fixture) send(method, path string, in object, status int, authenticated 
 		line, err := json.Marshal(object{
 			"method": method, "route": ctx.RoutePattern(), "url": req.URL.RequestURI(), "status": rr.Code,
 			"authenticated": authenticated, "device": f.session != "", "probe": f.probe,
-			"request": in, "response": out, "headers": object{"Idempotency-Key": f.importKey},
+			"request": in, "response": out, "headers": object{"Idempotency-Key": f.idempotencyKey},
 		})
 		if err != nil {
 			f.t.Fatal(err)
@@ -278,12 +286,32 @@ func TestOpenAPIJourney(t *testing.T) {
 
 	f.request("GET", "/fsrs-presets", nil, 200)
 	p := object{"name": "Focused", "desiredRetention": 0.9, "newCardsPerDay": 10, "maxReviewsPerDay": 80, "relearningSteps": []string{"10m"}}
-	preset := f.request("POST", "/fsrs-presets", p, 201)
+	create := f
+	create.idempotencyKey = "preset:create-1"
+	preset := create.request("POST", "/fsrs-presets", p, 201)
+	if replay := create.request("POST", "/fsrs-presets", p, 201); !reflect.DeepEqual(preset, replay) {
+		t.Fatal("a retried create must recover the same preset")
+	}
 	p["newCardsPerDay"] = 15
+	create.request("POST", "/fsrs-presets", p, 409)
 	pid := preset["presetId"].(string)
 	p["applyToExistingNow"] = true
-	if updated := f.request("PUT", "/fsrs-presets/"+pid, p, 200); updated["rescheduledCount"] != float64(0) {
-		t.Fatalf("unassigned preset rescheduled existing cards: %v", updated)
+	update := f
+	update.idempotencyKey = "preset:update-1"
+	savedPreset := update.request("PUT", "/fsrs-presets/"+pid, p, 200)
+	if savedPreset["rescheduledCount"] != float64(0) {
+		t.Fatalf("unassigned preset rescheduled existing cards: %v", savedPreset)
+	}
+	if replay := update.request("PUT", "/fsrs-presets/"+pid, p, 200); !reflect.DeepEqual(savedPreset, replay) {
+		t.Fatal("a retried preset update must recover the same receipt")
+	}
+	p["newCardsPerDay"] = 25
+	update.request("PUT", "/fsrs-presets/"+pid, p, 409)
+	presets := f.request("GET", "/fsrs-presets", nil, 200)["presets"].([]any)
+	if len(presets) != 2 || !slices.ContainsFunc(presets, func(row any) bool {
+		return row.(object)["presetId"] == pid && row.(object)["newCardsPerDay"] == float64(15)
+	}) {
+		t.Fatal("retry or conflicting request duplicated a preset or changed its settings")
 	}
 	f.request("GET", "/note-types", nil, 200)
 	custom := f.request("POST", "/note-types", object{"name": "Bird vocabulary", "cloneFromNoteTypeId": "basic"}, 201)
@@ -329,7 +357,7 @@ func TestOpenAPIJourney(t *testing.T) {
 	input["skipInvalidRows"] = true
 	input["skipDuplicates"] = true
 	importer := f
-	importer.importKey = "contract.fixture:import_01-A"
+	importer.idempotencyKey = "contract.fixture:import_01-A"
 	committed := importer.request("POST", "/imports/commit", input, 201)
 	if committed["addedNotes"] != float64(1) || committed["addedCards"] != float64(1) || committed["skippedInvalidRows"] != float64(2) || !reflect.DeepEqual(committed["skippedDuplicates"], []any{"swallow"}) {
 		t.Fatalf("unexpected import result: %v", committed)
@@ -342,14 +370,18 @@ func TestOpenAPIJourney(t *testing.T) {
 	if notes := f.request("GET", "/notes?deckId="+deckID, nil, 200); notes["totalMatching"] != float64(2) {
 		t.Fatalf("retry or conflicting request mutated the library: %v", notes)
 	}
-	export := f.request("POST", dp+"/export", object{"format": "csv_utf8", "includeMedia": true}, 200)
+	// Never expose inline data on a production-configured API without storage.
+	f.request("POST", dp+"/export", object{"format": "csv_utf8", "includeMedia": true}, 503)
+	exporter := f
+	exporter.router = f.server.WithMediaStore(&fixtureMedia{}).Router()
+	export := exporter.request("POST", dp+"/export", object{"format": "csv_utf8", "includeMedia": true}, 200)
 	exported := exportedFile(t, export, "Bird-book.csv")
 	csvRows, err := csv.NewReader(bytes.NewReader(exported)).ReadAll()
 	if err != nil || len(csvRows) != 3 || !bytes.Contains(exported, []byte("warbler")) || !bytes.Contains(exported, []byte("swallow")) {
 		t.Fatalf("missing imported or edited note in exported CSV: %v", err)
 	}
 	f.request("PATCH", "/me", object{"geminiApiKey": syntheticKey}, 200)
-	backup := exportedFile(t, f.request("POST", "/account/backup", nil, 200), "account.json")
+	backup := exportedFile(t, exporter.request("POST", "/account/backup", nil, 200), "account.json")
 	var snapshot map[string][]object
 	if err := json.Unmarshal(backup, &snapshot); err != nil {
 		t.Fatal(err)
@@ -399,6 +431,8 @@ const syntheticKey = "synthetic-gemini-key-for-fixtures"
 type contractProviders struct {
 	quota                     bool
 	workersCalls, geminiCalls int
+	photo                     []byte
+	assetFetches              int
 }
 
 func (mock *contractProviders) RoundTrip(req *http.Request) (*http.Response, error) {
@@ -410,6 +444,16 @@ func (mock *contractProviders) RoundTrip(req *http.Request) (*http.Response, err
 			StatusCode: 200, Status: "200 OK", Header: http.Header{"Content-Type": []string{mime}},
 			Body: io.NopCloser(strings.NewReader(body)), ContentLength: int64(len(body)), Request: req,
 		}, nil
+	}
+	if req.URL.String() == fixturePhoto || req.URL.String() == fixtureVoice {
+		mock.assetFetches++
+		if req.Method != "GET" || req.Header.Get("Authorization") != "" {
+			return nil, fmt.Errorf("discovery credentials must not be forwarded to assets")
+		}
+		if req.URL.String() == fixturePhoto {
+			return respond("image/jpeg", string(mock.photo))
+		}
+		return respond("audio/mpeg", fixtureMP3)
 	}
 	switch req.URL.Host {
 	case "cognito-idp.us-east-1.amazonaws.com":
@@ -518,5 +562,139 @@ func TestOpenAPIProviders(t *testing.T) {
 	cloze["providerOverride"] = "workers_ai"
 	if result := f.request("POST", "/ai/cloze-choices", cloze, 429); result["code"] != "ai_quota" || mock.workersCalls != before+2 || mock.geminiCalls != 1 {
 		t.Fatal("explicit override silently switched provider")
+	}
+}
+
+const (
+	fixturePhoto = "https://images.pexels.com/photos/1/photo.jpeg"
+	fixtureVoice = "https://api.dictionaryapi.dev/media/pronunciations/en/hello-uk.mp3"
+	fixtureMP3   = "\xff\xfb\x90\x64"
+	fixtureCDN   = "https://media.example.test/"
+)
+
+// fixtureMedia serves exactly one synthetic owner and one direct upload
+// reservation. Nothing is shared between tests or sent to storage providers.
+type fixtureMedia struct {
+	pendingID, pendingMime string
+	pendingSize            int64
+	staged                 []byte
+	objects                map[string][]byte
+}
+
+func (m *fixtureMedia) Presign(_ context.Context, owner, id, mime string, size int64) (r2.Upload, error) {
+	if owner != "dev" || id == "" || m.pendingID != "" || media.Ext(mime) == "" || size <= 0 || size > media.MaxBytes {
+		return r2.Upload{}, media.ErrInvalid
+	}
+	m.pendingID, m.pendingMime, m.pendingSize = id, mime, size
+	key := owner + "/" + id + "." + media.Ext(mime)
+	return r2.Upload{Key: key, PublicURL: fixtureCDN + key, UploadURL: "https://stage.example.test/" + key, ExpiresAt: time.Now().UTC().Add(5 * time.Minute)}, nil
+}
+
+func (m *fixtureMedia) Complete(ctx context.Context, owner, id, mime string, size int64) error {
+	if id != m.pendingID || mime != m.pendingMime || size != m.pendingSize || size != int64(len(m.staged)) {
+		return media.ErrInvalid
+	}
+	if _, _, err := m.Put(ctx, owner, id, mime, m.staged); err != nil {
+		return err
+	}
+	m.pendingID = ""
+	m.staged = nil
+	return nil
+}
+
+func (m *fixtureMedia) Put(_ context.Context, owner, id, mime string, data []byte) (string, string, error) {
+	key := owner + "/" + id + "." + media.Ext(mime)
+	if owner != "dev" || id == "" || strings.ContainsAny(id, "/.") || m.objects[key] != nil || media.Check(data, mime) != nil {
+		return "", "", media.ErrInvalid
+	}
+	if m.objects == nil {
+		m.objects = make(map[string][]byte)
+	}
+	m.objects[key] = bytes.Clone(data)
+	return key, fixtureCDN + key, nil
+}
+
+func (m *fixtureMedia) Get(_ context.Context, owner, key string) ([]byte, error) {
+	if owner != "dev" || !strings.HasPrefix(key, owner+"/") || m.objects[key] == nil {
+		return nil, media.ErrInvalid
+	}
+	return bytes.Clone(m.objects[key]), nil
+}
+
+func (m *fixtureMedia) Export(_ context.Context, owner, name string, stream io.Reader) (string, time.Time, error) {
+	if owner != "dev" || !strings.HasSuffix(name, ".zip") {
+		return "", time.Time{}, media.ErrInvalid
+	}
+	data, err := io.ReadAll(io.LimitReader(stream, media.MaxBytes+1))
+	if err != nil || len(data) > media.MaxBytes {
+		return "", time.Time{}, media.ErrInvalid
+	}
+	return "data:application/zip;base64," + base64.StdEncoding.EncodeToString(data), time.Now().UTC().Add(5 * time.Minute), nil
+}
+
+func TestOpenAPIMedia(t *testing.T) {
+	var photo bytes.Buffer
+	if err := jpeg.Encode(&photo, image.NewRGBA(image.Rect(0, 0, 10, 8)), nil); err != nil {
+		t.Fatal(err)
+	}
+	mock := &contractProviders{photo: photo.Bytes()}
+	original := http.DefaultTransport
+	http.DefaultTransport = mock
+	t.Cleanup(func() { http.DefaultTransport = original })
+
+	f := contractAPI(t)
+	files := &fixtureMedia{}
+	f.router = f.server.WithMediaStore(files).Router()
+	f.session = f.request("POST", "/auth/sessions/register", object{"clientType": "web"}, 200)["deviceSessionId"].(string)
+
+	// Reject the wrong kind before even reserving an upload.
+	presign := object{"kind": "image", "mimeType": "audio/mpeg", "filename": "photo.jpg", "source": "upload", "sizeBytes": photo.Len()}
+	f.request("POST", "/media/presign", presign, 400)
+	presign["mimeType"] = "image/jpeg"
+	reservation := f.request("POST", "/media/presign", presign, 200)
+	path := "/media/" + reservation["mediaId"].(string) + "/complete"
+	files.staged = make([]byte, photo.Len())
+	f.request("POST", path, object{}, 400) // Same size, different file signature.
+	files.staged = photo.Bytes()
+	inactive := f
+	inactive.session = "inactive-device"
+	inactive.request("POST", path, object{}, 401)
+	f.request("POST", path, object{"audioMeta": object{"accent": "us"}}, 400)
+	if len(files.objects) != 0 {
+		t.Fatal("invalid completion published an asset")
+	}
+	complete := f.request("POST", path, object{}, 200)
+	if complete["publicUrl"] != reservation["publicUrl"] || complete["mediaId"] != reservation["mediaId"] || complete["complete"] != true || complete["objectKey"] != nil || complete["ttl"] != nil {
+		t.Fatalf("unexpected completion response: %v", complete)
+	}
+	if retry := f.request("POST", path, nil, 200); !reflect.DeepEqual(complete, retry) {
+		t.Fatalf("completion retry changed metadata: %v", retry)
+	}
+
+	imgPath, audioPath := "/media/search/images/import", "/media/search/audio/import"
+	f.request("POST", imgPath, object{"sourceUrl": "https://example.invalid/photo.jpeg", "filename": "photo.jpg"}, 400)
+	f.request("POST", audioPath, object{"sourceUrl": fixturePhoto, "filename": "hello.mp3", "accent": "uk"}, 400)
+	if mock.assetFetches != 0 || len(files.objects) != 1 {
+		t.Fatal("invalid import source reached a provider or wrote an object")
+	}
+	crop := object{"x": 0, "y": 0, "width": 0.5, "height": 0.5}
+	img := f.request("POST", imgPath, object{"sourceUrl": fixturePhoto, "filename": "bird.jpg", "cropMeta": crop}, 201)
+	voice := f.request("POST", audioPath, object{"sourceUrl": fixtureVoice, "filename": "hello.mp3", "accent": "uk", "ipa": "/hello/"}, 201)
+	if mock.assetFetches != 2 || len(files.objects) != 3 || voice["audioMeta"].(object)["accent"] != "uk" || img["cropMeta"].(object)["width"] != 0.5 {
+		t.Fatal("media imports missing assets or metadata")
+	}
+	for _, item := range []object{complete, img, voice} {
+		key := strings.TrimPrefix(item["publicUrl"].(string), fixtureCDN)
+		if item["complete"] != true || item["objectKey"] != nil || item["ttl"] != nil || item["sizeBytes"] != float64(len(files.objects[key])) {
+			t.Fatalf("invalid stored media response: %v", item)
+		}
+	}
+	backup := f.request("POST", "/account/backup", nil, 200)
+	photoBytes := exportedFile(t, backup, "media/"+img["mediaId"].(string)+".jpg")
+	if cfg, err := jpeg.DecodeConfig(bytes.NewReader(photoBytes)); err != nil || cfg.Width != 5 || cfg.Height != 4 {
+		t.Fatal("incorrect archived crop")
+	}
+	if clip := exportedFile(t, backup, "media/"+voice["mediaId"].(string)+".mp3"); string(clip) != fixtureMP3 {
+		t.Fatal("archived pronunciation does not match the imported clip")
 	}
 }

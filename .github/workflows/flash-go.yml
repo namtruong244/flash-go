@@ -98,6 +98,11 @@ jobs:
           go-version: '1.25.x'
           cache-dependency-path: backend/go.sum
       - run: pnpm install --frozen-lockfile
+      - name: Verify generated API types and design inventory
+        run: |
+          pnpm api:types
+          git diff --exit-code -- src/api/generated.ts
+          python3 ../tools/audit-design.py --check
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm test
@@ -129,10 +134,46 @@ jobs:
           if-no-files-found: error
           retention-days: 3
 
+  cross-browser:
+    name: Core browser journey (${{ matrix.browser }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [firefox, webkit]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: '1.25.x'
+          cache-dependency-path: backend/go.sum
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: '11.25.0'
+          package_json_file: frontend/package.json
+      - name: Build local API
+        working-directory: backend
+        run: go build -mod=readonly -o "$RUNNER_TEMP/flash-go-cross-api" ./cmd/server
+      - name: Run the onboarding, study and data journey
+        working-directory: frontend
+        env:
+          PLAYWRIGHT_BROWSER: ${{ matrix.browser }}
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm exec playwright install --with-deps "$PLAYWRIGHT_BROWSER"
+          FLASH_GO_TEST_API="$RUNNER_TEMP/flash-go-cross-api" pnpm exec playwright test tests/e2e/flashgo.spec.ts --browser="$PLAYWRIGHT_BROWSER"
+
   release-lambda:
     if: github.event_name == 'workflow_dispatch' && inputs.release && github.ref == 'refs/heads/main' && github.ref_protected
     name: Publish approved Lambda artifacts
-    needs: [backend, frontend]
+    needs: [backend, frontend, cross-browser]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     environment: production

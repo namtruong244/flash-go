@@ -1441,7 +1441,8 @@ export interface paths {
             parameters: {
                 query?: never;
                 header?: {
-                    "Idempotency-Key"?: string;
+                    /** @description Unique per logical operation. Reuse only with the same method, target and JSON payload for retries. Completed receipts are kept for seven days. */
+                    "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
                 };
                 path?: never;
                 cookie?: never;
@@ -1650,13 +1651,13 @@ export interface paths {
                     };
                     content: {
                         "application/json": {
-                            mediaId?: string;
+                            mediaId: string;
                             /** Format: uri */
-                            uploadUrl?: string;
+                            uploadUrl: string;
                             /** Format: uri */
-                            publicUrl?: string;
+                            publicUrl: string;
                             /** Format: date-time */
-                            expiresAt?: string;
+                            expiresAt: string;
                         };
                     };
                 };
@@ -2248,11 +2249,17 @@ export interface paths {
             };
         };
         put?: never;
-        /** Create a new FSRS preset (optionally cloned from an existing preset and assigned to a deck) */
+        /**
+         * Create a new FSRS preset (optionally cloned from an existing preset and assigned to a deck)
+         * @description Retrying with the same key and payload returns the original preset without duplicating it. Without a key, identical creates are recognized by request hash; use a fresh key to intentionally create an identical preset.
+         */
         post: {
             parameters: {
                 query?: never;
-                header?: never;
+                header?: {
+                    /** @description Unique per logical operation. Reuse only with the same method, target and JSON payload for retries. Completed receipts are kept for seven days. */
+                    "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+                };
                 path?: never;
                 cookie?: never;
             };
@@ -2262,6 +2269,8 @@ export interface paths {
                         name: string;
                         cloneFromPresetId?: string;
                         applyToDeckId?: string;
+                        /** @default false */
+                        applyToExistingNow?: boolean;
                         desiredRetention: number;
                         newCardsPerDay: number;
                         maxReviewsPerDay: number;
@@ -2276,9 +2285,13 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["FsrsPreset"];
+                        "application/json": components["schemas"]["PresetUpdateResponse"];
                     };
                 };
+                400: components["responses"]["BadRequest"];
+                409: components["responses"]["PresetConflict"];
+                413: components["responses"]["ScheduleTooLarge"];
+                503: components["responses"]["ScheduleInterrupted"];
             };
         };
         delete?: never;
@@ -2295,11 +2308,17 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Update FSRS preset and optionally reschedule existing cards immediately */
+        /**
+         * Update FSRS preset and optionally reschedule existing cards immediately
+         * @description Repeat a key with the same target and payload to recover the original response without rescheduling again. An unkeyed PUT is re-evaluated, even if its payload was applied before a subsequent change.
+         */
         put: {
             parameters: {
                 query?: never;
-                header?: never;
+                header?: {
+                    /** @description Unique per logical operation. Reuse only with the same method, target and JSON payload for retries. Completed receipts are kept for seven days. */
+                    "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+                };
                 path: {
                     presetId: string;
                 };
@@ -2308,6 +2327,7 @@ export interface paths {
             requestBody: {
                 content: {
                     "application/json": {
+                        applyToDeckId?: string;
                         name?: string;
                         desiredRetention: number;
                         newCardsPerDay: number;
@@ -2328,6 +2348,10 @@ export interface paths {
                         "application/json": components["schemas"]["PresetUpdateResponse"];
                     };
                 };
+                400: components["responses"]["BadRequest"];
+                409: components["responses"]["PresetConflict"];
+                413: components["responses"]["ScheduleTooLarge"];
+                503: components["responses"]["ScheduleInterrupted"];
             };
         };
         post?: never;
@@ -2670,14 +2694,14 @@ export interface components {
             }[];
         };
         MediaAsset: {
-            mediaId?: string;
+            mediaId: string;
             /** @enum {string} */
-            kind?: "image" | "audio";
-            mimeType?: string;
-            sizeBytes?: number;
-            filename?: string;
+            kind: "image" | "audio";
+            mimeType: string;
+            sizeBytes: number;
+            filename: string;
             /** Format: uri */
-            publicUrl?: string;
+            publicUrl: string;
             audioMeta?: Record<string, never> | null;
             cropMeta?: Record<string, never> | null;
         };
@@ -2697,7 +2721,7 @@ export interface components {
         };
         PresetUpdateResponse: components["schemas"]["FsrsPreset"] & {
             /** @description Cards rescheduled when applyToExistingNow was requested */
-            rescheduledCount?: number;
+            rescheduledCount: number;
         };
         TrashListResponse: {
             items: {
@@ -2805,6 +2829,33 @@ export interface components {
         };
     };
     responses: {
+        /** @description Key already used for different settings or concurrent library update. */
+        PresetConflict: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ErrorResponse"];
+            };
+        };
+        /** @description Schedule exceeds the safe transaction limit. No new schedule was published. */
+        ScheduleTooLarge: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ErrorResponse"];
+            };
+        };
+        /** @description Schedule may already be active. Retry with the same settings and Idempotency-Key to finish saving. */
+        ScheduleInterrupted: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ErrorResponse"];
+            };
+        };
         /** @description Invalid request or code format */
         BadRequest: {
             headers: {
@@ -2833,7 +2884,10 @@ export interface components {
             };
         };
     };
-    parameters: never;
+    parameters: {
+        /** @description Unique per logical operation. Reuse only with the same method, target and JSON payload for retries. Completed receipts are kept for seven days. */
+        IdempotencyKey: string;
+    };
     requestBodies: never;
     headers: never;
     pathItems: never;

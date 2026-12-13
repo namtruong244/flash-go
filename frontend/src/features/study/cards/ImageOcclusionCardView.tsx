@@ -1,32 +1,118 @@
-import {useRef,type PointerEvent} from 'react'
-import type {Card,Pin} from '../../../api/models'
-import {mediaUrl} from '../../../api/client'
-const clamp=(n:number)=>Math.max(0,Math.min(1,n))
-export function Pins({src,pins,hidden,hideOthers,onChange}:{src:string;pins:Pin[];hidden?:number;hideOthers?:boolean;onChange?:(pins:Pin[])=>void}){
- const dragging=useRef<{idx:number;point:'anchor'|'badge'}|null>(null)
- const point=(e:PointerEvent<HTMLDivElement>)=>{const r=e.currentTarget.getBoundingClientRect();return {x:clamp((e.clientX-r.left)/r.width),y:clamp((e.clientY-r.top)/r.height)}}
- return <div className={'pins '+(onChange?'editable':'')} onPointerDown={e=>{
- if(!onChange||e.button!==0)return
- const node=(e.target as Element).closest<HTMLElement>('[data-pin]')
- e.currentTarget.setPointerCapture(e.pointerId)
- if(node)dragging.current={idx:Number(node.dataset.pin),point:node.classList.contains('anchor')?'anchor':'badge'}
- else if(pins.length<20){
- const {x,y}=point(e)
- const labelIndex=Array.from({length:20},(_,i)=>i+1).find(i=>!pins.some(p=>p.labelIndex===i))!
- onChange([...pins,{labelIndex,text:'',anchorX:x,anchorY:y,badgeX:clamp(x+(x<.5?.17:-.17)),badgeY:clamp(y-.12)}])
- }
- }} onPointerMove={e=>{
- const current=dragging.current;if(!current||!onChange)return
- const {x,y}=point(e)
- onChange(pins.map((p,i)=>i!==current.idx?p:{...p,[current.point+'X']:x,[current.point+'Y']:y}))
- }} onLostPointerCapture={()=>{dragging.current=null}}>
- <img draggable={false} src={src} alt="Label the marked parts"/>
- <svg viewBox="0 0 100 100" preserveAspectRatio="none">{pins.map(p=><line key={p.labelIndex} x1={p.anchorX*100} y1={p.anchorY*100} x2={p.badgeX*100} y2={p.badgeY*100} stroke="#182f29" strokeWidth="2" vectorEffect="non-scaling-stroke"/>)}</svg>
- {pins.map((p,i)=><span key={p.labelIndex}><b data-pin={i} className="anchor" style={{left:p.anchorX*100+'%',top:p.anchorY*100+'%'}}/>
- <b data-pin={i} className={hidden===p.labelIndex?'masked':''} style={{left:p.badgeX*100+'%',top:p.badgeY*100+'%'}}>{p.labelIndex} {hidden===p.labelIndex?'?':hideOthers?'':p.text}</b></span>)}</div>
+import { useRef, type PointerEvent } from 'react'
+import type { Card, Pin } from '../../../api/models'
+import { mediaUrl } from '../../../api/client'
+const clamp = (n: number) => Math.max(0, Math.min(1, n))
+export function Pins({
+  src,
+  pins,
+  hidden,
+  hideOthers,
+  onChange,
+}: {
+  src: string
+  pins: Pin[]
+  hidden?: number
+  hideOthers?: boolean
+  onChange?: (pins: Pin[]) => void
+}) {
+  const dragging = useRef<{ idx: number; point: 'anchor' | 'badge' } | null>(null)
+  const point = (e: PointerEvent<HTMLDivElement>) => {
+    const r = e.currentTarget.getBoundingClientRect()
+    return { x: clamp((e.clientX - r.left) / r.width), y: clamp((e.clientY - r.top) / r.height) }
+  }
+  return (
+    <div
+      className={'pins ' + (onChange ? 'editable' : '')}
+      onPointerDown={(e) => {
+        if (!onChange || e.button !== 0) return
+        const node = (e.target as Element).closest<HTMLElement>('[data-pin]')
+        e.currentTarget.setPointerCapture(e.pointerId)
+        if (node)
+          dragging.current = {
+            idx: Number(node.dataset.pin),
+            point: node.classList.contains('anchor') ? 'anchor' : 'badge',
+          }
+        else if (pins.length < 20) {
+          const { x, y } = point(e)
+          const labelIndex = Array.from({ length: 20 }, (_, i) => i + 1).find(
+            (i) => !pins.some((p) => p.labelIndex === i),
+          )!
+          onChange([
+            ...pins,
+            {
+              labelIndex,
+              text: '',
+              anchorX: x,
+              anchorY: y,
+              badgeX: clamp(x + (x < 0.5 ? 0.17 : -0.17)),
+              badgeY: clamp(y - 0.12),
+            },
+          ])
+        }
+      }}
+      onPointerMove={(e) => {
+        const current = dragging.current
+        if (!current || !onChange) return
+        const { x, y } = point(e)
+        onChange(
+          pins.map((p, i) =>
+            i !== current.idx ? p : { ...p, [current.point + 'X']: x, [current.point + 'Y']: y },
+          ),
+        )
+      }}
+      onLostPointerCapture={() => {
+        dragging.current = null
+      }}
+    >
+      <img draggable={false} src={src} alt="Label the marked parts" />
+      <svg viewBox="0 0 100 100" preserveAspectRatio="none">
+        {pins.map((p) => (
+          <line
+            key={p.labelIndex}
+            x1={p.anchorX * 100}
+            y1={p.anchorY * 100}
+            x2={p.badgeX * 100}
+            y2={p.badgeY * 100}
+            stroke="#182f29"
+            strokeWidth="2"
+            vectorEffect="non-scaling-stroke"
+          />
+        ))}
+      </svg>
+      {pins.map((p, i) => (
+        <span key={p.labelIndex}>
+          <b
+            data-pin={i}
+            className="anchor"
+            style={{ left: p.anchorX * 100 + '%', top: p.anchorY * 100 + '%' }}
+          />
+          <b
+            data-pin={i}
+            className={hidden === p.labelIndex ? 'masked' : ''}
+            style={{ left: p.badgeX * 100 + '%', top: p.badgeY * 100 + '%' }}
+          >
+            {p.labelIndex} {hidden === p.labelIndex ? '?' : hideOthers ? '' : p.text}
+          </b>
+        </span>
+      ))}
+    </div>
+  )
 }
-export function ImageOcclusionCardView({card,answer}:{card:Card;answer:boolean}){
- const p=card.occlusionPayload!,label=p.labels.find(x=>x.labelIndex===p.labelIndex)
- return <div className="face split"><div><h2>Label {p.labelIndex}</h2><h3>{answer?label?.text:'What is hidden here?'}</h3></div>
- <Pins src={mediaUrl(p.imageUrl)} pins={p.labels} hidden={answer?undefined:p.labelIndex} hideOthers={!answer&&p.hideOtherLabels}/></div>
+export function ImageOcclusionCardView({ card, answer }: { card: Card; answer: boolean }) {
+  const p = card.occlusionPayload!,
+    label = p.labels.find((x) => x.labelIndex === p.labelIndex)
+  return (
+    <div className="face split">
+      <div>
+        <h2>Label {p.labelIndex}</h2>
+        <h3>{answer ? label?.text : 'What is hidden here?'}</h3>
+      </div>
+      <Pins
+        src={mediaUrl(p.imageUrl)}
+        pins={p.labels}
+        hidden={answer ? undefined : p.labelIndex}
+        hideOthers={!answer && p.hideOtherLabels}
+      />
+    </div>
+  )
 }
