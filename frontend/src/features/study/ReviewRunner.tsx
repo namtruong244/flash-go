@@ -8,6 +8,7 @@ import { useUser } from '../../app/AuthProvider'
 import { outbox, useOutbox } from '../../lib/reviewQueue'
 import { useReviewShortcuts } from '../../lib/useReviewShortcuts'
 import { SessionComplete, type Summary } from './SessionComplete'
+import { sessionProgress } from './StudyDashboard'
 import { BasicCardView } from './cards/BasicCardView'
 import { ClozeCardView } from './cards/ClozeCardView'
 import { KanjiBuilderCardView } from './cards/KanjiBuilderCardView'
@@ -30,7 +31,7 @@ export default function ReviewRunner() {
   )
   if (q.error) return <Problem error={q.error} retry={q.refetch} />
   if (!q.data) return <Loading />
-  return <Run initial={q.data} />
+  return <Run key={q.data.sessionId} initial={q.data} />
 }
 function Face({ card, answer, check }: { card: Card; answer: boolean; check: () => void }) {
   if (card.clozePayload) return <ClozeCardView card={card} answer={answer} check={check} />
@@ -59,8 +60,9 @@ function Run({ initial }: { initial: Bundle }) {
     card = s.cards[idx]
   const audio = mediaUrl(card?.media?.find((m) => m.kind === 'audio')?.publicUrl)
   useEffect(() => {
-    preloaded.current = preload(s.cards.flatMap((c) => c.mediaUrls || []))
-  }, [s.cards])
+    // Retrying changes the order, not the set of media to cache.
+    preloaded.current = preload(initial.cards.flatMap((c) => c.mediaUrls || []))
+  }, [initial.cards])
   useEffect(() => {
     started.current = performance.now()
     if (!audio) return
@@ -71,7 +73,7 @@ function Run({ initial }: { initial: Bundle }) {
       player.pause()
       media.current = null
     }
-  }, [idx, audio, s.autoPlayAudio])
+  }, [s.reviewedCount, audio, s.autoPlayAudio])
   function replay() {
     const p = media.current
     if (p) {
@@ -109,29 +111,56 @@ function Run({ initial }: { initial: Bundle }) {
     })
   }
   function rate(i: number) {
-    if (!answer || !card || a.busy || sync.error) return
-    const lock = card.cardId + ':' + idx
+    if (!answer || !card || card.pendingPreview || a.busy || sync.error) return
+    const lock = card.cardId + ':' + s.reviewedCount
     if (lastQueued.current === lock) return
     lastQueued.current = lock
     const durationMs = Math.max(0, Math.min(600000, Math.round(performance.now() - started.current)))
+    const rating = ratings[i]
+    const requeue = card.requeueRatings?.includes(rating)
     try {
+      const eventId = crypto.randomUUID()
       box.push(
         {
           sessionId: s.sessionId,
-          reviewEventId: crypto.randomUUID(),
+          reviewEventId: eventId,
           cardId: card.cardId,
-          rating: ratings[i],
+          expectedCardEventId: card.cardEventId,
+          expectedRequeue: requeue,
+          rating,
           durationMs,
         },
         (r) => {
           if (r.completed && r.sessionSummary) finish(r.sessionSummary as unknown as Summary)
-          else if (r.requeueCard)
-            set((v) => ({ ...v, cards: [...v.cards, r.requeueCard!], totalCards: v.totalCards + 1 }))
+          else if (r.requeueCard) {
+            // The face already moved locally. Replace only this occurrence's
+            // preview; an ACK must not append a duplicate or reset the input.
+            const refreshed = r.requeueCard
+            set((v) => ({
+              ...v,
+              cards: v.cards.map((c) =>
+                c.cardEventId === eventId ? { ...refreshed, bookmarked: c.bookmarked } : c,
+              ),
+            }))
+          } else if (requeue) {
+            // A duplicate was superseded in another tab while offline.
+            a.setError('This retry changed elsewhere. Reload to refresh the queue.')
+          }
         },
       )
       set((v) => ({
         ...v,
-        currentIndex: v.currentIndex + 1,
+        // Keep a bounded queue and show the next question immediately,
+        // including a one-card retry. Wait for its authoritative intervals
+        // only if the same card is flipped before its previous ACK arrives.
+        cards: requeue
+          ? [
+              ...v.cards.slice(0, idx),
+              ...v.cards.slice(idx + 1),
+              { ...v.cards[idx], cardEventId: eventId, pendingPreview: true },
+            ]
+          : v.cards,
+        currentIndex: requeue ? idx : idx + 1,
         reviewedCount: v.reviewedCount + 1,
         studyTimeMs: v.studyTimeMs + durationMs,
         canUndo: true,
@@ -174,9 +203,7 @@ function Run({ initial }: { initial: Bundle }) {
           {card.siblingCount === 1 ? 'card' : 'cards'}
         </small>
         <div className="row">
-          <small>
-            {idx} of {s.totalCards} reviewed
-          </small>
+          <small>{sessionProgress(s)}</small>
           <Steps value={idx} total={s.totalCards} />
         </div>
       </div>
@@ -200,7 +227,12 @@ function Run({ initial }: { initial: Bundle }) {
               <Undo2 />
             </button>
           </div>
-          <Face key={card.cardId + ':' + idx} card={card} answer={answer} check={() => show(true)} />
+          <Face
+            key={card.cardId + ':' + s.reviewedCount}
+            card={card}
+            answer={answer}
+            check={() => show(true)}
+          />
           {answer && (
             <button onClick={toggle} className="back">
               <ArrowLeft size={17} /> Back to question
@@ -234,13 +266,29 @@ function Run({ initial }: { initial: Bundle }) {
         <>
           <div className="row spread">
             <h2 className="compact-heading">How well did you remember?</h2>
-            <small>FSRS · Next review</small>
+            <small role="status">
+              {card.pendingPreview
+                ? sync.error
+                  ? 'Reconnect and sync to rate this retry.'
+                  : 'Updating intervals…'
+                : 'FSRS · Next review'}
+            </small>
           </div>
           <div className="ratings">
             {ratings.map((r, i) => {
-              const preview = card.intervalPreviews?.[r]
+              const preview = card.pendingPreview ? undefined : card.intervalPreviews?.[r]
               return (
-                <button disabled={a.busy || !!sync.error} key={r} className={r} onClick={() => rate(i)}>
+                <button
+                  disabled={a.busy || !!sync.error || card.pendingPreview}
+                  key={r}
+                  title={
+                    preview && card.requeueRatings?.includes(r)
+                      ? 'Returns this session. A short step may be shown early.'
+                      : undefined
+                  }
+                  className={r}
+                  onClick={() => rate(i)}
+                >
                   <div className="row spread">
                     <strong>{r}</strong>
                     {user.showKeyboardHints && <kbd>{i + 1}</kbd>}
@@ -262,7 +310,7 @@ function Run({ initial }: { initial: Bundle }) {
       {paused && (
         <Modal title="Session paused" onClose={() => pause(false)}>
           <p>
-            {s.deckName} · {idx} of {s.totalCards} reviewed
+            {s.deckName} · {sessionProgress(s)}
           </p>
           <Steps value={idx} total={s.totalCards} />
           <Problem error={a.error || sync.error} />

@@ -336,7 +336,13 @@ for (const preference of ['no-preference', 'reduce'] as const) {
     await handle.focus()
     await page.keyboard.press('Space')
     await expect(handle).toHaveAttribute('aria-pressed', 'true')
+    // The keyboard sensor attaches its move listener in a following task.
+    // Use the drag announcements, not a transform animation, to wait for
+    // focus/coordinates to settle; reduced motion suppresses transitions.
+    const live = modal.locator('[id^="DndLiveRegion-"]')
+    await expect(live).toContainText('moved over droppable area front.')
     await page.keyboard.press('ArrowDown')
+    await expect(live).toContainText('moved over droppable area back.')
     if (preference === 'no-preference') await expect(modal).toHaveAttribute('data-moved', 'yes')
     await page.keyboard.press('Space')
     await expect(fields.first()).toHaveValue('Back')

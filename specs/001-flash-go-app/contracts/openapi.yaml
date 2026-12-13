@@ -291,6 +291,12 @@ paths:
               properties:
                 reviewEventId: { type: string, format: uuid }
                 cardId: { type: string }
+                expectedCardEventId:
+                  type: string
+                  description: Echo the preloaded cardEventId to reject stale faces, including same-card retries.
+                expectedRequeue:
+                  type: boolean
+                  description: Whether the preloaded requeueRatings includes this grade; 409 if the preset changed.
                 rating: { type: string, enum: [again, hard, good, easy] }
                 durationMs: { type: integer, minimum: 0, maximum: 600000 }
       responses:
@@ -1452,6 +1458,13 @@ components:
             type: object
             properties:
               cardId: { type: string }
+              cardEventId:
+                type: string
+                description: The card's most recent review event or an empty string if never reviewed.
+              requeueRatings:
+                type: array
+                description: On these grades, rotate this card to the tail instead of advancing the cursor.
+                items: { type: string, enum: [again, hard, good, easy] }
               noteId: { type: string }
               ordinal: { type: integer }
               siblingCount: { type: integer }
@@ -1493,8 +1506,8 @@ components:
           required: [deckName, totalCards, reviewedCount, recalled, studyTimeMs, ratingCounts, againCardIds, recallRatio]
           properties:
             deckName: { type: string }
-            totalCards: { type: integer, minimum: 0 }
-            reviewedCount: { type: integer, minimum: 0 }
+            totalCards: { type: integer, minimum: 0, description: Distinct cards graded }
+            reviewedCount: { type: integer, minimum: 0, description: All non-undone rating attempts including retries }
             recalled: { type: integer, minimum: 0 }
             studyTimeMs: { type: integer, minimum: 0 }
             ratingCounts:
@@ -1507,7 +1520,9 @@ components:
                 easy: { type: integer, minimum: 0 }
             againCardIds: { type: array, items: { type: string } }
             recallRatio: { type: number, minimum: 0, maximum: 1 }
-        requeueCard: { type: [object, 'null'] }
+        requeueCard:
+          type: [object, 'null']
+          description: Refreshed preloaded card for a short retry, replacing the original at the queue tail (not a second copy).
 
     NoteSummary:
       type: object

@@ -5,7 +5,10 @@ export type User = Full<Schemas['UserAccountResponse']>
 export type Deck = Full<Schemas['DeckResponse']>
 export type DeckDetail = Full<Schemas['DeckDetailResponse']>
 export type Today = Omit<Full<Schemas['StudyTodayResponse']>, 'resumableSession' | 'primaryDeck'> & {
-  resumableSession?: Pick<Session, 'sessionId' | 'deckName' | 'currentIndex' | 'totalCards' | 'deckId'>
+  resumableSession?: Pick<
+    Session,
+    'sessionId' | 'deckName' | 'currentIndex' | 'totalCards' | 'deckId' | 'reviewedCount'
+  >
   primaryDeck?: Deck
 }
 export type Field = Required<Omit<Schemas['FieldDefinition'], 'usedOnLabel' | 'notesWithData'>> &
@@ -75,6 +78,7 @@ export type Card = Omit<
   RawSession['cards'][number],
   'fields' | 'template' | 'clozePayload' | 'kanjiPayload' | 'occlusionPayload'
 > & {
+  pendingPreview?: boolean
   fields: Values
   template: Template
   clozePayload?: Partial<Gap> & { gaps?: Gap[]; passage?: string }

@@ -121,11 +121,11 @@ func TestReviewLifecycle(t *testing.T) {
 	h.call("POST", path+"/reviews", ratingBody(first, firstID, "unknown"), 400)
 	grade := ratingBody(first, firstID, "again")
 	reviewed := h.call("POST", path+"/reviews", grade, 200)
-	if num(reviewed, "currentIndex") != 1 || flag(reviewed, "deduplicated") {
+	if num(reviewed, "currentIndex") != 0 || flag(reviewed, "deduplicated") || str(obj(reviewed["requeueCard"]), "cardId") != first {
 		t.Fatal(reviewed)
 	}
 	retry := h.call("POST", path+"/reviews", grade, 200)
-	if !flag(retry, "deduplicated") || num(retry, "reviewedCount") != 1 {
+	if !flag(retry, "deduplicated") || num(retry, "reviewedCount") != 1 || !reflect.DeepEqual(reviewed["requeueCard"], retry["requeueCard"]) {
 		t.Fatal(retry)
 	}
 	h.call("POST", path+"/reviews", ratingBody(first, firstID, "easy"), 409)
@@ -133,11 +133,11 @@ func TestReviewLifecycle(t *testing.T) {
 	h.call("POST", path+"/pause", M{"studyTimeMs": 1300}, 200)
 	h.call("POST", path+"/reviews", ratingBody(second, secondID, "easy"), 409)
 	today = h.call("GET", "/study/today", nil, 200)
-	if str(today, "state") != "resume" || num(obj(today["resumableSession"]), "currentIndex") != 1 {
+	if str(today, "state") != "resume" || num(obj(today["resumableSession"]), "currentIndex") != 0 || num(obj(today["resumableSession"]), "reviewedCount") != 1 {
 		t.Fatal(today)
 	}
 	resumed := h.call("GET", path, nil, 200)
-	if !flag(resumed, "canUndo") || num(resumed, "studyTimeMs") != 1300 || !flag(rows(resumed["cards"])[0], "bookmarked") {
+	if !flag(resumed, "canUndo") || num(resumed, "studyTimeMs") != 1300 || str(rows(resumed["cards"])[0], "cardId") != second || !flag(rows(resumed["cards"])[1], "bookmarked") {
 		t.Fatal("resume lost state")
 	}
 	// Undo on the next civil day must repair yesterday's aggregates.
@@ -157,12 +157,16 @@ func TestReviewLifecycle(t *testing.T) {
 	}
 	h.call("POST", path+"/reviews", ratingBody(first, secondID, "again"), 200)
 	result := h.call("POST", path+"/reviews", ratingBody(second, thirdID, "easy"), 200)
+	if flag(result, "completed") || result["sessionSummary"] != nil {
+		t.Fatal("completed before the failed card returned")
+	}
+	result = h.call("POST", path+"/reviews", ratingBody(first, "21381978-4444-4000-9141-03703b11c360", "good"), 200)
 	summary := obj(result["sessionSummary"])
-	if !flag(result, "completed") || num(summary, "recallRatio") != 0.5 || num(summary, "reviewedCount") != 2 || num(summary, "studyTimeMs") != 2400 || len(stringsOf(summary["againCardIds"])) != 1 {
+	if !flag(result, "completed") || num(summary, "recallRatio") != 2.0/3 || num(summary, "totalCards") != 2 || num(summary, "reviewedCount") != 3 || num(summary, "studyTimeMs") != 3500 || len(stringsOf(summary["againCardIds"])) != 1 {
 		t.Fatal(result)
 	}
 	today = h.call("GET", "/study/today", nil, 200)
-	if str(today, "state") != "caught_up" || num(obj(today["todayStats"]), "reviewed") != 2 {
+	if str(today, "state") != "caught_up" || num(obj(today["todayStats"]), "reviewed") != 3 {
 		t.Fatal(today)
 	}
 	hard := h.call("POST", "/study/sessions", M{"mode": "difficult_practice"}, 201)
@@ -170,9 +174,9 @@ func TestReviewLifecycle(t *testing.T) {
 		t.Fatal("wrong Again queue")
 	}
 	h.now = h.now.Add(time.Minute)
-	if next := h.start(); num(next, "totalCards") != 1 || str(rows(next["cards"])[0], "cardId") != first {
-		t.Fatal("Again card unavailable when its timer elapsed")
-	}
+	// The successful retry graduated this card. Its old one-minute due
+	// date must not cause a second copy to reappear in a new deck session.
+	h.call("POST", "/study/sessions", M{"mode": "deck_review", "deckId": h.did}, 409)
 }
 
 func TestResumeRefreshesAndSkipsDeletedNotes(t *testing.T) {

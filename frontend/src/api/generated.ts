@@ -545,6 +545,10 @@ export interface paths {
                         /** Format: uuid */
                         reviewEventId: string;
                         cardId: string;
+                        /** @description Echo the preloaded cardEventId to reject stale faces, including same-card retries. */
+                        expectedCardEventId?: string;
+                        /** @description Whether the preloaded requeueRatings includes this grade; 409 if the preset changed. */
+                        expectedRequeue?: boolean;
                         /** @enum {string} */
                         rating: "again" | "hard" | "good" | "easy";
                         durationMs: number;
@@ -2600,6 +2604,10 @@ export interface components {
             canUndo: boolean;
             cards: {
                 cardId?: string;
+                /** @description The card's most recent review event or an empty string if never reviewed. */
+                cardEventId?: string;
+                /** @description On these grades, rotate this card to the tail instead of advancing the cursor. */
+                requeueRatings?: ("again" | "hard" | "good" | "easy")[];
                 noteId?: string;
                 ordinal?: number;
                 siblingCount?: number;
@@ -2633,7 +2641,9 @@ export interface components {
             completed: boolean;
             sessionSummary: {
                 deckName: string;
+                /** @description Distinct cards graded */
                 totalCards: number;
+                /** @description All non-undone rating attempts including retries */
                 reviewedCount: number;
                 recalled: number;
                 studyTimeMs: number;
@@ -2646,6 +2656,7 @@ export interface components {
                 againCardIds: string[];
                 recallRatio: number;
             } | null;
+            /** @description Refreshed preloaded card for a short retry, replacing the original at the queue tail (not a second copy). */
             requeueCard: Record<string, never> | null;
         };
         NoteSummary: {

@@ -263,7 +263,13 @@ func TestOpenAPIJourney(t *testing.T) {
 	f.request("GET", "/progress/cards/"+cid+"/timeline", nil, 200)
 	secondCard := cards[1].(object)["cardId"].(string)
 	event = object{"cardId": secondCard, "rating": "again", "reviewEventId": "2dda6c74-c517-4542-9e0d-c79cc2a1c502", "durationMs": 400}
-	if reviewed := f.request("POST", sp+"/reviews", event, 200); reviewed["completed"] != true || reviewed["sessionSummary"].(object)["recallRatio"] != 0.5 {
+	failed := f.request("POST", sp+"/reviews", event, 200)
+	if failed["completed"] != false || failed["sessionSummary"] != nil || failed["requeueCard"].(object)["cardId"] != secondCard {
+		t.Fatalf("Again did not requeue the failed card: %v", failed)
+	}
+	event = object{"cardId": secondCard, "rating": "good", "reviewEventId": "1dda6c74-c517-4542-9e0d-c79cc2a1c503", "durationMs": 250,
+		"expectedCardEventId": failed["requeueCard"].(object)["cardEventId"], "expectedRequeue": false}
+	if reviewed := f.request("POST", sp+"/reviews", event, 200); reviewed["completed"] != true || reviewed["sessionSummary"].(object)["recallRatio"] != 2.0/3 {
 		t.Fatalf("unexpected completed session: %v", reviewed)
 	}
 	f.request("POST", sp+"/pause", object{"studyTimeMs": 1634}, 409)
@@ -275,7 +281,7 @@ func TestOpenAPIJourney(t *testing.T) {
 	if practice["totalCards"] != float64(1) || practice["cards"].([]any)[0].(object)["cardId"] != secondCard {
 		t.Fatalf("difficult practice did not use today's Again: %v", practice)
 	}
-	history := f.request("GET", "/progress/history?limit=1", nil, 200)
+	history := f.request("GET", "/progress/history?limit=2", nil, 200)
 	next := f.request("GET", "/progress/history?limit=1&cursor="+history["nextCursor"].(string), nil, 200)
 	if next["nextCursor"] != nil || next["reviews"].([]any)[0].(object)["cardId"] != cid {
 		t.Fatalf("invalid next page: %v", next)

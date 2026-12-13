@@ -3,6 +3,7 @@ import type { Rating } from '../../api/models'
 import { Head } from '../../design-system'
 import { elapsed } from './StudyDashboard'
 export type Summary = {
+  totalCards: number
   reviewedCount: number
   deckName: string
   studyTimeMs: number
@@ -14,7 +15,7 @@ export function SessionComplete({ summary: s }: { summary: Summary }) {
     <>
       <Head
         label={'Session complete   /   ' + s.deckName}
-        title={'That’s all ' + s.reviewedCount + ' cards.'}
+        title={s.totalCards === 1 ? 'That’s 1 card.' : 'That’s all ' + s.totalCards + ' cards.'}
       >
         <Link to="/" className="btn plain">
           Back to Study →
@@ -24,7 +25,7 @@ export function SessionComplete({ summary: s }: { summary: Summary }) {
         <span className="eyebrow">Your session</span>
         <div className="stats">
           <div>
-            <h2>{s.reviewedCount}</h2>Cards reviewed
+            <h2>{s.totalCards}</h2>Cards reviewed
           </div>
           <div>
             <h2>{elapsed(s.studyTimeMs)}</h2>Study time
@@ -33,7 +34,7 @@ export function SessionComplete({ summary: s }: { summary: Summary }) {
             <h2>
               {s.reviewedCount - s.ratingCounts.again} / {s.reviewedCount}
             </h2>
-            Recalled
+            Recalled / attempts
           </div>
         </div>
         <hr />
@@ -48,7 +49,8 @@ export function SessionComplete({ summary: s }: { summary: Summary }) {
       </section>
       <div className="row spread section-title">
         <Link to="/progress/difficult">
-          {s.againCardIds?.length ?? s.ratingCounts.again} cards to revisit →
+          {s.againCardIds?.length ?? s.ratingCounts.again}{' '}
+          {s.againCardIds?.length === 1 ? 'card' : 'cards'} to revisit →
         </Link>
         <Link className="btn ink" to="/progress">
           View progress →

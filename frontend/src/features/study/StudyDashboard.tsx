@@ -20,6 +20,18 @@ import { useUser } from '../../app/AuthProvider'
 import { outbox } from '../../lib/reviewQueue'
 export const due = (d: Deck) => (d.dueTodayCount || 0) + (d.newTodayCount || 0)
 export const elapsed = (ms: number) => Math.floor(ms / 60000) + 'm ' + Math.floor((ms / 1000) % 60) + 's'
+export function sessionProgress(s: Pick<Session, 'reviewedCount' | 'currentIndex' | 'totalCards'>) {
+  const left = s.totalCards - s.currentIndex
+  if (s.reviewedCount > s.currentIndex) {
+    return (
+      s.reviewedCount +
+      (s.reviewedCount === 1 ? ' rating · ' : ' ratings · ') +
+      left +
+      (left === 1 ? ' card left' : ' cards left')
+    )
+  }
+  return s.currentIndex + ' of ' + s.totalCards + ' reviewed'
+}
 export function useStudy() {
   const navigate = useNavigate(),
     a = useAction(),
@@ -162,7 +174,7 @@ export function StudyDashboard() {
           <h2>{resume?.deckName || d?.name || 'Your first deck'}</h2>
           <p>
             {resume
-              ? resume.currentIndex + ' of ' + resume.totalCards + ' reviewed'
+              ? sessionProgress(resume)
               : done
                 ? (stats?.dueTomorrowCount || 0) + ' cards due tomorrow.'
                 : d && (
@@ -206,7 +218,7 @@ export function StudyDashboard() {
       {done && stats && (
         <div className="paper stats">
           {[
-            [stats.reviewed, 'Cards reviewed'],
+            [stats.reviewed, 'Reviews'],
             [elapsed(stats.studyTimeMs || 0), 'Time studied'],
             [stats.currentStreakDays, 'Current streak'],
             [stats.dueTomorrowCount, 'Due tomorrow'],

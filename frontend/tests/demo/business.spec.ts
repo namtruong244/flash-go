@@ -143,7 +143,7 @@ test('business: keyboard review survives reload, undo restores FSRS and the pers
   await page.keyboard.press('1')
   expect((await saved).status()).toBe(200)
   await page.reload()
-  await expect(page.getByText('1 of 2 reviewed')).toBeVisible()
+  await expect(page.getByText('1 rating · 2 cards left')).toBeVisible()
   const rows = (await get(history)).reviews
   expect(rows).toHaveLength(1)
   expect(rows[0]).toMatchObject({ cardId: first.cardId, rating: 'again', prevFsrs: before })
@@ -219,27 +219,41 @@ test('business: rating boundaries, replay, pause and history use the learner’s
     }
     await send('POST', path + '/reviews', 409, second)
     expect(await get(path)).toMatchObject({ currentIndex: 1, studyTimeMs: 600000, status: 'active' })
-    expect(await post(path + '/reviews', second)).toMatchObject({
+    const failed = await post(path + '/reviews', second)
+    expect(failed).toMatchObject({
+      completed: false,
+      sessionSummary: null,
+      requeueCard: { cardId: second.cardId, cardEventId: second.reviewEventId },
+    })
+    expect(
+      await post(path + '/reviews', {
+        ...second,
+        reviewEventId: randomUUID(),
+        rating: 'good',
+        expectedCardEventId: second.reviewEventId,
+      }),
+    ).toMatchObject({
       completed: true,
       sessionSummary: {
-        recallRatio: 0.5,
+        recallRatio: 2 / 3,
         studyTimeMs: 600000,
-        reviewedCount: 2,
-        ratingCounts: { again: 1, easy: 1, good: 0, hard: 0 },
+        totalCards: 2,
+        reviewedCount: 3,
+        ratingCounts: { again: 1, easy: 1, good: 1, hard: 0 },
       },
     })
     await send('POST', path + '/undo', 409)
     const h = '/progress/history?deckId=' + deckId
     const rows = (await get(h)).reviews
-    expect(rows).toHaveLength(2)
+    expect(rows).toHaveLength(3)
     const formatter = new Intl.DateTimeFormat('sv-SE', { timeZone: zone })
     for (const row of rows) {
       expect(row.localDate).toBe(formatter.format(new Date(row.reviewedAt)))
       expect(Date.parse(row.nextFsrs.due)).toBeGreaterThan(Date.parse(row.reviewedAt))
     }
     expect(await get('/progress/summary?deckId=' + deckId)).toMatchObject({
-      reviews: 2,
-      recallRatePercent: 50,
+      reviews: 3,
+      recallRatePercent: 67,
       studyTimeMinutes: 10,
       againCount: 1,
     })
@@ -671,4 +685,141 @@ test('business: assigning a scheduling preset enforces new-card caps and validat
   expect((await get('/decks/' + deckId)).newTodayCount).toBe(0)
   await send('POST', '/study/sessions', 409, options)
   await post('/decks/' + deckId + '/archive')
+})
+
+test('business: all Again rotates the same cards through reload, pause and undo before completion', async ({
+  page,
+  request,
+}) => {
+  const { deck, note, start, get } = api(request)
+  const deckId = await deck()
+  await note(deckId, 'first failed word', 'first meaning')
+  await note(deckId, 'second failed word', 'second meaning')
+  const s = await start(deckId, 2)
+  const path = '/study/sessions/' + s.sessionId
+  await page.goto('/review/' + s.sessionId)
+  async function grade(slot: number, rating: 'again' | 'good', interval?: string) {
+    await expect(page.locator('.review h1')).toHaveText(s.cards[slot].fields.front)
+    await page.getByRole('button', { name: 'Show answer' }).click()
+    if (interval) await expect(page.locator('button.again')).toContainText(interval)
+    const saved = page.waitForResponse((r) => r.url().endsWith(path + '/reviews'))
+    await page.locator('button.' + rating).click()
+    const response = await saved
+    expect(response.status()).toBe(200)
+    return response.json()
+  }
+  await grade(0, 'again', '1 min')
+  expect((await grade(1, 'again', '1 min')).completed).toBe(false)
+  await expect(page.getByText('How you rated the cards')).toHaveCount(0)
+  await expect(page.locator('.review h1')).toHaveText(s.cards[0].fields.front)
+  await page.getByRole('button', { name: 'Pause' }).click()
+  await page.getByRole('button', { name: 'Finish later' }).click()
+  await page.waitForURL((url) => url.pathname === '/')
+  await page.reload()
+  await expect(page.getByText('2 ratings · 2 cards left')).toBeVisible()
+  await page.getByRole('button', { name: 'Resume study' }).click()
+  expect((await grade(0, 'again', '5 min')).completed).toBe(false)
+  await page.reload()
+  await expect(page.locator('.review h1')).toHaveText(s.cards[1].fields.front)
+  await page.getByRole('button', { name: 'Undo last rating' }).click()
+  await expect(page.locator('.review h1')).toHaveText(s.cards[0].fields.front)
+  expect((await grade(0, 'good', '5 min')).completed).toBe(false)
+  const final = await grade(1, 'good')
+  expect(final).toMatchObject({
+    completed: true,
+    requeueCard: null,
+    sessionSummary: {
+      totalCards: 2,
+      reviewedCount: 4,
+      recalled: 2,
+      recallRatio: 0.5,
+      ratingCounts: { again: 2, good: 2, hard: 0, easy: 0 },
+      againCardIds: [s.cards[0].cardId, s.cards[1].cardId],
+    },
+  })
+  await expect(page.getByRole('heading', { name: 'That’s all 2 cards.' })).toBeVisible()
+  await expect(page.getByText('2 / 4')).toBeVisible()
+  await page.reload()
+  await expect(page.getByText('How you rated the cards')).toBeVisible()
+  expect((await get('/progress/history?deckId=' + deckId)).reviews).toHaveLength(4)
+  for (const card of s.cards) {
+    expect((await get('/notes/' + card.noteId)).cards[0].fsrs).toMatchObject({
+      state: 'review',
+      reps: 2,
+      lapses: 0,
+    })
+  }
+})
+
+test('business: singleton Again shows the next question before ACK, survives a lost ACK and blocks stale grades', async ({
+  page,
+  request,
+  context,
+}) => {
+  const { deck, note, start, get } = api(request)
+  const deckId = await deck()
+  await note(deckId, 'one more time', 'once again')
+  const s = await start(deckId, 1)
+  const other = await context.newPage()
+  const path = '/study/sessions/' + s.sessionId
+  for (const tab of [page, other]) {
+    await tab.goto('/review/' + s.sessionId)
+    await tab.getByRole('button', { name: 'Show answer' }).click()
+    await expect(tab.locator('button.again')).toContainText('1 min')
+  }
+  let release!: () => void
+  const hold = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  const submitted: string[] = []
+  page.on('request', (r) => {
+    if (r.url().endsWith(path + '/reviews')) submitted.push(r.postDataJSON().reviewEventId)
+  })
+  await page.route(
+    '**/reviews',
+    async (route) => {
+      await hold
+      const accepted = await route.fetch()
+      expect(accepted.status()).toBe(200)
+      await route.abort('failed')
+    },
+    { times: 1 },
+  )
+  try {
+    await page.keyboard.press('1')
+    await expect(page.getByText('1 rating · 1 card left')).toBeVisible()
+    await page.getByRole('button', { name: 'Show answer' }).click()
+    await expect(page.getByText('Updating intervals…')).toBeVisible()
+    await expect(page.locator('button.again')).toBeDisabled()
+    await page.keyboard.press('1')
+    expect(submitted).toHaveLength(1)
+  } finally {
+    release()
+  }
+  await expect(page.getByText('Reconnect and sync to rate this retry.')).toBeVisible()
+  const replay = page.waitForResponse((r) => r.url().endsWith(path + '/reviews'))
+  await page.reload()
+  expect(await (await replay).json()).toMatchObject({
+    deduplicated: true,
+    reviewedCount: 1,
+    completed: false,
+    requeueCard: { cardId: s.cards[0].cardId },
+  })
+  expect(submitted).toHaveLength(2)
+  expect(submitted[0]).toBe(submitted[1])
+  await expect(page.getByText('1 rating · 1 card left')).toBeVisible()
+  const stale = other.waitForResponse((r) => r.url().endsWith(path + '/reviews'))
+  await other.keyboard.press('4')
+  expect((await stale).status()).toBe(409)
+  await other.getByRole('button', { name: 'Discard conflicting rating and reload' }).click()
+  await expect(other.getByText('1 rating · 1 card left')).toBeVisible()
+  await other.close()
+  for (const grade of ['again', 'good']) {
+    await page.getByRole('button', { name: 'Show answer' }).click()
+    await expect(page.locator('button.again')).toContainText('5 min')
+    await page.locator('button.' + grade).click()
+  }
+  await expect(page.getByText('How you rated the cards')).toBeVisible()
+  await expect(page.getByText('1 / 3')).toBeVisible()
+  expect((await get('/progress/history?deckId=' + deckId)).reviews).toHaveLength(3)
 })

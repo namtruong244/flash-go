@@ -7,6 +7,8 @@ export type EventData = {
   reviewEventId: string
   cardId: string
   rating: Rating
+  expectedCardEventId?: string
+  expectedRequeue?: boolean
   durationMs: number
 }
 type Saved = { event: EventData; queuedAt: number }

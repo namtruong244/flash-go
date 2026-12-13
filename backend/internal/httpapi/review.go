@@ -42,7 +42,10 @@ func studyPreset(c *call, d M) study.Preset {
 func studyOptions(c *call, d M) study.Options {
 	daily := c.s.get("daily", localTime(c).Format(time.DateOnly)+"#"+str(d, "deckId"))
 	introduced := int(num(daily, "introduced"))
-	return studyPreset(c, d).Remaining(introduced, int(num(daily, "reviews"))-introduced, flag(profile(c), "autoPlayAudio"))
+	// Repeating an already selected card is an attempt in the statistics, not
+	// a new slot taken away from a different card.
+	reviews := int(num(daily, "reviews") - num(daily, "inSessionRetries"))
+	return studyPreset(c, d).Remaining(introduced, reviews-introduced, flag(profile(c), "autoPlayAudio"))
 }
 
 // eligibleForStudy must be checked at both session start and submission.
@@ -239,16 +242,30 @@ func startReview(c *call) (any, error) {
 func liveQueue(c *call, sess M) ([]string, int) {
 	ids := []string{}
 	index := 0
+	again := stringsOf(sess["againCardIds"])
 	for i, cid := range stringsOf(sess["cardIds"]) {
-		if !eligibleForStudy(c, c.s.get("card", cid), str(sess, "deckId")) {
+		card := c.s.get("card", cid)
+		if !eligibleForStudy(c, card, str(sess, "deckId")) {
 			continue
 		}
 		if i < int(num(sess, "currentIndex")) {
 			index++
+		} else if slices.Contains(again, cid) && !pendingRetry(c, sess, card) {
+			// A later rating in another session superseded this short step.
+			continue
 		}
 		ids = append(ids, cid)
 	}
 	return ids, index
+}
+
+// A retry stays tied to the exact FSRS transition that created it. A grade
+// in a second session must not bring a now-graduated card back in this one.
+func pendingRetry(c *call, sess, card M) bool {
+	log := c.s.get("review", str(card, "lastReviewEventId"))
+	return flag(log, "requeued") && !flag(log, "undone") &&
+		str(log, "sessionId") == str(sess, "sessionId") &&
+		maps.Equal(obj(card["fsrs"]), obj(log["nextFsrs"]))
 }
 
 func completeReview(c *call, sess M) {
@@ -309,7 +326,7 @@ func preloadedReview(c *call, sess M) (M, error) {
 	cards := make([]M, 0, len(ids))
 	for _, cid := range ids {
 		card := c.s.get("card", cid)
-		item, err := reviewContent(c, card, siblings[str(card, "noteId")])
+		item, err := reviewContent(c, card, siblings[str(card, "noteId")], pendingRetry(c, sess, card))
 		if err != nil {
 			return nil, err
 		}
@@ -328,7 +345,14 @@ func preloadedReview(c *call, sess M) (M, error) {
 	return out, nil
 }
 
-func reviewContent(c *call, card M, siblings int) (M, error) {
+// Learn ahead only on the short steps of a failed card. The FIFO tail is
+// processed once the rest of the preloaded cards have been seen. Longer
+// steps, and short first-pass Hard/Good on fresh cards, keep their due time.
+func retryInSession(rating string, preview study.Interval, retry bool) bool {
+	return (rating == "again" || retry) && preview.Days > 0 && preview.Days < 20.0/(24*60)
+}
+
+func reviewContent(c *call, card M, siblings int, retry bool) (M, error) {
 	note := c.s.get("note", str(card, "noteId"))
 	nt := c.s.get("noteType", str(card, "noteTypeId"))
 	d := c.s.get("deck", str(card, "deckId"))
@@ -349,6 +373,14 @@ func reviewContent(c *call, card M, siblings int) (M, error) {
 	previews, err := study.Previews(state, studyPreset(c, d), c.now)
 	if err != nil {
 		return nil, err
+	}
+	// Send the transition decision with the previews. Clients can rotate
+	// immediately without maintaining an independent FSRS implementation.
+	requeueRatings := []string{}
+	for _, grade := range []string{"again", "hard", "good", "easy"} {
+		if retryInSession(grade, previews[grade], retry) {
+			requeueRatings = append(requeueRatings, grade)
+		}
 	}
 	fields := obj(note["fields"])
 	primary, secondary := primaryTexts(note, nt)
@@ -376,6 +408,7 @@ func reviewContent(c *call, card M, siblings int) (M, error) {
 		byID[mid] = str(m, "publicUrl")
 	}
 	out := M{"cardId": card["cardId"], "noteId": card["noteId"], "deckId": card["deckId"], "cardKey": card["cardKey"],
+		"cardEventId": str(card, "lastReviewEventId"), "requeueRatings": requeueRatings,
 		"ordinal": card["ordinal"], "siblingCount": siblings, "noteTypeKind": nt["kind"], "noteTypeName": nt["name"],
 		"templateName": template["name"], "bookmarked": card["bookmarked"], "fields": fields, "template": template,
 		"primaryText": primary, "secondaryText": secondary, "fieldDefinitions": nt["fields"], "mediaUrls": urls, "media": media, "mediaById": byID, "intervalPreviews": previews}
@@ -438,7 +471,7 @@ func submitReview(c *call) (any, error) {
 		if str(saved, "sessionId") != sessionID || str(saved, "cardId") != cid || str(saved, "rating") != rating || num(saved, "durationMs") != duration {
 			return nil, conflict("This review event ID already belongs to a different submission.")
 		}
-		return reviewResult(c, sess, true), nil
+		return reviewResult(c, sess, saved, true)
 	}
 	ids := stringsOf(sess["cardIds"])
 	i := int(num(sess, "currentIndex"))
@@ -448,6 +481,19 @@ func submitReview(c *call) (any, error) {
 	card := c.s.get("card", cid)
 	if !eligibleForStudy(c, card, str(sess, "deckId")) {
 		return nil, conflict("This card is no longer available. Resume to refresh.")
+	}
+	// IDs can legitimately repeat, even at the same index (one-card deck).
+	// Modern clients supply the event token from the preloaded face. Check
+	// after UUID deduplication so replay of an accepted write always succeeds.
+	if token, present := c.in["expectedCardEventId"]; present {
+		if value, ok := token.(string); !ok || value != str(card, "lastReviewEventId") {
+			return nil, conflict("This card has already been rated. Resume to refresh.")
+		}
+	}
+	again := stringsOf(sess["againCardIds"])
+	retry := slices.Contains(again, cid)
+	if retry && !pendingRetry(c, sess, card) {
+		return nil, conflict("This retry was superseded. Resume to refresh.")
 	}
 	d := c.s.get("deck", str(card, "deckId"))
 	var prev study.State
@@ -462,6 +508,10 @@ func submitReview(c *call) (any, error) {
 		return nil, err
 	}
 	interval := study.Describe(next.Due.Sub(c.now))
+	requeue := retryInSession(rating, interval, retry)
+	if expected, present := c.in["expectedRequeue"]; present && expected != requeue {
+		return nil, conflict("The scheduling preset changed. Resume to refresh.")
+	}
 	note := c.s.get("note", str(card, "noteId"))
 	label, _ := primaryTexts(note, c.s.get("noteType", str(card, "noteTypeId")))
 	if runes := []rune(label); len(runes) > 120 {
@@ -470,6 +520,7 @@ func submitReview(c *call) (any, error) {
 	log := M{"reviewEventId": eventID, "sessionId": sessionID, "cardId": cid, "noteId": card["noteId"], "deckId": card["deckId"],
 		"rating": rating, "durationMs": duration, "cardLabel": label, "prevFsrs": card["fsrs"], "nextFsrs": asMap(next),
 		"intervalDays": interval.Days, "intervalLabel": interval.Label, "undone": false, "reviewedAt": stamp(c.now),
+		"requeued": requeue, "wasRetry": retry,
 		"localDate": localTime(c).Format(time.DateOnly), "priorCardEvent": card["lastReviewEventId"]}
 	// The repository commits the guard, immutable event, card, cursor and
 	// both daily counters together under the caller's partition revision.
@@ -478,45 +529,71 @@ func submitReview(c *call) (any, error) {
 	card["fsrs"] = log["nextFsrs"]
 	card["lastReviewEventId"] = eventID
 	card["updatedAt"] = stamp(c.now)
-	sess["currentIndex"] = i + 1
+	// cardIds contains each card at most once, including for 500-card
+	// sessions and an arbitrary number of failures on a single card.
+	// The cursor counts settled cards; reviewedCount counts all attempts.
+	if requeue {
+		copy(ids[i:], ids[i+1:])
+		ids[len(ids)-1] = cid
+		sess["cardIds"] = ids
+	} else {
+		sess["currentIndex"] = i + 1
+	}
 	sess["lastReviewEventId"] = eventID
 	sess["updatedAt"] = stamp(c.now)
-	if rating == "again" {
-		// The FSRS short timer, not an immediate repeat loop, makes the
-		// card eligible again. It is also available now in Difficult cards.
-		again := stringsOf(sess["againCardIds"])
-		if !slices.Contains(again, cid) {
-			sess["againCardIds"] = append(again, cid)
-		}
+	if rating == "again" && !retry {
+		sess["againCardIds"] = append(again, cid)
 	}
 	adjustReviewCounts(c, sess, log, 1)
-	if i+1 == len(ids) {
+	if !requeue && i+1 == len(ids) {
 		completeReview(c, sess)
 	}
-	return reviewResult(c, sess, false), nil
+	return reviewResult(c, sess, log, false)
 }
 
 func reviewSummary(c *call, sess M) M {
 	total := num(sess, "reviewedCount")
 	recalled := total - num(obj(sess["ratingCounts"]), "again")
-	return M{"deckName": reviewDeckName(c, sess), "totalCards": total, "reviewedCount": total, "recalled": recalled,
+	unique := total - num(sess, "inSessionRetries")
+	return M{"deckName": reviewDeckName(c, sess), "totalCards": unique, "reviewedCount": total, "recalled": recalled,
 		"studyTimeMs": sess["studyTimeMs"], "ratingCounts": sess["ratingCounts"], "againCardIds": sess["againCardIds"],
 		"recallRatio": recalled / max(1, total)}
 }
 
-func reviewResult(c *call, sess M, duplicate bool) M {
+func reviewResult(c *call, sess, log M, duplicate bool) (M, error) {
 	done := str(sess, "status") == "completed"
 	out := M{"deduplicated": duplicate, "reviewedCount": sess["reviewedCount"], "currentIndex": sess["currentIndex"],
 		"completed": done, "sessionSummary": nil, "requeueCard": nil}
 	if done {
 		out["sessionSummary"] = reviewSummary(c, sess)
+	} else if flag(log, "requeued") && !flag(log, "undone") {
+		// Also return the refreshed face for a lost-ACK retry, but do not
+		// revive an older rotation if this card has since been graded again.
+		card := c.s.get("card", str(log, "cardId"))
+		if str(card, "lastReviewEventId") == str(log, "reviewEventId") &&
+			eligibleForStudy(c, card, str(sess, "deckId")) && pendingRetry(c, sess, card) {
+			siblings := 0
+			for _, other := range c.s.by["card"] {
+				if active(other) && str(other, "noteId") == str(card, "noteId") {
+					siblings++
+				}
+			}
+			item, err := reviewContent(c, card, siblings, true)
+			if err != nil {
+				return nil, err
+			}
+			out["requeueCard"] = item
+		}
 	}
-	return out
+	return out, nil
 }
 
 func adjustReviewCounts(c *call, sess, log M, delta float64) {
 	ms := num(log, "durationMs") * delta
 	rating := str(log, "rating")
+	if flag(log, "wasRetry") {
+		sess["inSessionRetries"] = num(sess, "inSessionRetries") + delta
+	}
 	sess["reviewedCount"] = num(sess, "reviewedCount") + delta
 	sess["studyTimeMs"] = num(sess, "studyTimeMs") + ms
 	counts := obj(sess["ratingCounts"])
@@ -528,6 +605,9 @@ func adjustReviewCounts(c *call, sess, log M, delta float64) {
 		if stats == nil {
 			stats = M{"localDate": date, "deckId": did, "reviews": 0, "introduced": 0, "recalled": 0, "againCount": 0, "studyTimeMs": 0}
 			c.s.set("daily", key, stats)
+		}
+		if flag(log, "wasRetry") {
+			stats["inSessionRetries"] = num(stats, "inSessionRetries") + delta
 		}
 		stats["reviews"] = num(stats, "reviews") + delta
 		stats["studyTimeMs"] = num(stats, "studyTimeMs") + ms
@@ -546,15 +626,17 @@ func adjustReviewCounts(c *call, sess, log M, delta float64) {
 func undoableReview(c *call, sess M) M {
 	ids := stringsOf(sess["cardIds"])
 	idx := int(num(sess, "currentIndex"))
-	if str(sess, "status") != "active" || idx < 1 || idx > len(ids) {
-		return nil
-	}
 	eventID := str(sess, "lastReviewEventId")
 	log := c.s.get("review", eventID)
-	if log == nil || flag(log, "undone") || str(log, "sessionId") != str(sess, "sessionId") || str(log, "cardId") != ids[idx-1] {
+	pos := idx - 1
+	if flag(log, "requeued") {
+		pos = len(ids) - 1
+	}
+	if str(sess, "status") != "active" || pos < 0 || pos >= len(ids) ||
+		log == nil || flag(log, "undone") || str(log, "sessionId") != str(sess, "sessionId") || str(log, "cardId") != ids[pos] {
 		return nil
 	}
-	card := c.s.get("card", ids[idx-1])
+	card := c.s.get("card", ids[pos])
 	// Never erase a newer rating from another client or a changed schedule.
 	if !eligibleForStudy(c, card, str(sess, "deckId")) || str(card, "lastReviewEventId") != eventID || !maps.Equal(obj(card["fsrs"]), obj(log["nextFsrs"])) {
 		return nil
@@ -579,8 +661,17 @@ func undoReview(c *call) (any, error) {
 	log["undone"] = true
 	sess["lastReviewEventId"] = nil
 	sess["updatedAt"] = stamp(c.now)
-	sess["currentIndex"] = int(num(sess, "currentIndex")) - 1
-	if str(log, "rating") == "again" {
+	if flag(log, "requeued") {
+		// Undo the tail rotation, even for another Again on the sole card.
+		ids := stringsOf(sess["cardIds"])
+		idx := int(num(sess, "currentIndex"))
+		copy(ids[idx+1:], ids[idx:len(ids)-1])
+		ids[idx] = cid
+		sess["cardIds"] = ids
+	} else {
+		sess["currentIndex"] = int(num(sess, "currentIndex")) - 1
+	}
+	if str(log, "rating") == "again" && !flag(log, "wasRetry") {
 		sess["againCardIds"] = slices.DeleteFunc(stringsOf(sess["againCardIds"]), func(x string) bool { return x == cid })
 	}
 	adjustReviewCounts(c, sess, log, -1)
