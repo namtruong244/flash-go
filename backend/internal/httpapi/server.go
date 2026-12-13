@@ -227,6 +227,7 @@ type call struct {
 	in       M
 	identity auth.Identity
 	now      time.Time
+	dev      bool
 }
 type endpoint func(*call) (any, error)
 
@@ -322,7 +323,7 @@ func (s *Server) handle(status int, f endpoint) http.HandlerFunc {
 					return
 				}
 			}
-			data, e := f(&call{st, r, in, ident, now})
+			data, e := f(&call{s: st, r: r, in: in, identity: ident, now: now, dev: s.dev})
 			if e != nil {
 				fail(w, e)
 				return

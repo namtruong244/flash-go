@@ -188,9 +188,7 @@ func makeExport(c *call, all bool) (any, error) {
 	}
 	if include {
 		kind = "application/zip"
-		if r2Err != nil && len(assets) > 0 {
-			return nil, unavailable("Media storage is not configured.")
-		}
+
 		keys := []string{}
 		for k := range assets {
 			keys = append(keys, k)
@@ -198,6 +196,13 @@ func makeExport(c *call, all bool) (any, error) {
 		slices.Sort(keys)
 		for _, k := range keys {
 			m := c.s.get("media", k)
+			if b := starterAsset(m); len(b) > 0 {
+				entries = append(entries, blobEntry("media/"+k+"."+media.Ext(str(m, "mimeType")), b))
+				continue
+			}
+			if r2Err != nil {
+				return nil, unavailable("Media storage is not configured.")
+			}
 			mid := k
 			entries = append(entries, csvio.File{Name: "media/" + mid + "." + media.Ext(str(m, "mimeType")), Write: func(w io.Writer) error {
 				b, e := client.Get(c.r.Context(), c.identity.UserID, str(m, "objectKey"))
@@ -232,7 +237,7 @@ func makeExport(c *call, all bool) (any, error) {
 		}
 		return M{"downloadUrl": u, "filename": name, "expiresAt": stamp(t)}, nil
 	}
-	if os.Getenv("FLASH_GO_DEV_AUTH") != "1" || len(data) > 8<<20 {
+	if !c.dev || len(data) > 8<<20 {
 		return nil, unavailable("Private export storage is not configured.")
 	}
 	return M{"downloadUrl": "data:" + kind + ";base64," + base64.StdEncoding.EncodeToString(data), "filename": name, "expiresAt": stamp(expires)}, nil

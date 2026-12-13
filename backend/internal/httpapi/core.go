@@ -299,6 +299,9 @@ func firstDeck(c *call) (any, error) {
 			return nil, e
 		}
 	}
+	if e := starterSamples(c, did, a); e != nil {
+		return nil, e
+	}
 	p["onboardingCompleted"] = true
 	p["firstDeckId"] = did
 	p["lastSyncedAt"] = stamp(c.now)
