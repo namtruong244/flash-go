@@ -1,0 +1,126 @@
+package study
+
+import (
+	"errors"
+	"slices"
+	"strings"
+	"time"
+	_ "time/tzdata" // Linux Lambda runtimes need not ship the user's IANA zone.
+)
+
+// DayBounds returns the UTC instants containing a student's civil day,
+// [start,end). A local day need not last exactly 24 hours.
+func DayBounds(now time.Time, zone string) (start, end time.Time, err error) {
+	if zone == "" || zone == "Local" || len(zone) > 64 {
+		return start, end, errors.New("expected an IANA time zone")
+	}
+	loc, err := time.LoadLocation(zone)
+	if err != nil {
+		return start, end, errors.New("unknown time zone")
+	}
+	y, m, d := now.In(loc).Date()
+	start = time.Date(y, m, d, 0, 0, 0, 0, loc)
+	end = time.Date(y, m, d+1, 0, 0, 0, 0, loc)
+	return start.UTC(), end.UTC(), nil
+}
+
+type Options struct {
+	ReviewLimit   int    `json:"reviewLimit"`
+	NewLimit      int    `json:"newLimit"`
+	Order         string `json:"order"`
+	AutoPlayAudio bool   `json:"autoPlayAudio"`
+}
+
+func (o Options) Validate() error {
+	if o.ReviewLimit < 0 || o.ReviewLimit > 2000 || o.NewLimit < 0 || o.NewLimit > 500 {
+		return errors.New("expected reviewLimit 0–2000 and newLimit 0–500")
+	}
+	switch o.Order {
+	case "", "reviews_first", "new_first", "mixed":
+		return nil
+	default:
+		return errors.New("unknown study order")
+	}
+}
+
+// Remaining subtracts today's non-undone introductions and reviews from
+// per-deck quotas. Explicit session overrides can then be applied independently.
+func (p Preset) Remaining(introduced, reviewed int, autoPlay bool) Options {
+	return Options{
+		NewLimit:    max(0, p.NewCardsPerDay-max(0, introduced)),
+		ReviewLimit: max(0, p.MaxReviewsPerDay-max(0, reviewed)),
+		Order:       "reviews_first", AutoPlayAudio: autoPlay,
+	}
+}
+
+type Candidate struct {
+	CardID    string    `json:"cardId"`
+	FSRS      State     `json:"fsrs"`
+	CreatedAt time.Time `json:"createdAt"`
+	Status    string    `json:"status"`
+	Suspended bool      `json:"suspended"`
+}
+
+// Queue expects candidates scoped to the learner and an active deck. It
+// exposes graduated reviews for the local calendar day, but never shortens
+// learning/relearning timers. A failed card will reappear once that timer expires.
+func Queue(cards []Candidate, options Options, now time.Time, zone string) ([]string, error) {
+	if err := options.Validate(); err != nil {
+		return nil, err
+	}
+	_, end, err := DayBounds(now, zone)
+	if err != nil {
+		return nil, err
+	}
+	var due, fresh []Candidate
+	seen := make(map[string]bool, len(cards))
+	for _, c := range cards {
+		if c.CardID == "" || c.Status != "active" || c.Suspended || seen[c.CardID] {
+			continue
+		}
+		seen[c.CardID] = true
+		switch c.FSRS.State {
+		case "new":
+			fresh = append(fresh, c)
+		case "review":
+			if c.FSRS.Due.Before(end) {
+				due = append(due, c)
+			}
+		case "learning", "relearning":
+			if !c.FSRS.Due.After(now) {
+				due = append(due, c)
+			}
+		}
+	}
+	// Explicit ID tie breaks keep ordering stable across database page sizes
+	// and Go map iteration orders, including siblings generated together.
+	slices.SortFunc(due, func(a, b Candidate) int {
+		if v := a.FSRS.Due.Compare(b.FSRS.Due); v != 0 {
+			return v
+		}
+		return strings.Compare(a.CardID, b.CardID)
+	})
+	slices.SortFunc(fresh, func(a, b Candidate) int {
+		if v := a.CreatedAt.Compare(b.CreatedAt); v != 0 {
+			return v
+		}
+		return strings.Compare(a.CardID, b.CardID)
+	})
+	due = due[:min(len(due), options.ReviewLimit)]
+	fresh = fresh[:min(len(fresh), options.NewLimit)]
+	total := min(500, len(due)+len(fresh))
+	ids := make([]string, 0, total)
+	for i, j := 0, 0; len(ids) < total; {
+		// Mixed merges by relative progress through the two ordered lists,
+		// distributing new cards throughout even a review-heavy queue.
+		newFirst := options.Order == "new_first" || (options.Order == "mixed" && i*len(fresh) > j*len(due))
+		if i == len(due) || j < len(fresh) && newFirst {
+			ids = append(ids, fresh[j].CardID)
+			j++
+		} else {
+			ids = append(ids, due[i].CardID)
+			i++
+		}
+	}
+	return ids, nil
+}
