@@ -1,3 +1,4 @@
+import { AudioPreview } from '../../design-system/AudioPreview'
 import { useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { Check, ChevronDown, Search } from 'lucide-react'
@@ -14,6 +15,7 @@ import {
   useAction,
   useToast,
 } from '../../design-system'
+import { FilePicker } from '../../design-system/controls'
 import { accept, upload } from '../../lib/upload'
 import { ClozeEditor, KanjiEditor, OcclusionEditor } from './editors/Specialized'
 import { Diff } from '../study/cards/TypeAnswerCardView'
@@ -240,9 +242,12 @@ function Editor({ type, deckId, note }: { type: NoteType; deckId: string; note?:
                       </button>
                     </div>
                   )}
-                  {m && k === 'audio' && <audio controls src={urls[m.mediaId]} />}
-                  <input
-                    type="file"
+                  {m && k === 'audio' && urls[m.mediaId] && (
+                    <AudioPreview compact src={urls[m.mediaId]} />
+                  )}
+                  <FilePicker
+                    kind={k}
+                    action={k === 'image' ? 'Choose image' : 'Attach audio'}
                     aria-label={f.name}
                     disabled={a.busy}
                     accept={accept[k]}

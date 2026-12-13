@@ -205,8 +205,13 @@ export function Toggle({
 }) {
   return (
     <label className="toggle">
-      <input type="checkbox" checked={value} onChange={(e) => onChange(e.target.checked)} />
-      {label}
+      <span>{label}</span>
+      <input
+        type="checkbox"
+        role="switch"
+        checked={value}
+        onChange={(e) => onChange(e.target.checked)}
+      />
     </label>
   )
 }

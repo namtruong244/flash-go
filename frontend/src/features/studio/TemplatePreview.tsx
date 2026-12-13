@@ -1,3 +1,4 @@
+import { AudioPreview } from '../../design-system/AudioPreview'
 import { useLayoutEffect, useRef } from 'react'
 import DOMPurify from 'dompurify'
 import Mustache from 'mustache'
@@ -114,7 +115,7 @@ export function TemplatePreview({
         if (!value && f?.hideWhenEmpty) return null
         const src = mediaUrl(media[value])
         if (f?.type === 'image') return src ? <img key={i} alt={f.name} src={src} /> : null
-        if (f?.type === 'audio') return src ? <audio key={i} controls src={src} /> : null
+        if (f?.type === 'audio') return src ? <AudioPreview compact key={i} src={src} /> : null
         return (
           <div
             key={i}

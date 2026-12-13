@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
-import { Mic, Pause, Play } from 'lucide-react'
+import { Mic } from 'lucide-react'
 import { api, mediaUrl, params } from '../../api/client'
 import type { Media } from '../../api/models'
-import { Btn, Label, Modal, Problem, Toggle, useAction } from '../../design-system'
+import { Btn, Label, Modal, Problem, useAction } from '../../design-system'
+import { FilePicker } from '../../design-system/controls'
+import { AudioPreview } from '../../design-system/AudioPreview'
 import { accept, upload } from '../../lib/upload'
 import type { SearchProps } from './ImageSearchPanel'
 type AudioChoice = {
@@ -15,100 +17,6 @@ type AudioChoice = {
 }
 function audioURL(url: string) {
   return /^data:audio\/mpeg;base64,[a-zA-Z0-9+/]+=*$/.test(url) ? url : mediaUrl(url)
-}
-function Waveform({ src }: { src: string }) {
-  const player = useRef<HTMLAudioElement>(null),
-    [peaks, set] = useState<number[]>([]),
-    [loop, repeat] = useState(false),
-    [slow, slower] = useState(false),
-    [playing, play] = useState(false),
-    [time, seek] = useState(0),
-    [problem, error] = useState('')
-  useEffect(() => {
-    const ctrl = new AbortController()
-    let ac: AudioContext | undefined
-    async function decode() {
-      const res = await fetch(src, { signal: ctrl.signal })
-      if (!res.ok) return
-      const buf = await res.arrayBuffer()
-      if (ctrl.signal.aborted || buf.byteLength > 5242880) return
-      ac = new AudioContext()
-      const audio = await ac.decodeAudioData(buf)
-      const samples = audio.getChannelData(0),
-        size = Math.ceil(samples.length / 92)
-      const p = Array.from({ length: 92 }, (_, i) => {
-        let n = 0
-        for (let j = i * size; j < Math.min((i + 1) * size, samples.length); j++)
-          n = Math.max(n, Math.abs(samples[j]))
-        return n
-      })
-      if (!ctrl.signal.aborted) set(p)
-    }
-    void decode().catch(() => {
-      /* Source may forbid CORS; native playback is still available. */
-    })
-    return () => {
-      ctrl.abort()
-      void ac?.close()
-    }
-  }, [src])
-  return (
-    <div className="stack">
-      <audio
-        ref={player}
-        loop={loop}
-        src={src}
-        onTimeUpdate={(e) => seek(e.currentTarget.currentTime / (e.currentTarget.duration || 1))}
-        onPlay={() => play(true)}
-        onPause={() => play(false)}
-      />
-      <div className="wave" aria-label="Audio waveform">
-        {peaks.map((p, i) => (
-          <i
-            key={i}
-            style={{
-              height: Math.max(3, p * 54),
-              background: i < time * peaks.length ? 'var(--ink)' : '#92b092',
-            }}
-          />
-        ))}
-      </div>
-      <input
-        type="range"
-        min={0}
-        max={1}
-        step={0.001}
-        aria-label="Seek audio"
-        value={time}
-        onChange={(e) => {
-          const p = player.current!
-          if (Number.isFinite(p.duration)) p.currentTime = +e.target.value * p.duration
-        }}
-      />
-      <div className="row spread">
-        <Btn
-          className="compact"
-          icon={playing ? Pause : Play}
-          onClick={() => {
-            if (playing) player.current?.pause()
-            else void player.current?.play().catch(() => error('This preview is unavailable.'))
-          }}
-        >
-          {playing ? 'Pause' : 'Play'}
-        </Btn>
-        <Toggle label="Loop" value={loop} onChange={repeat} />
-        <Toggle
-          label="0.75×"
-          value={slow}
-          onChange={(v) => {
-            slower(v)
-            player.current!.playbackRate = v ? 0.75 : 1
-          }}
-        />
-      </div>
-      <Problem error={problem} />
-    </div>
-  )
 }
 export function AudioSearchPanel({ word, example, save, close }: SearchProps) {
   const [lang, choose] = useState(/[\u3040-\u9fff]/u.test(word) ? 'ja' : 'en'),
@@ -251,13 +159,14 @@ export function AudioSearchPanel({ word, example, save, close }: SearchProps) {
           </small>
         </button>
       ))}
-      {preview && <Waveform key={preview.slice(-64)} src={preview} />}
+      {preview && <AudioPreview src={preview} />}
       <Btn tone="plain" icon={Mic} disabled={a.busy} onClick={record}>
         {recording ? 'Stop recording' : 'Record with microphone'}
       </Btn>
       <Label label="Or upload audio">
-        <input
-          type="file"
+        <FilePicker
+          action="Upload audio"
+          filename={clip?.name.startsWith('recording.') ? undefined : clip?.name}
           accept={accept.audio}
           onChange={(e) => {
             const f = e.target.files?.[0]

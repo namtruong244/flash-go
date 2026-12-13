@@ -1,6 +1,16 @@
-import { useState, useRef } from 'react'
+import { createContext, useContext, useState, useRef, useId } from 'react'
+import { createPortal } from 'react-dom'
 import { NavLink, useParams, Link } from 'react-router-dom'
-import { Plus } from 'lucide-react'
+import {
+  CalendarDays,
+  Check,
+  Keyboard,
+  LogOut,
+  Plus,
+  SlidersHorizontal,
+  Trash2,
+  UserRound,
+} from 'lucide-react'
 import { api, queryClient, refresh, useApi, useDecks, usePresets } from '../../api/client'
 import type { Download, Preset, Schemas, User } from '../../api/models'
 import {
@@ -14,6 +24,7 @@ import {
   useAction,
   useToast,
 } from '../../design-system'
+import { FilePicker, Range } from '../../design-system/controls'
 import { useUser, signOut } from '../../app/AuthProvider'
 import { download } from '../decks/ImportExportModals'
 import { accept, upload } from '../../lib/upload'
@@ -25,6 +36,30 @@ const sections = {
   shortcuts: 'Keyboard shortcuts',
   trash: 'Trash',
 }
+const icons = {
+  study: SlidersHorizontal,
+  scheduling: CalendarDays,
+  account: UserRound,
+  shortcuts: Keyboard,
+  trash: Trash2,
+}
+
+// Place each form’s own save button in the shared page header. Explicit form
+// ownership preserves native validation and Enter while the modal stays separate.
+const SaveSlot = createContext<HTMLDivElement | null>(null)
+function SaveChanges({ busy }: { busy: boolean }) {
+  const slot = useContext(SaveSlot)
+  return (
+    slot &&
+    createPortal(
+      <Btn type="submit" form="settings-edit" disabled={busy} icon={Check}>
+        Save changes
+      </Btn>,
+      slot,
+    )
+  )
+}
+
 type Item = { id: string; name: string; entityType: 'note' | 'deck'; daysRemaining: number }
 function Trash() {
   const q = useApi<{ items: Item[] }>('/trash'),
@@ -74,7 +109,7 @@ function Scheduling() {
   return (
     <>
       <Problem error={q.error} />
-      <div className="row spread">
+      <div className="row spread wrap preset-tools">
         <select
           aria-label="FSRS preset"
           value={active?.presetId || ''}
@@ -107,6 +142,7 @@ function Scheduling() {
 }
 function PresetForm({ initial, onCreate }: { initial: Preset; onCreate?: (id: string) => void }) {
   const pending = useRef<{ body: string; key: string } | null>(null)
+  const retentionHint = useId()
   const [name, rename] = useState(onCreate ? '' : initial.name),
     [retention, retain] = useState(Math.round(initial.desiredRetention * 100)),
     [fresh, setNew] = useState(initial.newCardsPerDay),
@@ -119,7 +155,8 @@ function PresetForm({ initial, onCreate }: { initial: Preset; onCreate?: (id: st
     decks = useDecks()
   return (
     <form
-      className="stack"
+      id={onCreate ? undefined : 'settings-edit'}
+      className="stack preset-form"
       onSubmit={(e) => {
         e.preventDefault()
         void a.run(async () => {
@@ -149,29 +186,44 @@ function PresetForm({ initial, onCreate }: { initial: Preset; onCreate?: (id: st
         })
       }}
     >
-      <Label label="Preset name">
-        <input maxLength={60} required value={name} onChange={(e) => rename(e.target.value)} />
-      </Label>
-      <Label label="Assign to a deck">
-        <select value={deck} onChange={(e) => choose(e.target.value)}>
-          <option value="">Keep current assignments</option>
-          {decks.data?.decks.map((d) => (
-            <option key={d.deckId} value={d.deckId}>
-              {d.name}
-            </option>
-          ))}
-        </select>
-      </Label>
-      <Label label={'Desired retention  ·  ' + retention + '%'}>
-        <input
-          type="range"
+      <div className="preset-columns">
+        <Label label="Preset name">
+          <input maxLength={60} required value={name} onChange={(e) => rename(e.target.value)} />
+        </Label>
+        <Label label="Assign to a deck">
+          <select value={deck} onChange={(e) => choose(e.target.value)}>
+            <option value="">Keep current assignments</option>
+            {decks.data?.decks.map((d) => (
+              <option key={d.deckId} value={d.deckId}>
+                {d.name}
+              </option>
+            ))}
+          </select>
+        </Label>
+      </div>
+      <label className="field retention">
+        <span className="row spread">
+          Desired retention <span aria-hidden="true">{retention}%</span>
+        </span>
+        <Range
           min={70}
           max={99}
           value={retention}
+          aria-valuetext={retention + '%'}
+          aria-label="Desired retention"
+          aria-describedby={retentionHint}
           onChange={(e) => retain(+e.target.value)}
         />
-      </Label>
-      <div className="row">
+        <small className="row spread" aria-hidden="true">
+          <span>70%</span>
+          <span>90%</span>
+          <span>100%</span>
+        </small>
+        <small id={retentionHint}>
+          Higher targets mean more frequent reviews. The maximum target is 99%.
+        </small>
+      </label>
+      <div className="preset-columns limits">
         <Label label="New cards / day">
           <input
             type="number"
@@ -191,15 +243,24 @@ function PresetForm({ initial, onCreate }: { initial: Preset; onCreate?: (id: st
             onChange={(e) => setReviews(+e.target.value)}
           />
         </Label>
+        <Label label="Relearning steps">
+          <input
+            required
+            placeholder="e.g. 10m 1h"
+            value={steps}
+            onChange={(e) => input(e.target.value)}
+          />
+        </Label>
       </div>
-      <Label label="Relearning steps (e.g. 10m 1h)">
-        <input required value={steps} onChange={(e) => input(e.target.value)} />
-      </Label>
       <Toggle label="Apply to existing cards now" value={now} onChange={apply} />
       <Problem error={a.error} />
-      <Btn type="submit" disabled={a.busy}>
-        {onCreate ? 'Create preset' : 'Save changes'}
-      </Btn>
+      {onCreate ? (
+        <Btn type="submit" disabled={a.busy}>
+          Create preset
+        </Btn>
+      ) : (
+        <SaveChanges busy={a.busy} />
+      )}
     </form>
   )
 }
@@ -216,6 +277,7 @@ function Account({ study }: { study: boolean }) {
   return (
     <>
       <form
+        id="settings-edit"
         className="stack"
         onSubmit={(e) => {
           e.preventDefault()
@@ -306,7 +368,12 @@ function Account({ study }: { study: boolean }) {
               </Label>
             </div>
             <Label label="Profile image">
-              <input type="file" accept={accept.image} onChange={(e) => avatar(e.target.files?.[0])} />
+              <FilePicker
+                action="Upload photo"
+                filename={image?.name}
+                accept={accept.image}
+                onChange={(e) => avatar(e.target.files?.[0])}
+              />
             </Label>
             <small>
               Last synced:{' '}
@@ -340,9 +407,7 @@ function Account({ study }: { study: boolean }) {
           </>
         )}
         <Problem error={a.error} />
-        <Btn disabled={a.busy} type="submit">
-          Save changes
-        </Btn>
+        <SaveChanges busy={a.busy} />
       </form>
       {!study && (
         <>
@@ -374,26 +439,32 @@ function Account({ study }: { study: boolean }) {
 export default function Settings() {
   const user = useUser(),
     { section = 'study' } = useParams(),
-    title = sections[section as keyof typeof sections]
+    title = sections[section as keyof typeof sections],
+    [saveSlot, setSaveSlot] = useState<HTMLDivElement | null>(null)
   return (
-    <>
-      <Head label={user.displayName + '   /   Flash Go'} title="Settings" />
-      <div className="settings">
+    <SaveSlot.Provider value={saveSlot}>
+      <Head label={user.displayName + '   /   Flash Go'} title="Settings">
+        <div className="settings-save" ref={setSaveSlot} />
+      </Head>
+      <div className="settings paper">
         <aside className="paper pad stack">
-          {Object.entries(sections).map(([path, title]) => (
-            <NavLink to={'/settings/' + path} key={path}>
-              {title}
-            </NavLink>
-          ))}
-          <hr />
+          {Object.entries(sections).map(([path, title]) => {
+            const Icon = icons[path as keyof typeof icons]
+            return (
+              <NavLink to={'/settings/' + path} key={path}>
+                <Icon aria-hidden="true" size={20} />
+                {title}
+              </NavLink>
+            )
+          })}
           <button className="text-left" onClick={() => signOut()}>
-            Sign out
+            <LogOut aria-hidden="true" size={20} /> Sign out
           </button>
         </aside>
         <section className="paper pad stack">
           <h2 className="compact-heading">{title}</h2>
           {section === 'study' || section === 'account' ? (
-            <Account study={section === 'study'} />
+            <Account key={section} study={section === 'study'} />
           ) : section === 'trash' ? (
             <Trash />
           ) : section === 'scheduling' ? (
@@ -418,6 +489,6 @@ export default function Settings() {
           )}
         </section>
       </div>
-    </>
+    </SaveSlot.Provider>
   )
 }

@@ -1,0 +1,443 @@
+/* Field Notes: X2HE1 / Y2HLBl fields; yRwrN filters and selection;
+   YLabx switches; nAag3 sliders. Keep the semantic controls underneath. */
+:root {
+  --field-line: #c2d3c5;
+  --field-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2350685e' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  accent-color: var(--ink);
+}
+
+button {
+  appearance: none;
+}
+
+input:not([type='checkbox'], [type='radio'], [type='range'], [type='file']),
+select,
+textarea,
+.file-picker {
+  min-width: 0;
+  max-width: 100%;
+  min-height: 53px;
+  padding: 11px 15px;
+  background-color: white;
+  border: 1px solid var(--field-line);
+  border-radius: 9px;
+  text-overflow: ellipsis;
+  caret-color: var(--ink);
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+
+textarea {
+  min-height: 92px;
+  resize: vertical;
+  overflow: auto;
+}
+
+:is(input, textarea, select):enabled:is(:hover, :focus),
+.file-picker:has(input:enabled:hover) {
+  border-color: var(--muted);
+}
+
+:is(input, textarea, select):is(:user-invalid, [aria-invalid='true']) {
+  border-color: var(--red);
+}
+
+:is(input:not([type='file']), textarea, select):disabled,
+.file-picker:has(input:disabled) {
+  color: var(--muted);
+  background-color: #edf2ec;
+  cursor: not-allowed;
+  opacity: 1;
+}
+
+select {
+  appearance: none;
+  padding-inline-end: 48px;
+  background: white var(--field-chevron) no-repeat right 18px center / 18px 18px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.filters :is(select, input),
+.page-head select,
+.editor-tools select {
+  min-height: 50px;
+  background-color: var(--paper);
+  border-radius: 11px;
+}
+
+:is(.filters, .page-head, .editor-tools) select {
+  font-weight: 600;
+  background-size: 20px;
+}
+
+option {
+  color: var(--ink);
+  background-color: var(--paper);
+  font: inherit;
+}
+
+/* Enhanced desktop picker: keep native type-ahead, selection and Escape.
+   Other engines use the same closed control and the system's option sheet. */
+@supports (appearance: base-select) and selector(::picker(select)) {
+  @media (pointer: fine) and (forced-colors: none) {
+    select,
+    select::picker(select) {
+      appearance: base-select;
+    }
+
+    select::picker-icon {
+      display: none;
+    }
+
+    select::picker(select) {
+      margin-block: 5px;
+      max-height: min(45dvh, 24rem);
+      max-width: 92vw;
+      overflow: auto;
+      border: 1px solid var(--field-line);
+      border-radius: 12px;
+      padding: 6px;
+      color: var(--ink);
+      background: var(--paper);
+      box-shadow: 0 12px 34px #112c2521;
+    }
+
+    option {
+      padding: 10px 12px;
+      white-space: normal;
+      overflow-wrap: anywhere;
+      border-radius: 7px;
+    }
+
+    option:checked {
+      background: var(--mint);
+      font-weight: 600;
+    }
+
+    option:is(:hover, :focus-visible) {
+      color: var(--paper);
+      background: var(--ink);
+    }
+  }
+}
+
+.icon-input {
+  position: relative;
+}
+
+.icon-input input {
+  width: 100%;
+  padding-inline-end: 48px;
+}
+
+.icon-input svg {
+  pointer-events: none;
+  position: absolute;
+  right: 18px;
+  top: 50%;
+  width: 18px;
+  height: 18px;
+  transform: translateY(-50%);
+  color: var(--muted);
+}
+
+/* The magnifier belongs on the left; reserve the right for native clearing. */
+.icon-input input[type='search'] {
+  padding-inline: 51px 15px;
+  appearance: none;
+}
+
+.icon-input input[type='search'] + svg {
+  right: auto;
+  left: 16px;
+  width: 20px;
+  height: 20px;
+  color: var(--ink);
+}
+
+input[type='number'] {
+  appearance: textfield;
+}
+
+input[type='number']::-webkit-inner-spin-button,
+input[type='number']::-webkit-outer-spin-button {
+  appearance: none;
+  margin: 0;
+}
+
+:is(input[type='time'], input[type='date'])::-webkit-calendar-picker-indicator {
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  cursor: pointer;
+}
+
+input[type='time']::-webkit-calendar-picker-indicator {
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2350685e' stroke-linecap='round' stroke-linejoin='round' stroke-width='2'%3E%3Cpath d='M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21a2 2 0 0 0 4 0'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+}
+
+input[type='date']::-webkit-calendar-picker-indicator {
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2350685e' stroke-linecap='round' stroke-linejoin='round' stroke-width='2'%3E%3Crect x='3' y='4' width='18' height='17' rx='2'/%3E%3Cpath d='M8 2v4M16 2v4M3 10h18'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+}
+
+.file-picker {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.file-picker svg {
+  order: 1;
+  color: var(--muted);
+}
+
+.file-picker strong {
+  display: block;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.file-picker input {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  width: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.file-picker input::file-selector-button {
+  cursor: inherit;
+}
+
+.file-picker:has(input:focus-visible) {
+  outline: 3px solid #528362;
+  outline-offset: 3px;
+}
+
+.file-picker.file-drop {
+  justify-content: flex-start;
+  gap: 21px;
+  padding: 22px 26px;
+  background: var(--mint);
+  border-radius: 12px;
+  min-height: clamp(94px, 15dvh, 152px);
+}
+
+.file-drop svg {
+  order: 0;
+  color: var(--ink);
+}
+
+.file-drop strong {
+  font-size: 20px;
+}
+
+.toggle {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 11px;
+  min-height: 36px;
+  font-size: 16px;
+  font-weight: 600;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.stack > .toggle {
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.row:has(> .toggle) {
+  flex-wrap: wrap;
+}
+
+input:is([type='checkbox'], [type='radio']) {
+  appearance: none;
+  width: 17px;
+  height: 17px;
+  border: 1px solid var(--muted);
+  border-radius: 4px;
+  background-color: var(--paper);
+  vertical-align: middle;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+
+input[type='checkbox']:checked {
+  background: var(--ink)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23d4f18a' stroke-linecap='round' stroke-linejoin='round' stroke-width='2.5'%3E%3Cpath d='m4 12 5 5 11-11'/%3E%3C/svg%3E")
+    center / 15px no-repeat;
+}
+
+input[type='radio'] {
+  border-radius: 50%;
+}
+
+input[type='radio']:checked {
+  background: radial-gradient(circle, var(--lime) 4px, var(--ink) 5px);
+}
+
+.toggle input[role='switch'] {
+  display: flex;
+  align-items: center;
+  width: 46px;
+  height: 26px;
+  border-radius: 14px;
+  border: 0;
+  padding: 3px;
+  background: #a9bdb0;
+}
+
+.toggle input::before {
+  content: '';
+  display: block;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--paper);
+}
+
+.toggle input[role='switch']:checked {
+  background: var(--ink);
+}
+
+.toggle input:checked::before {
+  background: var(--lime);
+  transform: translateX(20px);
+}
+
+.toggle:hover input {
+  box-shadow: 0 0 0 2px var(--field-line);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .toggle input,
+  .toggle input::before {
+    transition:
+      transform 140ms,
+      background-color 140ms;
+  }
+}
+
+input[type='range'] {
+  appearance: none;
+  cursor: pointer;
+  margin: 0;
+  min-width: 0;
+  max-width: 100%;
+  height: 32px;
+  background: transparent;
+  --thumb-center: calc(12px + (100% - 24px) * var(--progress, 0));
+  --rail: linear-gradient(
+    to right,
+    var(--ink) var(--thumb-center),
+    var(--field-line) var(--thumb-center)
+  );
+}
+
+/* Engines discard the entire rule if the other vendor's pseudo is grouped. */
+input[type='range']::-webkit-slider-runnable-track {
+  height: 7px;
+  border-radius: 4px;
+  background: var(--rail);
+}
+
+input[type='range']::-moz-range-track {
+  height: 7px;
+  border-radius: 4px;
+  background: var(--rail);
+}
+
+input[type='range']::-webkit-slider-thumb {
+  appearance: none;
+  margin-top: -8.5px;
+  width: 24px;
+  height: 24px;
+  background: var(--lime);
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+}
+
+input[type='range']::-moz-range-thumb {
+  box-sizing: border-box;
+  width: 24px;
+  height: 24px;
+  background: var(--lime);
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+}
+
+/* Let the OS draw checkmarks, thumbs, picker icons and selection cues when
+   the user's contrast palette suppresses background images and gradients. */
+@media (forced-colors: active) {
+  select,
+  input[type='checkbox'],
+  input[type='radio'],
+  input[type='range'],
+  .toggle input[role='switch'] {
+    appearance: auto;
+    background: revert;
+    border: revert;
+    padding: revert;
+  }
+
+  .toggle input[role='switch'] {
+    display: inline-block;
+    width: 20px;
+    height: 20px;
+  }
+
+  .toggle input::before {
+    display: none;
+  }
+
+  input[type='range']::-webkit-slider-thumb {
+    appearance: auto;
+    margin: revert;
+    background: revert;
+    border: revert;
+  }
+
+  input[type='range']::-webkit-slider-runnable-track {
+    height: revert;
+    background: revert;
+  }
+
+  input[type='range']::-moz-range-thumb {
+    background: revert;
+    border: revert;
+  }
+
+  input[type='range']::-moz-range-track {
+    background: revert;
+  }
+
+  input:is([type='time'], [type='date'])::-webkit-calendar-picker-indicator {
+    background: revert;
+  }
+}
+
+.audio-preview .circle {
+  background: var(--mint);
+}
+
+.audio-preview .circle:enabled:hover {
+  background: var(--lime);
+  color: var(--ink);
+}
+
+.audio-preview input[type='range'] {
+  flex: 1;
+}

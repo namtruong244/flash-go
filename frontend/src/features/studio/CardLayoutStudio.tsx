@@ -4,6 +4,7 @@ import { Plus, SlidersHorizontal, X } from 'lucide-react'
 import { api, refresh, useTypes } from '../../api/client'
 import type { Block, NoteType, Values } from '../../api/models'
 import { Btn, Head, Label, Loading, Modal, Problem, useAction, useToast } from '../../design-system'
+import { Range } from '../../design-system/controls'
 import { ManageFields, Sortable } from './ManageFieldsPage'
 import { TemplateCode, validate } from './TemplateCodePage'
 import { TemplatePreview } from './TemplatePreview'
@@ -287,8 +288,7 @@ export function Studio({
             </select>
           </Label>
           <Label label={'Size · ' + (block.fontSizePx || 17) + 'px'}>
-            <input
-              type="range"
+            <Range
               min={12}
               max={72}
               value={block.fontSizePx || 17}

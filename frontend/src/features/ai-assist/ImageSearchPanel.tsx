@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { api, mediaUrl, params } from '../../api/client'
 import { Btn, Label, Modal, Problem, useAction } from '../../design-system'
+import { FilePicker, Range } from '../../design-system/controls'
 import { accept, upload } from '../../lib/upload'
 import type { Media } from '../../api/models'
 type Photo = {
@@ -103,19 +104,13 @@ export function ImageSearchPanel({ word, example, meaning, save, close, canChain
             </div>
             <div className="stack">
               <Label label="Zoom">
-                <input
-                  type="range"
-                  min={100}
-                  max={350}
-                  value={zoom}
-                  onChange={(e) => scale(+e.target.value)}
-                />
+                <Range min={100} max={350} value={zoom} onChange={(e) => scale(+e.target.value)} />
               </Label>
               <Label label="Horizontal">
-                <input type="range" value={x} onChange={(e) => moveX(+e.target.value)} />
+                <Range value={x} onChange={(e) => moveX(+e.target.value)} />
               </Label>
               <Label label="Vertical">
-                <input type="range" value={y} onChange={(e) => moveY(+e.target.value)} />
+                <Range value={y} onChange={(e) => moveY(+e.target.value)} />
               </Label>
               <button type="button" onClick={() => pick(undefined)}>
                 ← Back to results
@@ -151,8 +146,8 @@ export function ImageSearchPanel({ word, example, meaning, save, close, canChain
         </>
       )}
       <Label label="Or upload an image">
-        <input
-          type="file"
+        <FilePicker
+          action="Upload image"
           accept={accept.image}
           onChange={(e) => {
             const f = e.target.files?.[0]

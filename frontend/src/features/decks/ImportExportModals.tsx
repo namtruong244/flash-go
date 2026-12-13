@@ -4,6 +4,7 @@ import { Download as Save, Upload } from 'lucide-react'
 import { api, mediaUrl, refresh, useDecks, useTypes } from '../../api/client'
 import type { Deck, Download, ImportPreview } from '../../api/models'
 import { Btn, Label, Modal, Problem, Toggle, useAction } from '../../design-system'
+import { FilePicker } from '../../design-system/controls'
 type Result = {
   addedNotes: number
   addedCards: number
@@ -188,8 +189,10 @@ export function ImportExportModals({
             </select>
           </Label>
           <Label label="CSV or TSV with column headings">
-            <input
-              type="file"
+            <FilePicker
+              kind="import"
+              action="Choose a CSV or TSV file"
+              filename={file?.name}
               accept=".csv,.tsv,text/csv,text/tab-separated-values"
               onChange={(e) => {
                 pending.current = null

@@ -6,6 +6,7 @@
 @import '@fontsource/poppins/latin-800.css';
 @import '@fontsource/ibm-plex-mono/latin-500.css';
 @import '@fontsource-variable/noto-sans-jp';
+@import './design-system/controls.css';
 :root {
   --ink: #182f29;
   --muted: #50685e;
@@ -173,7 +174,7 @@ nav,
 }
 .btn.plain {
   background: var(--paper);
-  border-color: #94a999;
+  border-color: var(--field-line);
 }
 .btn.danger {
   background: var(--red);
@@ -346,68 +347,10 @@ nav a[aria-current='page'] {
   gap: 9px;
   min-width: 0;
 }
-input:not([type='checkbox'], [type='radio'], [type='range']),
-select,
-textarea {
-  background: white;
-  border: 1px solid #a8bcae;
-  border-radius: 10px;
-  padding: 11px 15px;
-  min-width: 0;
-  max-width: 100%;
-  min-height: 48px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-textarea {
-  min-height: 92px;
-  resize: vertical;
-  overflow: auto;
-}
-select {
-  padding-right: 26px;
-}
-input[type='file']::file-selector-button {
-  background: var(--mint);
-  padding: 5px 12px;
-  border-radius: 6px;
-  margin-right: 10px;
-  cursor: pointer;
-}
-input[type='checkbox'],
-input[type='radio'] {
-  width: 18px;
-  height: 18px;
-  accent-color: var(--ink);
-  flex-shrink: 0;
-}
-input[type='range'] {
-  accent-color: var(--ink);
-}
-.icon-input {
-  position: relative;
-}
-.icon-input input {
-  width: 100%;
-  padding-right: 38px !important;
-}
-.icon-input svg {
-  position: absolute;
-  right: 17px;
-  top: 50%;
-  transform: translateY(-50%);
-  color: var(--muted);
-}
-.toggle {
-  display: flex;
-  align-items: center;
-  gap: 11px;
-  font-size: 15px;
-}
 .modal {
   position: fixed;
   margin: auto;
-  width: min(570px, 94vw);
+  width: min(600px, 94vw);
   max-height: 90dvh;
   overflow-y: auto;
   padding: 35px;
@@ -418,13 +361,23 @@ input[type='range'] {
   width: min(890px, 94vw);
 }
 .modal::backdrop {
-  background: #182f2961;
+  background: #112c258f;
 }
 .modal:not([open]) {
   display: none;
 }
-.modal h2 {
-  font-size: 34px;
+.modal > .row > h2 {
+  font-size: clamp(28px, 3vw, 39px);
+}
+.modal > .row > .circle {
+  background-color: transparent;
+}
+.modal > .row > .circle:hover {
+  background-color: var(--sage);
+}
+.modal > .row > .circle svg {
+  width: 22px;
+  height: 22px;
 }
 .error {
   background: #fae5d4;
@@ -1181,21 +1134,82 @@ audio {
 }
 .settings {
   display: grid;
-  grid-template-columns: minmax(215px, 28%) minmax(0, 1fr);
-  gap: 28px;
-  align-items: start;
+  grid-template-columns: minmax(236px, 25.7%) minmax(0, 1fr);
+  min-height: clamp(450px, 68.65dvh, 659px);
 }
 .settings aside {
-  gap: 6px;
+  padding: 33px 19px;
+  gap: 11px;
+  background: #d4e3d3;
+  border-radius: 18px 0 0 18px;
 }
 .settings aside a,
 .settings aside button {
-  padding: 13px 18px;
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  min-height: 54px;
+  padding: 12px 18px;
   border-radius: 10px;
 }
+.settings aside button {
+  margin-top: auto;
+}
 .settings aside .active {
-  background: var(--mint);
+  background: var(--paper);
   font-weight: 700;
+}
+.settings > section {
+  padding: 32px 36px;
+}
+.settings > section > .compact-heading {
+  font-size: 28px;
+}
+.settings > section > form > .row {
+  gap: 28px;
+}
+.settings > section > form > .toggle {
+  border-top: 1px solid var(--field-line);
+  padding-top: clamp(16px, 2.5dvh, 24px);
+}
+.settings > section > form > .toggle + .toggle {
+  margin-top: 8px;
+}
+.settings-save .btn {
+  min-width: 213px;
+}
+.settings .preset-tools {
+  gap: 12px;
+}
+.preset-columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 22px;
+}
+.settings > section > .preset-form .limits {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.retention {
+  gap: 4px;
+}
+.retention > span {
+  font-size: 19px;
+  font-weight: 700;
+}
+.retention > span > span {
+  font-size: 36px;
+  letter-spacing: -0.035em;
+  font-weight: 500;
+}
+.retention > small.row {
+  position: relative;
+  font-size: 13px;
+  font-weight: 600;
+}
+.retention > small.row > span:nth-child(2) {
+  position: absolute;
+  left: calc(12px + (100% - 24px) * 20 / 29);
+  transform: translateX(-50%);
 }
 .settings .line {
   margin-top: -5px;
@@ -1336,13 +1350,29 @@ td a:hover {
     display: flex;
     flex-flow: row wrap;
     padding: 12px;
+    border-radius: 18px 18px 0 0;
+  }
+  .settings > section {
+    padding: 20px;
+  }
+  .settings > section > form > .row,
+  .preset-columns,
+  .settings > section > .preset-form .limits {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+  .settings-save:empty {
+    display: none;
+  }
+  .settings-save .btn {
+    min-width: 0;
   }
   .settings aside a,
   .settings aside button {
     padding: 8px 10px;
-  }
-  .settings aside hr {
-    display: none;
+    min-height: 42px;
+    gap: 9px;
   }
   .preview-pane {
     width: 100%;
