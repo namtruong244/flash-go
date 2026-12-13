@@ -25,3 +25,26 @@ test('fresh local demo opens with sample cards and no login or external requests
   await expect(page.getByRole('heading', { name: 'Study preferences', exact: true })).toBeVisible()
   expect(remote).toEqual([])
 })
+
+test('the demo notice preserves the desktop design origin and wraps on mobile', async ({ page }) => {
+  await page.goto('/')
+  const badge = page.getByText('Local demo · sample data · AI and media use fixtures')
+  const header = page.locator('.container-app > .nav')
+  await expect(badge).toBeVisible()
+  await expect(header).toBeVisible()
+  await expect
+    .poll(async () => ({
+      noticeBottom: Math.round(await badge.evaluate((node) => node.getBoundingClientRect().bottom)),
+      headerTop: Math.round(await header.evaluate((node) => node.getBoundingClientRect().top)),
+    }))
+    .toEqual({ noticeBottom: 17, headerTop: 18 })
+
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expect(badge).toBeVisible()
+  const webWidth = await page.evaluate(() => document.documentElement.scrollWidth)
+  expect(webWidth).toBeLessThanOrEqual(390)
+  const [mobileBadge, mobileHeader] = await Promise.all([badge.boundingBox(), header.boundingBox()])
+  expect(mobileBadge).not.toBeNull()
+  expect(mobileHeader).not.toBeNull()
+  expect(mobileBadge!.y + mobileBadge!.height).toBeLessThanOrEqual(mobileHeader!.y)
+})

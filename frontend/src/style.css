@@ -1455,7 +1455,30 @@ td a:hover {
   }
 }
 
-.local-demo-banner { padding: 6px 12px; background: #182f29; color: #fffef8; text-align: center; font-size: 13px; }
+.local-demo-banner {
+  padding: 6px 12px;
+  background: var(--ink);
+  color: var(--paper);
+  text-align: center;
+  font-size: 13px;
+}
+
+/* Mark seeded data without shifting the Pencil desktop layout by a bar's
+   height. The 17px badge fits in the existing 18px margin above the header.
+   Keep the full-width, wrapping notice on the narrow layout. */
+@media (min-width: 761px) {
+  .local-demo-banner {
+    position: absolute;
+    inset-block-start: 0;
+    left: 50%;
+    transform: translateX(-50%);
+    padding: 1px 8px;
+    border-radius: 0 0 4px 4px;
+    font-size: 11px;
+    line-height: 15px;
+    white-space: nowrap;
+  }
+}
 
 /* Keep hover, disabled and drag feedback, but apply it immediately when
    requested. Sortable rows use an inline transform transition from dnd-kit. */
