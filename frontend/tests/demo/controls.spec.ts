@@ -148,16 +148,23 @@ test('RmBdC: compact audio previews play and seek by keyboard without submitting
   await expect(audio).toHaveCount(1)
   await expect(audio).toHaveJSProperty('controls', false)
   await form.getByRole('button', { name: 'Play audio' }).press('Space')
-  // Test tone lasts 750ms. Read played ranges rather than racing its Pause label.
-  await expect
-    .poll(() => audio.evaluate((node) => (node as HTMLAudioElement).played.length))
-    .toBeGreaterThan(0)
-  await expect.poll(() => audio.evaluate((node) => (node as HTMLAudioElement).ended)).toBe(true)
-  const seek = form.getByRole('slider', { name: 'Seek audio' })
-  await seek.press('Home')
-  await expect.poll(() => audio.evaluate((node) => (node as HTMLAudioElement).currentTime)).toBe(0)
-  await expect(page).toHaveURL(/\/notes\/new/)
   try {
+    // The 750ms fixture must actually play without a media error. Checking
+    // ended alone is insufficient: Firefox may end after an output error.
+    await expect
+      .poll(() => audio.evaluate((node) => (node as HTMLAudioElement).played.length))
+      .toBeGreaterThan(0)
+    await expect(audio).toHaveJSProperty('ended', true)
+    await expect(audio).toHaveJSProperty('error', null)
+    const seek = form.getByRole('slider', { name: 'Seek audio' })
+    await seek.press('Home')
+    await expect(audio).toHaveJSProperty('currentTime', 0)
+    await expect(audio).toHaveJSProperty('seeking', false)
+    await expect(audio).toHaveJSProperty('ended', false)
+    await form.getByRole('button', { name: 'Play audio' }).press('Space')
+    await expect(audio).toHaveJSProperty('ended', true)
+    await expect(audio).toHaveJSProperty('error', null)
+    await expect(page).toHaveURL(/\/notes\/new/)
     await expect(form.getByRole('alert')).toHaveText([])
   } catch (e) {
     console.error('Audio QA events:\n' + playbackEvents.join('\n'))

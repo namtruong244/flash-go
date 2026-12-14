@@ -167,6 +167,25 @@ jobs:
       - name: Build local API
         working-directory: backend
         run: go build -mod=readonly -o "$RUNNER_TEMP/flash-go-cross-api" ./cmd/server
+      - name: Provide a virtual audio output for headless Firefox
+        if: matrix.browser == 'firefox'
+        run: |
+          if ! command -v pulseaudio >/dev/null || ! command -v pactl >/dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y --no-install-recommends pulseaudio pulseaudio-utils
+          fi
+          pulse_dir="$(mktemp -d "$RUNNER_TEMP/flash-go-pulse.XXXXXX")"
+          export PULSE_RUNTIME_PATH="$pulse_dir"
+          export PULSE_SERVER="unix:$pulse_dir/native"
+          if ! pulseaudio --daemonize=yes --exit-idle-time=-1 --log-target="file:$pulse_dir/pulse.log" \
+            -n --load=module-native-protocol-unix --load="module-null-sink sink_name=flash_go_ci"; then
+            cat "$pulse_dir/pulse.log"
+            exit 1
+          fi
+          pactl set-default-sink flash_go_ci
+          test "$(pactl get-default-sink)" = flash_go_ci
+          printf 'PULSE_RUNTIME_PATH=%s\nPULSE_SERVER=%s\nPULSE_SINK=flash_go_ci\n' \
+            "$PULSE_RUNTIME_PATH" "$PULSE_SERVER" >> "$GITHUB_ENV"
       - name: Run the onboarding, study and data journey
         working-directory: frontend
         env:
