@@ -59,7 +59,12 @@ export function ClozeCardView({
     return <ClozePlain card={card} gap={gap} answer={answer} passage={passage} idx={idx} />
   const correct = picked === gap.answer
   const choices = (
-    <div className="cloze-choices" role="group" aria-label="Choose one answer">
+    <div
+      className="cloze-choices"
+      data-long-options={opts.some((choice) => Array.from(choice.text).length > 48) || undefined}
+      role="group"
+      aria-label="Choose one answer"
+    >
       {opts.map((c, i) => (
         <button
           type="button"

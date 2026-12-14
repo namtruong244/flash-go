@@ -255,7 +255,12 @@ function Editor({
           <div className="row wrap">
             <div className="row editor-deck">
               <Layers size={20} />
-              <select aria-label="Deck" value={deckId} onChange={(e) => chooseDeck(e.target.value)}>
+              <select
+                aria-label="Deck"
+                title={decks.find((d) => d.deckId === deckId)?.name}
+                value={deckId}
+                onChange={(e) => chooseDeck(e.target.value)}
+              >
                 {decks.map((d) => (
                   <option key={d.deckId} value={d.deckId}>
                     {d.name}

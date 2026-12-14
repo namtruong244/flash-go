@@ -107,3 +107,46 @@
     width: 15px;
   }
 }
+
+/* Keep short answers in the designed grid; long phrases need more measure
+   than the large centered chips offer, especially with 200-letter choices. */
+.cloze-choices[data-long-options] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-flow: row;
+}
+.cloze-choices[data-long-options] > button {
+  justify-content: flex-start;
+  align-items: flex-start;
+  min-width: 0;
+  padding: 18px 38px 18px 52px;
+  font-size: clamp(16px, 1.5vw, 21px);
+  line-height: 1.4;
+  letter-spacing: -0.01em;
+  text-align: left;
+}
+.cloze-choices[data-long-options] > button > span {
+  min-width: 0;
+}
+.cloze-choices[data-long-options] kbd {
+  top: 18px;
+  left: 11px;
+}
+.cloze-choices[data-long-options] svg {
+  top: 20px;
+  right: 12px;
+}
+@media (max-width: 760px) {
+  .cloze-choices[data-long-options] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .cloze-choices[data-long-options] > button {
+    min-height: 54px;
+    padding: 14px 35px 14px 43px;
+  }
+  .cloze-choices[data-long-options] kbd {
+    top: 14px;
+  }
+  .cloze-choices[data-long-options] svg {
+    top: 17px;
+  }
+}

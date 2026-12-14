@@ -56,6 +56,10 @@ textarea {
 
 select {
   appearance: none;
+  /* The closed, customizable control must contain the selected label. The
+     top-layer option picker still wraps and shows the complete name. */
+  overflow: hidden;
+  text-overflow: ellipsis;
   padding-inline-end: 48px;
   background: white var(--field-chevron) no-repeat right 18px center / 18px 18px;
   white-space: nowrap;

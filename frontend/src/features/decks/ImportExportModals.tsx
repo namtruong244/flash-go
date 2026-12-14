@@ -357,7 +357,7 @@ export function ImportExportModals({
             <div className="column-map" key={h}>
               <div className="grow">
                 <strong>{h}</strong>
-                <small>{preview.sampleRows?.[0]?.[h]}</small>
+                <small title={preview.sampleRows?.[0]?.[h]}>{preview.sampleRows?.[0]?.[h]}</small>
               </div>
               <ArrowRight size={20} />
               <select

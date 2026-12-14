@@ -127,6 +127,7 @@ export default function NoteBrowser() {
             <Link to="/decks">Decks</Link> /
             <select
               aria-label="Filter by deck"
+              title={decks.data?.decks?.find((d) => d.deckId === deck)?.name}
               disabled={decks.isPending}
               value={deck}
               onChange={(e) => selectDeck(e.target.value)}

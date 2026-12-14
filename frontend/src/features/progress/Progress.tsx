@@ -68,6 +68,7 @@ export default function Progress() {
   const selector = (
     <select
       aria-label="Deck"
+      title={deckName}
       disabled={decks.isPending}
       value={deckId}
       onChange={(e) => update(params({ deck: e.target.value, range }))}

@@ -113,6 +113,15 @@
 .deck-hero + .details .line strong {
   font-size: 19px;
 }
+/* These are links to the full note, not the long-form reading surface. */
+.deck-hero + .details .line :is(strong, .muted) {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
 .deck-hero + .details .chart {
   margin: 18px 6px 0;
   gap: 12px;
@@ -486,4 +495,13 @@
   .deck-dialog .deck-action {
     padding-block: 12px;
   }
+}
+
+/* Mapping needs to show a sample, not turn each 4,000-character cell into
+   several pages of scrolling before the next column's control. */
+.deck-mapping .column-map .grow > small {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
 }
