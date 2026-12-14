@@ -30,6 +30,7 @@ async function recordEntrances(page: Page) {
   await page.addInitScript(() => {
     document.addEventListener('animationstart', (event) => {
       if (!event.pseudoElement && event.target instanceof HTMLElement) {
+        event.target.dataset.entrance = event.animationName
         const names = new Set(event.target.dataset.entrances?.split(' ') ?? [])
         names.add(event.animationName)
         event.target.dataset.entrances = Array.from(names).join(' ')
