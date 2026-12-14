@@ -24,12 +24,15 @@ async function ready(page: Page) {
   await page.evaluate(() => document.fonts.ready)
 }
 // Real animation events, even when the entrance ends before the next
-// Playwright round trip. Ignore backdrop animation on the dialog itself.
+// Playwright round trip. Keep names separately: WebKit can retarget a
+// ::backdrop event to the dialog without setting pseudoElement.
 async function recordEntrances(page: Page) {
   await page.addInitScript(() => {
     document.addEventListener('animationstart', (event) => {
       if (!event.pseudoElement && event.target instanceof HTMLElement) {
-        event.target.dataset.entrance = event.animationName
+        const names = new Set(event.target.dataset.entrances?.split(' ') ?? [])
+        names.add(event.animationName)
+        event.target.dataset.entrances = Array.from(names).join(' ')
         if (event.animationName === 'fg-layer-in')
           event.target.dataset.openingOpacity = getComputedStyle(event.target).opacity
       }
@@ -46,9 +49,10 @@ for (const preference of ['no-preference', 'reduce'] as const) {
       await expect(element).toBeVisible()
       if (preference === 'reduce') {
         await expect(element).toHaveCSS('animation-name', 'none')
-        await expect(element).not.toHaveAttribute('data-entrance')
+        await expect(element).not.toHaveAttribute('data-entrances')
       } else {
-        await expect(element).toHaveAttribute('data-entrance', name)
+        await expect(element).toHaveCSS('animation-name', name)
+        await expect(element).toHaveAttribute('data-entrances', new RegExp(`(?:^| )${name}(?: |$)`))
         if (name === 'fg-layer-in') await expect(element).toHaveAttribute('data-opening-opacity', '1')
       }
     }

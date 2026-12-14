@@ -125,11 +125,14 @@ test('rY3Pd: dock audio search, preview both accents and attach the selected cli
   await expect(query).toBeFocused()
   await expect(trigger).toHaveAttribute('aria-expanded', 'true')
   await expect(page.getByRole('dialog')).toHaveCount(0)
-  const bounds = await pane.boundingBox()
-  const paper = await form.locator('.authoring').boundingBox()
-  expect(bounds!.x - paper!.x).toBeCloseTo(450, 0)
-  expect(bounds!.y).toBeCloseTo(paper!.y, 0)
-  expect(bounds!.width).toBeCloseTo(846, 0)
+  // The input can take focus while the pane is still sliding into place.
+  await expect(async () => {
+    const bounds = await pane.boundingBox()
+    const paper = await form.locator('.authoring').boundingBox()
+    expect(bounds!.x - paper!.x).toBeCloseTo(450, 0)
+    expect(bounds!.y).toBeCloseTo(paper!.y, 0)
+    expect(bounds!.width).toBeCloseTo(846, 0)
+  }).toPass({ timeout: 5000 })
   await query.press('Enter')
   await expect(pane.locator('.audio-wave[data-decoded="true"]')).toHaveCount(3)
   await expect(pane.getByRole('button', { name: 'Select US English' })).toHaveAttribute(

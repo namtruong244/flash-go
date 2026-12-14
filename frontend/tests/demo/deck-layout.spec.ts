@@ -5,9 +5,12 @@ import { expect, test, type Locator } from '@playwright/test'
 async function panel(node: Locator, width: number, height: number) {
   await expect(node).toBeVisible()
   await node.evaluate(() => document.fonts.ready)
-  const rect = await node.boundingBox()
-  expect(rect?.width).toBe(width)
-  expect(Math.abs((rect?.height ?? 0) - height)).toBeLessThanOrEqual(2)
+  // Visibility precedes the end of the scale entrance. Check the final box.
+  await expect(async () => {
+    const rect = await node.boundingBox()
+    expect(rect?.width).toBe(width)
+    expect(Math.abs((rect?.height ?? 0) - height)).toBeLessThanOrEqual(2)
+  }).toPass({ timeout: 5000 })
 }
 
 test('X2HE1, g5Cavf, QjePp: import keeps quoted line breaks in a single row, then resets', async ({
