@@ -6,6 +6,7 @@ import {
   Layers,
   Pause,
   Undo2,
+  LoaderCircle,
   Volume2,
   RotateCcw,
   BookOpen,
@@ -157,7 +158,7 @@ function Run({ initial }: { initial: Bundle }) {
         ...v,
         cards: v.cards.map((c) => (c.cardId === card.cardId ? { ...c, bookmarked: next } : c)),
       }))
-    })
+    }, 'bookmark')
   }
   function change(job: 'pause' | 'undo') {
     void a.run(async () => {
@@ -174,7 +175,7 @@ function Run({ initial }: { initial: Bundle }) {
       set(updated)
       lastQueued.current = null
       show(false)
-    })
+    }, job)
   }
   function rate(i: number) {
     if (!answer || !card || card.pendingPreview || a.busy || sync.error) return
@@ -279,13 +280,23 @@ function Run({ initial }: { initial: Bundle }) {
               {s.canUndo && (
                 <button
                   aria-label="Undo last rating"
+                  aria-busy={a.active === 'undo' || undefined}
                   disabled={!s.canUndo || a.busy}
                   onClick={() => change('undo')}
                 >
-                  <Undo2 />
+                  {a.active === 'undo' ? (
+                    <LoaderCircle className="action-spinner" aria-hidden="true" />
+                  ) : (
+                    <Undo2 />
+                  )}
                 </button>
               )}
-              <button aria-label="Bookmark" aria-pressed={card.bookmarked} onClick={bookmark}>
+              <button
+                aria-label="Bookmark"
+                aria-pressed={card.bookmarked}
+                aria-busy={a.active === 'bookmark' || undefined}
+                onClick={bookmark}
+              >
                 <Bookmark fill={card.bookmarked ? 'currentColor' : 'none'} />
               </button>
             </div>
@@ -373,7 +384,13 @@ function Run({ initial }: { initial: Bundle }) {
               card {idx + 1} or return to Study and finish later.
             </p>
             <div className="row wrap spread">
-              <Btn tone="plain" icon={House} onClick={() => change('pause')} disabled={a.busy}>
+              <Btn
+                tone="plain"
+                icon={House}
+                onClick={() => change('pause')}
+                disabled={a.busy}
+                pending={a.active === 'pause'}
+              >
                 Finish later
               </Btn>
               <Btn icon={Play} onClick={() => pause(false)}>

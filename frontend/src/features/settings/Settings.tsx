@@ -14,6 +14,7 @@ import {
   Check,
   Keyboard,
   LogOut,
+  LoaderCircle,
   Plus,
   SlidersHorizontal,
   Trash2,
@@ -57,12 +58,12 @@ const icons = {
 // Place each form’s own save button in the shared page header. Explicit form
 // ownership preserves native validation and Enter while the modal stays separate.
 const SaveSlot = createContext<HTMLDivElement | null>(null)
-function SaveChanges({ busy }: { busy: boolean }) {
+function SaveChanges({ busy, pending = busy }: { busy: boolean; pending?: boolean }) {
   const slot = useContext(SaveSlot)
   return (
     slot &&
     createPortal(
-      <Btn type="submit" form="settings-edit" disabled={busy} icon={Check}>
+      <Btn type="submit" form="settings-edit" disabled={busy} pending={pending} icon={Check}>
         Save changes
       </Btn>,
       slot,
@@ -114,12 +115,13 @@ function Trash() {
                 disabled={a.busy}
                 tone="plain"
                 icon={Undo2}
+                pending={a.active === 'restore:' + item.id}
                 onClick={() =>
                   a.run(async () => {
                     await api('/trash/' + item.entityType + '/' + item.id + '/restore', 'POST')
                     await refresh()
                     toast('Restored.')
-                  })
+                  }, 'restore:' + item.id)
                 }
               >
                 Restore
@@ -389,7 +391,7 @@ function PresetForm({
           <Btn tone="plain" icon={null} onClick={onCancel} disabled={a.busy}>
             Cancel
           </Btn>
-          <Btn type="submit" icon={Plus} disabled={a.busy || !name.trim()}>
+          <Btn type="submit" icon={Plus} pending={a.busy} disabled={!name.trim()}>
             Create preset
           </Btn>
         </div>
@@ -478,7 +480,7 @@ function Account({ study }: { study: boolean }) {
             set({})
             avatar(undefined)
             toast('Changes saved.')
-          })
+          }, 'save')
         }}
       >
         {study ? (
@@ -601,34 +603,44 @@ function Account({ study }: { study: boolean }) {
                 type="button"
                 className="account-action"
                 aria-label="Download account backup"
+                aria-busy={a.active === 'backup' || undefined}
                 disabled={a.busy}
                 onClick={() =>
-                  a.run(async () => download(await api<Download>('/account/backup', 'POST')))
+                  a.run(async () => download(await api<Download>('/account/backup', 'POST')), 'backup')
                 }
               >
                 <span>
                   <strong>Download a backup</strong>
                   <small>Export your decks, media and study history.</small>
                 </span>
-                <DownloadIcon size={20} />
+                {a.active === 'backup' ? (
+                  <LoaderCircle className="action-spinner" aria-hidden="true" size={20} />
+                ) : (
+                  <DownloadIcon size={20} />
+                )}
               </button>
               <button
                 type="button"
                 className="account-action"
                 aria-label="Sign out on other devices"
+                aria-busy={a.active === 'revoke' || undefined}
                 disabled={a.busy}
                 onClick={() =>
                   a.run(async () => {
                     const r = await api<{ revokedCount: number }>('/auth/sessions/revoke-others', 'POST')
                     toast('Signed out on ' + r.revokedCount + ' other devices.')
-                  })
+                  }, 'revoke')
                 }
               >
                 <span>
                   <strong>Sign out on other devices</strong>
                   <small>Keep this browser signed in.</small>
                 </span>
-                <LogOut size={20} />
+                {a.active === 'revoke' ? (
+                  <LoaderCircle className="action-spinner" aria-hidden="true" size={20} />
+                ) : (
+                  <LogOut size={20} />
+                )}
               </button>
             </div>
             <details className="provider-options">
@@ -669,7 +681,7 @@ function Account({ study }: { study: boolean }) {
           </>
         )}
         <Problem error={a.error} />
-        <SaveChanges busy={a.busy} />
+        <SaveChanges busy={a.busy} pending={a.active === 'save'} />
       </form>
     </>
   )

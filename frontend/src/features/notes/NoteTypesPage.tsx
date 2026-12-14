@@ -144,7 +144,7 @@ export default function NoteTypes() {
             <Toggle label="Create reverse card" value={reverse} onChange={flip} />
             <p>Edit fields and templates after creating the type.</p>
             <Problem error={a.error} />
-            <Btn type="submit" icon={Plus} disabled={a.busy || !name.trim()}>
+            <Btn type="submit" icon={Plus} pending={a.busy} disabled={!name.trim()}>
               Create note type
             </Btn>
           </form>

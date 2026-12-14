@@ -59,7 +59,7 @@ export function KanjiSuggestions({
               </option>
             ))}
           </select>
-          <Btn tone="plain" icon={Sparkles} onClick={generate} disabled={a.busy}>
+          <Btn tone="plain" icon={Sparkles} onClick={generate} pending={a.busy}>
             {current.distractors.length ? 'Regenerate' : 'Generate suggestions'}
           </Btn>
         </div>
@@ -218,7 +218,7 @@ export function ClozeSuggestions({
         <div className="row wrap">
           <span className="eyebrow">Suggestions</span>
           <span className="eyebrow grow">Why it doesn’t fit</span>
-          <Btn tone="plain" icon={Sparkles} disabled={a.busy} onClick={generate}>
+          <Btn tone="plain" icon={Sparkles} pending={a.busy} onClick={generate}>
             {generated.includes(index) ? 'Regenerate' : 'Generate choices'}
           </Btn>
         </div>

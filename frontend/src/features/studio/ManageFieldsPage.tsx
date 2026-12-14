@@ -180,7 +180,8 @@ export function ManageFields({
                 Cancel
               </button>
               <Btn
-                disabled={!name.trim() || a.busy}
+                disabled={!name.trim()}
+                pending={a.busy}
                 icon={Plus}
                 onClick={() =>
                   a.run(async () => {
@@ -254,7 +255,7 @@ export function ManageFields({
           <Btn
             tone="danger"
             icon={Trash2}
-            disabled={a.busy}
+            pending={a.busy}
             onClick={() =>
               a.run(async () =>
                 sync(
@@ -372,7 +373,7 @@ export function ManageFields({
           </small>
           <Problem error={a.error} />
           <Btn
-            disabled={a.busy}
+            pending={a.busy}
             onClick={() =>
               a.run(async () => {
                 sync(

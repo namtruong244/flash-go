@@ -423,7 +423,8 @@ function Difficult({ deckId, decks, label }: ReportProps) {
         <Btn
           icon={Play}
           onClick={() => study.start(deckId || undefined, { mode: 'difficult_practice' })}
-          disabled={!cards.length || study.busy}
+          pending={study.busy}
+          disabled={!cards.length}
         >
           Practice {cards.length} {cards.length === 1 ? 'card' : 'cards'}
         </Btn>

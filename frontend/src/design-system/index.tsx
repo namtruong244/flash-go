@@ -11,10 +11,11 @@ import {
   type ButtonHTMLAttributes,
   type ComponentType,
 } from 'react'
-import { X, ArrowRight, Check, RefreshCw } from 'lucide-react'
+import { X, ArrowRight, Check, RefreshCw, LoaderCircle } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { mediaUrl } from '../api/client'
 import type { Deck } from '../api/models'
+import './pending.css'
 
 type ToastFn = (text: string, undo?: () => void, label?: string) => void
 const Toast = createContext<ToastFn>(() => {})
@@ -54,13 +55,13 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   )
 }
 export function useAction() {
-  const [busy, setBusy] = useState(false),
+  const [active, setActive] = useState<string | null>(null),
     [error, setError] = useState('')
   const pending = useRef(false)
-  const run = useCallback(async (job: () => Promise<unknown>) => {
+  const run = useCallback(async (job: () => Promise<unknown>, operation = '') => {
     if (pending.current) return
     pending.current = true
-    setBusy(true)
+    setActive(operation)
     setError('')
     try {
       await job()
@@ -68,10 +69,10 @@ export function useAction() {
       setError(e instanceof Error ? e.message : 'Please try again.')
     } finally {
       pending.current = false
-      setBusy(false)
+      setActive(null)
     }
   }, [])
-  return { busy, error, run, setError }
+  return { busy: active !== null, active, error, run, setError }
 }
 export function Problem({ error, retry }: { error?: unknown; retry?: () => unknown }) {
   return error ? (
@@ -97,15 +98,28 @@ export function Btn({
   icon: Icon = ArrowRight,
   tone = 'ink',
   className = '',
+  pending = false,
+  disabled,
   ...props
 }: ButtonHTMLAttributes<HTMLButtonElement> & {
   icon?: ComponentType<{ size: number }> | null
+  pending?: boolean
   tone?: 'ink' | 'plain' | 'danger' | 'lime'
 }) {
   return (
-    <button type="button" className={'btn ' + tone + ' ' + className} {...props}>
+    <button
+      type="button"
+      className={'btn ' + tone + ' ' + className}
+      aria-busy={pending || undefined}
+      disabled={pending || disabled}
+      {...props}
+    >
       {children}
-      {Icon && <Icon size={20} />}
+      {pending ? (
+        <LoaderCircle className="action-spinner" size={20} aria-hidden="true" />
+      ) : (
+        Icon && <Icon size={20} />
+      )}
     </button>
   )
 }

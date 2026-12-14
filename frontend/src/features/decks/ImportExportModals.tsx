@@ -130,7 +130,7 @@ export function ImportExportModals({
       const result = await api<Result>('/imports/commit', 'POST', commit, undefined, pending.current.key)
       done(result)
       void refresh()
-    })
+    }, step)
   const destination = deck?.name || list.find((d) => d.deckId === deckId)?.name || newName || 'Your deck'
   const changeFile = () => {
     currentFile.current = undefined
@@ -161,7 +161,7 @@ export function ImportExportModals({
           <Problem error={a.error} />
           <div className="dialog-actions row">
             <Btn
-              disabled={a.busy}
+              pending={a.busy}
               icon={Save}
               onClick={() =>
                 a.run(async () =>
@@ -307,6 +307,7 @@ export function ImportExportModals({
             </select>
             <Btn
               disabled={a.busy || !file || !t || (!deckId && !newName.trim())}
+              pending={a.active === 'preview'}
               onClick={() => process('preview')}
             >
               Map columns
@@ -338,7 +339,7 @@ export function ImportExportModals({
             <Btn tone="plain" disabled={a.busy} onClick={changeFile} icon={Upload}>
               Choose new file
             </Btn>
-            <Btn disabled={a.busy} onClick={() => process('skip')}>
+            <Btn pending={a.active === 'skip'} disabled={a.busy} onClick={() => process('skip')}>
               Skip {quantity(n, 'row')}
             </Btn>
           </div>
@@ -389,7 +390,12 @@ export function ImportExportModals({
             <Btn tone="plain" icon={ArrowLeft} disabled={a.busy} onClick={changeFile}>
               Change file
             </Btn>
-            <Btn disabled={a.busy} icon={Save} onClick={() => process('check')}>
+            <Btn
+              pending={a.active === 'check'}
+              disabled={a.busy}
+              icon={Save}
+              onClick={() => process('check')}
+            >
               Import notes
             </Btn>
           </div>

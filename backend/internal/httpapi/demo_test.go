@@ -3,6 +3,7 @@ package httpapi
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -123,6 +124,20 @@ func TestDemoSeedRecordsAndMediaRoundTrip(t *testing.T) {
 	request("POST", "/v1/media/"+key+"/complete", M{}, 200)
 	if x := demoRequest(r, "GET", path, "", "127.0.0.1:4500", nil, ""); x.Code != 200 || !bytes.Equal(x.Body.Bytes(), audio) {
 		t.Fatal("media fixture bytes changed")
+	}
+
+	for _, mediaPath := range []string{"/v1/demo/audio", path} {
+		req := httptest.NewRequest(http.MethodGet, mediaPath, nil)
+		req.RemoteAddr = "127.0.0.1:4500"
+		req.Header.Set("Range", "bytes=44-127")
+		w := httptest.NewRecorder()
+		r.ServeHTTP(w, req)
+		if w.Code != http.StatusPartialContent ||
+			w.Header().Get("Content-Range") != fmt.Sprintf("bytes 44-127/%d", len(audio)) ||
+			w.Header().Get("Content-Type") != "audio/wav" ||
+			!bytes.Equal(w.Body.Bytes(), audio[44:128]) {
+			t.Fatalf("invalid WAV range for %s: status %d, headers %v", mediaPath, w.Code, w.Header())
+		}
 	}
 	if zip := str(request("POST", "/v1/account/backup", nil, 200), "downloadUrl"); !strings.HasPrefix(zip, "data:application/zip;base64,") {
 		t.Fatal("expected local ZIP")

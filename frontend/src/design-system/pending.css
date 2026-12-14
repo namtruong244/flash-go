@@ -1,0 +1,73 @@
+.action-spinner {
+  flex-shrink: 0;
+  animation: action-spin 800ms linear infinite;
+}
+@keyframes action-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* The search geometry stays useful during a slow response. These shapes are
+   decorative; the adjacent status text just announces the pending request. */
+.assist-placeholder {
+  border-radius: 12px;
+  min-width: 0;
+  background: #c7d9c5;
+}
+.assist-photo-placeholder {
+  display: grid;
+  grid-template-columns: minmax(0, 490fr) minmax(0, 279fr);
+  gap: 16px;
+}
+.assist-photo-placeholder > div {
+  height: 243px;
+}
+.assist-audio-placeholder {
+  min-height: 234px;
+  background: #253e34;
+  padding: 24px 28px;
+  display: grid;
+  grid-template-columns: minmax(0, 180px) minmax(0, 1fr);
+  align-items: center;
+  gap: 28px;
+}
+.assist-audio-placeholder span {
+  display: block;
+  height: 28px;
+  background: #416052;
+  border-radius: 8px;
+}
+.assist-audio-placeholder span + span {
+  height: 72px;
+}
+.assist-result-placeholder {
+  min-height: 58px;
+}
+
+.assist-progress-announcement {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+@media (max-width: 650px) {
+  .assist-photo-placeholder {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .assist-photo-placeholder > div + div {
+    height: 120px;
+  }
+  .assist-audio-placeholder {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .action-spinner {
+    animation: none;
+  }
+}

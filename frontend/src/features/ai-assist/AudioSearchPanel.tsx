@@ -106,7 +106,7 @@ export function AudioSearchPanel({ word, example, save, close }: SearchProps) {
         stream.getTracks().forEach((t) => t.stop())
         throw e
       }
-    })
+    }, 'record')
   }
   function select(c: AudioChoice | undefined, play = false) {
     setPlaying(false)
@@ -155,7 +155,7 @@ export function AudioSearchPanel({ word, example, save, close }: SearchProps) {
             fill(results)
             select(results[0])
             setSearched(query)
-          })
+          }, 'search')
         }}
       >
         <div className="audio-input">
@@ -193,10 +193,34 @@ export function AudioSearchPanel({ word, example, save, close }: SearchProps) {
           <option value="en">English</option>
           <option value="ja">Japanese</option>
         </select>
-        <Btn type="submit" icon={Search} disabled={disabled || !q.trim()}>
+        <Btn
+          type="submit"
+          icon={Search}
+          disabled={disabled || !q.trim()}
+          pending={a.active === 'search'}
+        >
           Search
         </Btn>
       </form>
+      <span className="assist-progress-announcement" role="status">
+        {a.active === 'search'
+          ? 'Searching for audio…'
+          : a.active === 'attach'
+            ? 'Attaching audio…'
+            : a.active === 'record'
+              ? 'Opening microphone…'
+              : ''}
+      </span>
+      {!preview && a.active === 'search' && (
+        <div
+          className="assist-placeholder assist-audio-placeholder"
+          aria-hidden="true"
+          data-assist-placeholder="audio"
+        >
+          <span />
+          <span />
+        </div>
+      )}
       {preview && (
         <AudioPreview
           key={candidate?.candidateId || preview}
@@ -230,10 +254,15 @@ export function AudioSearchPanel({ word, example, save, close }: SearchProps) {
           ))}
         </div>
       </div>
-      {searched !== undefined && !list.length && (
+      {a.active !== 'search' && searched !== undefined && !list.length && (
         <p role="status">No audio found. Try recording or uploading a clip.</p>
       )}
-      <div className="audio-results">
+      <div className="audio-results" aria-busy={a.active === 'search' || undefined}>
+        {a.active === 'search' &&
+          !list.length &&
+          [0, 1].map((i) => (
+            <div key={i} className="assist-placeholder assist-result-placeholder" aria-hidden="true" />
+          ))}
         {list.map((c) => {
           const label = pronunciationLabel(c, lang)
           const selected = candidate?.candidateId === c.candidateId
@@ -286,12 +315,13 @@ export function AudioSearchPanel({ word, example, save, close }: SearchProps) {
             e.target.value = ''
           }}
         />
-        <Btn tone="plain" icon={Mic} disabled={a.busy} onClick={record}>
+        <Btn tone="plain" icon={Mic} disabled={a.busy} pending={a.active === 'record'} onClick={record}>
           {recording ? 'Stop recording' : 'Record'}
         </Btn>
         <Btn
           icon={Check}
           disabled={disabled || !preview}
+          pending={a.active === 'attach'}
           onClick={() =>
             a.run(async () => {
               const m = clip
@@ -308,7 +338,7 @@ export function AudioSearchPanel({ word, example, save, close }: SearchProps) {
                     ipa: candidate.ipa,
                   }))
               if (m && active.current) save(m)
-            })
+            }, 'attach')
           }
         >
           {candidate ? 'Use ' + accentLabel + ' audio' : 'Use audio'}

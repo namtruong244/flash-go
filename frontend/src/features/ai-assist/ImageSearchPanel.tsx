@@ -35,26 +35,32 @@ export function ImageSearchPanel({ word, example, meaning, save, close, canChain
     left = (x / 100) * (1 - fraction),
     top = (y / 100) * (1 - fraction)
   function load(n = 1) {
-    void a.run(async () => {
-      const data = await api<{ results: Photo[]; hasMore: boolean }>(
-        '/media/search/images' + params({ q, page: n }),
-      )
-      next(n)
-      set([...(n > 1 ? photos : []), ...(data.results || [])])
-      if (n === 1) pick(data.results?.[0])
-      has(data.hasMore)
-    })
+    void a.run(
+      async () => {
+        const data = await api<{ results: Photo[]; hasMore: boolean }>(
+          '/media/search/images' + params({ q, page: n }),
+        )
+        next(n)
+        set([...(n > 1 ? photos : []), ...(data.results || [])])
+        if (n === 1) pick(data.results?.[0])
+        has(data.hasMore)
+      },
+      n === 1 ? 'search' : 'more',
+    )
   }
   function apply(chain = false) {
     if (!selected) return
-    void a.run(async () => {
-      const m = await api<Media>('/media/search/images/import', 'POST', {
-        sourceUrl: selected.fullUrl,
-        filename: 'field-photo.jpg',
-        cropMeta: { x: left, y: top, width: fraction, height: fraction },
-      })
-      save(m, chain)
-    })
+    void a.run(
+      async () => {
+        const m = await api<Media>('/media/search/images/import', 'POST', {
+          sourceUrl: selected.fullUrl,
+          filename: 'field-photo.jpg',
+          cropMeta: { x: left, y: top, width: fraction, height: fraction },
+        })
+        save(m, chain)
+      },
+      chain ? 'chain' : 'attach',
+    )
   }
   function selectPhoto(photo: Photo) {
     pick(photo)
@@ -69,7 +75,6 @@ export function ImageSearchPanel({ word, example, meaning, save, close, canChain
           className="row"
           onSubmit={(e) => {
             e.preventDefault()
-            pick(undefined)
             scale(100)
             moveX(50)
             moveY(50)
@@ -87,10 +92,25 @@ export function ImageSearchPanel({ word, example, meaning, save, close, canChain
             />
             <Search />
           </div>
-          <Btn type="submit" icon={Search} disabled={a.busy}>
+          <Btn type="submit" icon={Search} disabled={a.busy} pending={a.active === 'search'}>
             Search
           </Btn>
         </form>
+        <span className="assist-progress-announcement" role="status">
+          {a.active === 'search' || a.active === 'more'
+            ? 'Searching for images…'
+            : a.active === 'upload'
+              ? 'Uploading image…'
+              : a.active
+                ? 'Attaching image…'
+                : ''}
+        </span>
+        {!selected && a.active === 'search' && (
+          <div className="assist-photo-placeholder" aria-hidden="true" data-assist-placeholder="image">
+            <div className="assist-placeholder" />
+            <div className="assist-placeholder" />
+          </div>
+        )}
         {selected && (
           <div className="image-choice">
             <img
@@ -139,7 +159,9 @@ export function ImageSearchPanel({ word, example, meaning, save, close, canChain
             ))}
           </div>
         )}
-        {page > 0 && !photos.length && <p>No matching photos.</p>}
+        {page > 0 && !photos.length && a.active !== 'search' && !a.error && (
+          <p role="status">No matching photos.</p>
+        )}
         <div className="row wrap context-row">
           <Sparkles size={18} />
           {selected && (
@@ -153,8 +175,13 @@ export function ImageSearchPanel({ word, example, meaning, save, close, canChain
             </button>
           ))}
           {more && (
-            <button type="button" disabled={a.busy} onClick={() => load(page + 1)}>
-              More photos
+            <button
+              type="button"
+              disabled={a.busy}
+              aria-busy={a.active === 'more' || undefined}
+              onClick={() => load(page + 1)}
+            >
+              {a.active === 'more' ? 'Loading more photos…' : 'More photos'}
             </button>
           )}
         </div>
@@ -165,13 +192,16 @@ export function ImageSearchPanel({ word, example, meaning, save, close, canChain
             aria-label="Or upload an image"
             accept={accept.image}
             disabled={a.busy}
+            pending={a.active === 'upload'}
             onChange={(e) => {
               const f = e.target.files?.[0]
-              if (f) void a.run(async () => save(await upload('image', f)))
+              if (f) void a.run(async () => save(await upload('image', f)), 'upload')
+              e.target.value = ''
             }}
           />
           <Btn
             disabled={a.busy || !selected}
+            pending={a.active === 'attach'}
             tone={canChain ? 'plain' : 'ink'}
             icon={Check}
             onClick={() => apply()}
@@ -179,7 +209,11 @@ export function ImageSearchPanel({ word, example, meaning, save, close, canChain
             Use image
           </Btn>
           {canChain && (
-            <Btn disabled={a.busy || !selected} onClick={() => apply(true)}>
+            <Btn
+              disabled={a.busy || !selected}
+              pending={a.active === 'chain'}
+              onClick={() => apply(true)}
+            >
               Use &amp; find audio
             </Btn>
           )}

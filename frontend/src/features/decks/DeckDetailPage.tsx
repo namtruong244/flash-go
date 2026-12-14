@@ -82,7 +82,7 @@ export function DeckDetailPage() {
                 {d.dueTodayCount} due · {d.newTodayCount} new · {d.estimatedMinutes} min
               </p>
               <div className="row wrap">
-                <Btn icon={Play} disabled={study.busy || !due(d)} onClick={() => study.start(id)}>
+                <Btn icon={Play} pending={study.busy} disabled={!due(d)} onClick={() => study.start(id)}>
                   Start review
                 </Btn>
                 <Btn tone="plain" icon={NotebookPen} onClick={() => nav('/notes?deck=' + id)}>

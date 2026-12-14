@@ -1,5 +1,5 @@
 import type { CSSProperties, InputHTMLAttributes } from 'react'
-import { FileUp, Image, Upload, Volume2 } from 'lucide-react'
+import { FileUp, Image, Upload, Volume2, LoaderCircle } from 'lucide-react'
 
 type RangeProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'type' | 'value' | 'min' | 'max'> & {
   value: number
@@ -28,18 +28,31 @@ const fileIcons = { image: Image, audio: Volume2, upload: Upload, import: FileUp
 type FileProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'type' | 'value' | 'multiple'> & {
   kind?: keyof typeof fileIcons
   action: string
+  pending?: boolean
   filename?: string
   fileDetails?: string
 }
 
 // The native input covers the entire target; no scripted click, focus proxy or
 // duplicate file state. The outer Label (or aria-label) names the actual input.
-export function FilePicker({ kind = 'upload', action, filename, fileDetails, ...input }: FileProps) {
+export function FilePicker({
+  kind = 'upload',
+  action,
+  filename,
+  fileDetails,
+  pending,
+  disabled,
+  ...input
+}: FileProps) {
   const Icon = fileIcons[kind]
   return (
     <span className={'file-picker' + (kind === 'import' ? ' file-drop' : '')}>
-      <input {...input} type="file" />
-      <Icon aria-hidden="true" size={kind === 'import' ? 30 : 18} />
+      <input {...input} type="file" disabled={pending || disabled} aria-busy={pending || undefined} />
+      {pending ? (
+        <LoaderCircle className="action-spinner" size={kind === 'import' ? 30 : 18} aria-hidden="true" />
+      ) : (
+        <Icon aria-hidden="true" size={kind === 'import' ? 30 : 18} />
+      )}
       <span aria-hidden="true">
         {filename && <strong>{filename}</strong>}
         {filename && fileDetails && <span>{fileDetails} · </span>}

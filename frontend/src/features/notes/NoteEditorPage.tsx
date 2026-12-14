@@ -234,7 +234,7 @@ function Editor({
         'View cards',
       )
       nav('/notes?deck=' + deckId)
-    })
+    }, 'save')
   }
   return (
     <div className={audioOpen ? 'draft draft-audio-open' : 'draft'}>
@@ -283,7 +283,12 @@ function Editor({
             <button type="button" onClick={() => (dirty ? open('cancel') : cancel())}>
               Cancel
             </button>
-            <Btn type="submit" disabled={a.busy || layoutDirty} icon={Check}>
+            <Btn
+              type="submit"
+              disabled={a.busy || layoutDirty}
+              pending={a.active === 'save'}
+              icon={Check}
+            >
               Save note
             </Btn>
           </div>
@@ -394,10 +399,15 @@ function Editor({
                             }
                             aria-label={f.name}
                             disabled={a.busy}
+                            pending={a.active === 'upload:' + f.fieldId}
                             accept={accept[k]}
                             onChange={(e) => {
                               const file = e.target.files?.[0]
-                              if (file) void a.run(async () => apply(f, await upload(k, file)))
+                              if (file)
+                                void a.run(
+                                  async () => apply(f, await upload(k, file)),
+                                  'upload:' + f.fieldId,
+                                )
                               e.target.value = ''
                             }}
                           />

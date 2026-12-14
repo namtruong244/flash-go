@@ -420,6 +420,7 @@ export default function NoteBrowser() {
             <Btn
               tone={modal === 'delete' ? 'danger' : 'ink'}
               disabled={a.busy || (modal !== 'delete' && !(move || tags.trim() || suspend))}
+              pending={a.busy}
               onClick={perform}
               icon={modal === 'delete' ? Trash2 : Check}
             >

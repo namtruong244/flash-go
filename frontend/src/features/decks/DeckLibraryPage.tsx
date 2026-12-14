@@ -151,6 +151,7 @@ export function DeckForm({ deck, onClose }: { deck?: Deck; onClose: () => void }
           <Btn
             icon={deck ? Check : Plus}
             type="submit"
+            pending={a.busy}
             disabled={
               a.busy ||
               !name.trim() ||
@@ -237,7 +238,7 @@ export function Manage({ deck, onClose }: { deck: Deck; onClose: () => void }) {
           ))}
           <Problem error={a.error} />
           <div className="dialog-actions row">
-            <Btn type="submit" icon={Check} disabled={a.busy || !name.trim()}>
+            <Btn type="submit" icon={Check} pending={a.busy} disabled={!name.trim()}>
               Save changes
             </Btn>
           </div>
@@ -255,7 +256,7 @@ export function Manage({ deck, onClose }: { deck: Deck; onClose: () => void }) {
           <Problem error={a.error} />
           <div className="row spread">
             <button onClick={onClose}>Cancel</button>
-            <Btn tone={mode === 'archive' ? 'ink' : 'danger'} disabled={a.busy} onClick={move}>
+            <Btn tone={mode === 'archive' ? 'ink' : 'danger'} pending={a.busy} onClick={move}>
               {mode === 'archive' ? 'Archive deck' : 'Move to Trash'}
             </Btn>
           </div>
@@ -309,7 +310,7 @@ function Archived({ onClose }: { onClose: () => void }) {
             </div>
             <div className="dialog-actions row">
               <Btn
-                disabled={a.busy}
+                pending={a.busy}
                 icon={Undo2}
                 onClick={() =>
                   a.run(async () => {
@@ -384,7 +385,12 @@ export function DeckLibraryPage() {
                   : d.nextDueLabel || 'No cards due'}
               </p>
               {due(d) ? (
-                <Btn disabled={study.busy} icon={Play} onClick={() => study.start(d.deckId)}>
+                <Btn
+                  disabled={study.busy}
+                  pending={study.active === 'deck:' + d.deckId}
+                  icon={Play}
+                  onClick={() => study.start(d.deckId)}
+                >
                   Study {due(d)} {due(d) === 1 ? 'card' : 'cards'}
                 </Btn>
               ) : (

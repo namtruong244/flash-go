@@ -110,12 +110,13 @@ export function Studio({
     <Btn
       icon={Check}
       disabled={a.busy || !!error || !template.name.trim()}
+      pending={a.active === 'save'}
       onClick={() =>
         a.run(async () => {
           const r = await api<{ noteType: NoteType }>(url + '/' + template.templateId, 'PUT', template)
           changed(r.noteType)
           toast('Card layout saved.')
-        })
+        }, 'save')
       }
     >
       Save template
@@ -419,6 +420,7 @@ export function Studio({
           <Problem error={a.error} />
           <Btn
             disabled={a.busy || !name.trim()}
+            pending={a.active === 'add'}
             onClick={() =>
               a.run(async () => {
                 const r = await api<NoteType>(url, 'POST', {
@@ -432,7 +434,7 @@ export function Studio({
                 changed(r, r.templates.at(-1)!.templateId)
                 rename('')
                 close()
-              })
+              }, 'add')
             }
           >
             Add template

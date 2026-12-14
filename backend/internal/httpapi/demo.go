@@ -182,7 +182,7 @@ func (d *demoStore) routes(r chi.Router) {
 			return
 		}
 		w.Header().Set("Content-Type", "audio/wav")
-		_, _ = w.Write(demoTone())
+		http.ServeContent(w, r, "sample.wav", time.Time{}, bytes.NewReader(demoTone()))
 	})
 	r.Get("/demo/media/{id}", func(w http.ResponseWriter, r *http.Request) {
 		if !localRequest(r) {
@@ -190,14 +190,18 @@ func (d *demoStore) routes(r chi.Router) {
 			return
 		}
 		d.mu.Lock()
-		defer d.mu.Unlock()
 		a := d.objects[param(r, "id")]
 		if a == nil || !a.complete {
+			d.mu.Unlock()
 			fail(w, missing("Sample media"))
 			return
 		}
-		w.Header().Set("Content-Type", a.mime)
-		_, _ = w.Write(a.data)
+		// A completed sample is immutable. Serve valid byte ranges so Firefox
+		// can seek or replay a downloaded clip without a spurious media error.
+		mime, data := a.mime, a.data
+		d.mu.Unlock()
+		w.Header().Set("Content-Type", mime)
+		http.ServeContent(w, r, "", time.Time{}, bytes.NewReader(data))
 	})
 	r.Put("/demo/media/{id}", func(w http.ResponseWriter, r *http.Request) {
 		if !localRequest(r) {

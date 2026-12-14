@@ -174,7 +174,7 @@ test('rY3Pd: dock audio search, preview both accents and attach the selected cli
   await pane.getByRole('button', { name: 'Example sentence' }).click()
   await expect(query).toHaveValue('A kingfisher perched above the river.')
   await query.press('Enter')
-  await expect(pane.getByRole('status')).toContainText('No audio found')
+  await expect(pane.getByRole('status').filter({ hasText: 'No audio found' })).toBeVisible()
   expect(searched.map((u) => u.searchParams.get('scope'))).toEqual(['word', 'sentence'])
   await query.press('Escape')
   await expect(pane).toHaveCount(0)

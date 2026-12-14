@@ -39,25 +39,28 @@ export function useStudy() {
     a = useAction(),
     user = useUser()
   function start(deckId?: string, options: Partial<SessionOptions> = {}, resumeId?: string) {
-    return a.run(async () => {
-      const queue = outbox(user.userId)
-      await queue.flush()
-      if (queue.events.length) throw Error('Sync pending reviews before starting a session.')
-      const body: SessionOptions = {
-        mode: 'deck_review',
-        deckId,
-        autoPlayAudio: user.autoPlayAudio,
-        ...options,
-      }
-      const session = resumeId
-        ? await api<Session>('/study/sessions/' + resumeId)
-        : await api<Session>('/study/sessions', 'POST', body)
-      if (!session.cards?.length)
-        throw Error('No cards are due. Adjust your session options or add a new note.')
-      queryClient.setQueryData(['/study/sessions/' + session.sessionId], session)
-      void queryClient.invalidateQueries({ queryKey: ['/study/today'], refetchType: 'none' })
-      navigate('/review/' + session.sessionId)
-    })
+    return a.run(
+      async () => {
+        const queue = outbox(user.userId)
+        await queue.flush()
+        if (queue.events.length) throw Error('Sync pending reviews before starting a session.')
+        const body: SessionOptions = {
+          mode: 'deck_review',
+          deckId,
+          autoPlayAudio: user.autoPlayAudio,
+          ...options,
+        }
+        const session = resumeId
+          ? await api<Session>('/study/sessions/' + resumeId)
+          : await api<Session>('/study/sessions', 'POST', body)
+        if (!session.cards?.length)
+          throw Error('No cards are due. Adjust your session options or add a new note.')
+        queryClient.setQueryData(['/study/sessions/' + session.sessionId], session)
+        void queryClient.invalidateQueries({ queryKey: ['/study/today'], refetchType: 'none' })
+        navigate('/review/' + session.sessionId)
+      },
+      resumeId ? 'resume:' + resumeId : 'deck:' + (deckId || ''),
+    )
   }
   return { ...a, start }
 }
@@ -129,7 +132,7 @@ function Options({ deck, onClose }: { deck: Deck; onClose: () => void }) {
           <Btn tone="plain" icon={null} onClick={onClose}>
             Cancel
           </Btn>
-          <Btn type="submit" icon={Play} disabled={study.busy || reviews + newCount === 0}>
+          <Btn type="submit" icon={Play} pending={study.busy} disabled={reviews + newCount === 0}>
             Start {reviews + newCount} {reviews + newCount === 1 ? 'card' : 'cards'}
           </Btn>
         </div>
@@ -228,7 +231,7 @@ export function StudyDashboard() {
               <>
                 <Btn
                   onClick={() => study.start(d?.deckId, {}, resume?.sessionId)}
-                  disabled={study.busy}
+                  pending={study.busy}
                   icon={Play}
                 >
                   {resume ? 'Resume study' : 'Start review'}
@@ -307,7 +310,7 @@ export function StudyDashboard() {
               <Btn
                 icon={Play}
                 onClick={() => study.start(d?.deckId, {}, resume.sessionId)}
-                disabled={study.busy}
+                pending={study.busy}
               >
                 Resume study
               </Btn>

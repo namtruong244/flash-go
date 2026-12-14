@@ -115,7 +115,7 @@ export function Welcome({ login, error }: { login: (token: string) => Promise<vo
       setChallenge(r.challenge)
       setCode('')
       set('code')
-    })
+    }, 'request')
   const verify = () =>
     a.run(async () => {
       try {
@@ -132,7 +132,7 @@ export function Welcome({ login, error }: { login: (token: string) => Promise<vo
         }
         throw e
       }
-    })
+    }, 'verify')
   const emailStage = stage === 'email'
   const expired = stage === 'expired'
   return (
@@ -195,7 +195,12 @@ export function Welcome({ login, error }: { login: (token: string) => Promise<vo
               This code expired. Request a new code to continue.
             </div>
           )}
-          <Btn type="submit" disabled={a.busy} icon={expired ? RefreshCw : undefined}>
+          <Btn
+            type="submit"
+            disabled={a.busy}
+            pending={a.active === 'request' || a.active === 'verify'}
+            icon={expired ? RefreshCw : undefined}
+          >
             {emailStage ? 'Send a sign-in code' : expired ? 'Send a new code' : 'Verify and continue'}
           </Btn>
         </form>
@@ -207,7 +212,8 @@ export function Welcome({ login, error }: { login: (token: string) => Promise<vo
             icon={ArrowUpRight}
             tone={otp ? 'plain' : 'ink'}
             disabled={a.busy}
-            onClick={() => a.run(google)}
+            pending={a.active === 'google'}
+            onClick={() => a.run(google, 'google')}
           >
             Continue with Google
           </Btn>
@@ -269,7 +275,7 @@ export function Onboarding() {
         { replace: true },
       )
       await queryClient.invalidateQueries({ queryKey: ['/me'] })
-    })
+    }, action)
   if (step === 1)
     return (
       <Account
@@ -333,7 +339,7 @@ export function Onboarding() {
           </div>
           <small>You can change your goal and reminders in Settings.</small>
           <Problem error={a.error} />
-          <Btn type="submit" disabled={a.busy || !name.trim()}>
+          <Btn type="submit" pending={a.busy} disabled={!name.trim()}>
             Continue
           </Btn>
         </form>
@@ -368,12 +374,16 @@ export function Onboarding() {
         </button>
       ))}
       {!empty && <Problem error={a.error} />}
-      <Btn disabled={a.busy} onClick={() => finish(starter)}>
+      <Btn disabled={a.busy} pending={a.active?.startsWith('starter_')} onClick={() => finish(starter)}>
         Add deck and start
       </Btn>
       <div className="row spread">
         <button onClick={() => setEmpty(true)}>Create an empty deck</button>
-        <button disabled={a.busy} onClick={() => finish('import_redirect')}>
+        <button
+          disabled={a.busy}
+          aria-busy={a.active === 'import_redirect' || undefined}
+          onClick={() => finish('import_redirect')}
+        >
           Import a file ↗
         </button>
       </div>
@@ -383,7 +393,11 @@ export function Onboarding() {
             <input value={deckName} maxLength={100} onChange={(e) => setDeckName(e.target.value)} />
           </Label>
           <Problem error={a.error} />
-          <Btn disabled={a.busy || !deckName.trim()} onClick={() => finish('empty_deck')}>
+          <Btn
+            disabled={a.busy || !deckName.trim()}
+            pending={a.active === 'empty_deck'}
+            onClick={() => finish('empty_deck')}
+          >
             Create deck
           </Btn>
         </Modal>
