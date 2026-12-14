@@ -1,0 +1,402 @@
+/* 09. Form controls retain native semantics, focus and browser validation. */
+.page-head:has(+ .settings.paper) {
+  margin-bottom: 30px;
+  overflow-wrap: anywhere;
+}
+.page-head:has(+ .settings.paper) > .row {
+  margin-bottom: 10px;
+}
+.settings.paper > section[data-panel] {
+  padding: 32px clamp(24px, 2.92vw, 42px);
+  gap: 0;
+}
+.page-head .settings-save .btn {
+  min-width: 213px;
+}
+.settings.paper .compact-heading {
+  font-size: 28px;
+  line-height: 1.45;
+}
+.settings.paper aside {
+  font-size: 17px;
+  gap: 11px;
+  padding: 33px 19px 28px 18px;
+}
+.settings.paper aside a,
+.settings.paper aside button {
+  gap: 17px;
+}
+.settings.paper .field,
+.preset-new .field {
+  gap: 7px;
+}
+.settings.paper > section p,
+.preset-new p {
+  font-size: 16px;
+  overflow-wrap: anywhere;
+}
+.settings.paper > section input:disabled,
+.settings.paper > section select:disabled {
+  color: var(--ink);
+  background-color: white;
+}
+.settings.paper .study-prefs {
+  gap: 32px;
+  margin-top: 37px;
+}
+.settings.paper .study-prefs > .row,
+.settings.paper .account-prefs > .row:not(.photo-change),
+.settings.paper .preset-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 419fr) minmax(0, 431fr);
+  gap: 29px;
+}
+.settings.paper .goal-field {
+  position: relative;
+}
+.settings.paper .goal-field input {
+  width: 100%;
+}
+.settings.paper .goal-field > span {
+  position: absolute;
+  inset: 1px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 17px 0 15px;
+  pointer-events: none;
+  background: white;
+  border-radius: 9px;
+}
+.settings.paper .goal-field:focus-within > span {
+  display: none;
+}
+.settings.paper .goal-field svg {
+  color: var(--muted);
+}
+.settings.paper .switches {
+  margin-top: 19px;
+  gap: 0;
+}
+.settings.paper .switches .toggle {
+  min-height: 89px;
+  border-top: 1px solid var(--field-line);
+  padding: 20px 4px 30px 0;
+}
+
+.settings.paper .preset-tools {
+  margin-bottom: 27px;
+}
+.settings.paper .preset-tools .btn {
+  width: 196px;
+  min-height: 44px;
+  padding-block: 9px;
+}
+.settings.paper .preset-form {
+  margin-top: 25px;
+  gap: 0;
+}
+.settings.paper .retention {
+  gap: 5px;
+}
+.settings.paper .retention > small:last-child {
+  font-size: 16px;
+  margin-top: 13px;
+}
+.settings.paper .limits {
+  margin-top: 48px;
+  gap: 33px;
+}
+.settings.paper .apply-now {
+  margin-top: 42px;
+  padding: 28px 5px 0 0;
+  border-top: 1px solid var(--field-line);
+}
+.settings.paper .apply-now .toggle {
+  font-size: 17px;
+  font-weight: 700;
+}
+.settings.paper .apply-now small {
+  font-size: 15px;
+}
+.modal.paper:has(.preset-new) {
+  min-height: min(522px, 90dvh);
+  gap: 8px;
+}
+.modal.paper .preset-new {
+  gap: 26px;
+  flex: 1;
+}
+.modal.paper .preset-new p {
+  margin-bottom: 16px;
+}
+.modal.paper .preset-new .row {
+  margin-top: auto;
+}
+.modal.paper .preset-new .plain {
+  width: 130px;
+}
+.modal.paper .preset-new .ink {
+  width: 216px;
+}
+
+.settings.paper > section[data-panel='account'] {
+  padding-bottom: 5px;
+}
+.settings.paper .account-prefs {
+  gap: 0;
+  margin-top: 30px;
+}
+.settings.paper .photo-change {
+  margin-bottom: 45px;
+  gap: 27px;
+}
+.settings.paper .photo-change .avatar {
+  width: 76px;
+  height: 76px;
+  font-size: 30px;
+  background: var(--mint);
+}
+.settings.paper .photo-change .file-picker {
+  min-height: 50px;
+  width: 192px;
+  background: var(--paper);
+  font-weight: 600;
+  padding: 11px 17px;
+  border-radius: 11px;
+}
+.settings.paper .photo-change .file-picker svg {
+  color: var(--ink);
+}
+.settings.paper .account-actions {
+  margin-top: 12px;
+}
+.settings.paper .account-action {
+  width: 100%;
+  text-align: left;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border-bottom: 1px solid var(--field-line);
+  padding: 28px 4px 19px 0;
+  min-height: 103px;
+}
+.settings.paper .account-action strong {
+  font-size: 18px;
+}
+.settings.paper .account-action small,
+.settings.paper .trash-list small {
+  font-size: 15px;
+}
+.settings.paper .provider-options summary {
+  display: flex;
+  width: fit-content;
+  align-items: center;
+  gap: 8px;
+  min-height: 30px;
+  cursor: pointer;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 600;
+}
+.settings.paper .provider-options summary::-webkit-details-marker {
+  display: none;
+}
+.settings.paper .provider-options summary:focus-visible {
+  outline: 3px solid #528362;
+  outline-offset: 2px;
+}
+.settings.paper .provider-options[open] summary svg {
+  transform: rotate(180deg);
+}
+.settings.paper .provider-options[open] .preset-columns {
+  margin-top: 14px;
+}
+.settings.paper .provider-options button {
+  margin-top: 12px;
+}
+
+.settings.paper [data-panel='shortcuts'] > p {
+  margin-top: 14px;
+}
+.settings.paper .shortcut-list {
+  margin-top: 33px;
+}
+.settings.paper .shortcut-list .line,
+.settings.paper .trash-list .line {
+  border: 0;
+  border-top: 1px solid var(--field-line);
+  margin: 0;
+  min-height: 69px;
+  font-size: 17px;
+}
+.settings.paper .shortcut-list kbd {
+  box-shadow: none;
+  text-align: left;
+  background: var(--mint);
+  display: block;
+  flex: none;
+  width: 125px;
+  padding: 6px 12px;
+  border-radius: 8px;
+  border: 0;
+  font:
+    600 13px/19px Poppins,
+    sans-serif;
+  letter-spacing: 0.055em;
+  white-space: pre;
+  text-transform: uppercase;
+}
+.settings.paper [data-panel='trash'] > p {
+  margin-top: 18px;
+}
+.settings.paper .trash-list {
+  margin-top: 56px;
+}
+.settings.paper .trash-list .line {
+  min-height: 129px;
+  gap: 29px;
+  padding-block: 21px 25px;
+}
+.settings.paper .trash-list img {
+  width: 108px;
+  height: 81px;
+  object-fit: cover;
+  border-radius: 12px;
+}
+.settings.paper .trash-list strong {
+  font-size: 20px;
+}
+.settings.paper .trash-list small {
+  margin-top: 8px;
+}
+.settings.paper .trash-list .btn {
+  width: 148px;
+  flex-shrink: 0;
+  gap: 10px;
+  white-space: nowrap;
+  min-height: 45px;
+  padding-block: 10px;
+}
+.settings.paper .trash-list .circle {
+  background: transparent;
+}
+
+.nav .profile .popover.paper {
+  border-radius: 14px;
+  padding: 21px 24px 22px;
+  gap: 0;
+  min-height: 372px;
+  max-height: calc(100dvh - 100px);
+  overflow: auto;
+}
+.nav .profile .popover.paper small {
+  font-size: 16px;
+  margin-top: 0;
+}
+.nav .profile .popover.paper hr {
+  margin: 23px 0 8px;
+}
+.nav .profile .popover.paper > a,
+.nav .profile .popover.paper > button {
+  font-size: 17px;
+  min-height: 59px;
+}
+.nav .profile .popover.paper svg {
+  width: 20px;
+  height: 20px;
+}
+@media (max-height: 520px) {
+  .nav .profile .popover.paper {
+    min-height: 0;
+  }
+}
+@media (max-width: 1080px) {
+  .settings.paper .limits {
+    gap: 12px;
+  }
+  .settings.paper > section[data-panel] {
+    padding: 24px;
+  }
+  .settings.paper .trash-list .line {
+    gap: 14px;
+  }
+  .settings.paper .trash-list img {
+    width: 80px;
+    height: 65px;
+  }
+}
+@media (max-width: 900px) {
+  .settings.paper .study-prefs > .row,
+  .settings.paper .account-prefs > .row:not(.photo-change),
+  .settings.paper .preset-columns,
+  .settings.paper > section > .preset-form .limits {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+  .settings.paper .study-prefs {
+    gap: 16px;
+  }
+  .settings.paper .trash-list .line {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+  .settings.paper .trash-list .btn {
+    grid-column: 1/3;
+  }
+  .settings.paper .trash-list .circle {
+    grid-column: 3;
+  }
+}
+@media (max-width: 760px) {
+  .settings.paper aside {
+    padding: 12px;
+  }
+  .settings.paper .photo-change {
+    gap: 12px;
+  }
+  .settings.paper .shortcut-list kbd {
+    width: 85px;
+    white-space: normal;
+  }
+  .settings.paper .limits,
+  .settings.paper .apply-now {
+    margin-top: 22px;
+  }
+  .settings.paper .retention > span > span {
+    font-size: 27px;
+  }
+  .settings.paper .switches .toggle {
+    min-height: 62px;
+    padding-block: 16px;
+  }
+  .settings.paper .switches .toggle,
+  .settings.paper .retention > span {
+    font-size: 16px;
+  }
+  .settings.paper .trash-list {
+    margin-top: 28px;
+  }
+  .settings.paper .trash-list .line {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .settings.paper .trash-list .circle {
+    grid-column: 2;
+    justify-self: end;
+    grid-row: 2;
+  }
+  .settings.paper .trash-list .btn {
+    grid-column: 1/3;
+    grid-row: 2;
+  }
+  .settings.paper .trash-list img {
+    width: 95px;
+  }
+  .settings.paper > section[data-panel] {
+    padding: 18px;
+  }
+  .settings.paper .trash-list small {
+    font-size: 13px;
+  }
+}

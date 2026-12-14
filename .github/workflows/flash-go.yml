@@ -182,6 +182,7 @@ jobs:
         run: |
           FLASH_GO_TEST_API="$RUNNER_TEMP/flash-go-cross-api" pnpm test:demo \
             tests/demo/smoke.spec.ts tests/demo/controls.spec.ts tests/demo/business.spec.ts \
+            tests/demo/anki-browser.spec.ts \
             --browser="$PLAYWRIGHT_BROWSER"
 
   release-lambda:

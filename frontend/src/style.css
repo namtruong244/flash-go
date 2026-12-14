@@ -405,10 +405,15 @@ nav a[aria-current='page'] {
   gap: 18px;
   box-shadow: 0 8px 22px #112e261f;
   padding: 16px 25px;
+  /* Announcements must not catch clicks meant for the underlying page. */
+  pointer-events: none;
 }
 .toast svg,
 .toast button {
   color: var(--lime);
+}
+.toast button {
+  pointer-events: auto;
 }
 .loading {
   margin-top: 42px;

@@ -63,6 +63,7 @@ it('shows the spelling hint only alongside the checked answer', () => {
 it('uses the chosen occurrence, hint and keyboard distractor explanation for a cloze', () => {
   const check = vi.fn(),
     card = {
+      fields: { back: 'To move from one place to another.' },
       clozePayload: {
         passage: 'go go!',
         gapIndex: 2,
@@ -86,6 +87,7 @@ it('uses the chosen occurrence, hint and keyboard distractor explanation for a c
   expect(check).toHaveBeenCalledOnce()
   ui.rerender(<ClozeCardView card={card} answer={true} check={check} />)
   expect(screen.getByText('Opposite motion.')).toBeTruthy()
+  expect(screen.getByText('To move from one place to another.')).toBeTruthy()
 })
 it('does not expose occluded label text before reveal', () => {
   const labels = ['Branch', 'Wing'].map((text, i) => ({

@@ -1,0 +1,602 @@
+/* 08. Scope report-specific geometry so the other charts and tables keep
+   their own scales. Desktop anchored to the 1440×960 Pencil frames. */
+.progress-view {
+  overflow-wrap: anywhere;
+}
+.progress-view .page-head > div {
+  min-width: 0;
+}
+@media (min-width: 1081px) and (min-height: 841px) {
+  .progress-view .page-head {
+    margin-top: 37px;
+  }
+}
+.progress-view .page-head > .row {
+  margin-bottom: 12px;
+}
+.progress-view .page-head > .row > select {
+  width: 182px;
+}
+.progress-view .page-head .eyebrow select {
+  min-height: 0;
+  height: 20px;
+  max-width: min(50vw, 32rem);
+  padding: 0 20px 0 0;
+  text-transform: inherit;
+  background-color: transparent;
+  background-size: 14px;
+  background-position: right center;
+  border: 0;
+  border-radius: 0;
+  font: inherit;
+  vertical-align: bottom;
+}
+.progress-view .period-select {
+  position: relative;
+  max-width: 100%;
+}
+.progress-view .period-select select {
+  width: 222px;
+  max-width: 100%;
+  background-image: none;
+}
+.progress-view .period-select svg {
+  position: absolute;
+  right: 18px;
+  top: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+.progress-view .period-select select[aria-label='Date range'] {
+  width: 203px;
+}
+.progress-view .page-head:has(+ .revisit-list) .btn {
+  min-width: 245px;
+}
+.progress-view .page-head:has(+ .revisit-list) {
+  margin-bottom: 38px;
+}
+.progress-view .page-head:has(+ .timeline) {
+  margin-bottom: 30px;
+}
+.progress-view .page-head .btn.edit-note {
+  min-width: 183px;
+}
+.progress-view .page-head:has(+ .forecast, .review-log) {
+  margin-bottom: 35px;
+}
+.progress-view .page-head .calendar-field {
+  position: relative;
+  width: 222px;
+  cursor: pointer;
+}
+.progress-view .calendar-field input[type='date'] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  min-height: 100%;
+  max-height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.progress-view .calendar-field input[type='date']:focus-visible {
+  opacity: 1;
+}
+.progress-view .calendar-field input::-webkit-calendar-picker-indicator {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  background: none;
+}
+.progress-view .calendar-field input:focus-visible::-webkit-calendar-picker-indicator {
+  position: static;
+  width: 18px;
+  height: 18px;
+}
+.progress-view .reports small {
+  font-size: 15px;
+}
+.progress-view .progress-dashboard h3 {
+  font-size: 23px;
+}
+.progress-view .progress-dashboard p,
+.progress-view .forecast p,
+.progress-view .spacing p {
+  font-size: 16px;
+}
+.progress-view .chart {
+  --bar-height: clamp(110px, 20.83dvh, 200px);
+}
+.progress-view .chart > div {
+  gap: 6px;
+  padding-bottom: 42px;
+}
+.progress-view .chart strong {
+  font-size: 14px;
+  font-weight: 500;
+}
+.progress-view .chart small {
+  font-size: 13px;
+  font-weight: 600;
+  transform: none;
+}
+@media (min-width: 1081px) and (min-height: 841px) {
+  .progress-view .progress-dashboard > .stats > div {
+    gap: 18px;
+  }
+  .progress-view .progress-dashboard .reports {
+    padding: 29px 29px 58px;
+    gap: 0;
+  }
+  .progress-view .progress-dashboard .reports .tools > a {
+    padding: 28px 0 18px;
+    align-items: flex-end;
+  }
+  .progress-view .progress-dashboard .reports .tools > a svg {
+    margin-bottom: 17px;
+  }
+  .progress-view .progress-dashboard > .section-title {
+    padding-bottom: 49px;
+  }
+}
+@media (max-height: 840px) and (min-width: 1081px) {
+  .progress-view .chart {
+    --bar-height: 110px;
+  }
+  .progress-view .chart > div {
+    padding-bottom: 26px;
+  }
+  .progress-view .progress-dashboard > .section-title {
+    gap: 14px;
+  }
+  .progress-view .page-head:has(+ .progress-dashboard) {
+    margin-block: 16px;
+  }
+}
+
+/* Review history. Keep table semantics on small viewports. */
+.progress-view .review-log {
+  position: relative;
+  padding: 0 32px;
+  min-height: 649px;
+  display: flex;
+  flex-direction: column;
+  overflow-x: auto;
+}
+.progress-view .review-log :is(th, td) {
+  padding: 6px 8px 6px 2px;
+}
+.progress-view .review-log th {
+  height: 76px;
+}
+.progress-view .review-log table {
+  min-width: 800px;
+  table-layout: fixed;
+  font-size: 16px;
+}
+.progress-view .review-log th:first-child {
+  width: 16%;
+}
+.progress-view .review-log th:nth-child(2) {
+  width: 29.5%;
+}
+.progress-view .review-log th:nth-child(3) {
+  width: 16.65%;
+}
+.progress-view .review-log th:nth-child(4) {
+  width: 15.2%;
+}
+.progress-view .review-log th:last-child {
+  width: 5%;
+}
+.progress-view .review-log td {
+  height: 82px;
+}
+.progress-view .review-log td:first-child {
+  color: var(--muted);
+}
+.progress-view .review-log img {
+  border-radius: 6px;
+  width: 79px;
+  height: 56px;
+  flex: none;
+  object-fit: cover;
+}
+.progress-view .review-log .row {
+  gap: 22px;
+}
+.progress-view .review-log strong {
+  font-size: 19px;
+}
+.progress-view .review-log .tag {
+  width: 90px;
+  font-size: 13px;
+  border-radius: 8px;
+}
+.progress-view .review-log .tag.good {
+  background: var(--mint);
+}
+.progress-view .review-log tbody tr {
+  position: relative;
+}
+.progress-view .review-log a::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+.progress-view .review-log .tag.again {
+  background: var(--amber);
+}
+.progress-view .review-log a {
+  width: 40px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+}
+.progress-view .review-log footer {
+  margin-top: auto;
+  min-height: 80px;
+  padding: 16px 2px;
+  position: sticky;
+  left: 0;
+}
+.progress-view .review-log footer > span {
+  color: var(--muted);
+}
+.progress-view .review-log > p {
+  margin-top: 32px;
+}
+
+/* Upcoming and difficult. */
+.progress-view .forecast {
+  padding: 26px 34px 34px;
+}
+.progress-view .forecast p {
+  margin-top: 14px;
+}
+.progress-view .forecast .chart {
+  --bar-height: 159px;
+  gap: 12px;
+  margin: 32px 6px 0;
+  min-height: 227px;
+}
+.progress-view .forecast .chart:has(> :nth-child(15)) {
+  gap: 4px;
+}
+.progress-view .tomorrow {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+  margin-top: 28px;
+}
+.progress-view .tomorrow > a {
+  display: grid;
+  grid-template-columns: 39% minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 23px;
+  padding-right: 36px;
+  min-height: 227px;
+  overflow: hidden;
+}
+.progress-view .tomorrow > a > div {
+  padding: 36px 0;
+  align-self: start;
+}
+.progress-view .tomorrow h3 {
+  margin: 24px 0 20px;
+}
+.progress-view .tomorrow p {
+  font-size: 19px;
+}
+.progress-view :is(.tomorrow, .revisit-list, .record) img {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  object-fit: cover;
+}
+.progress-view .tomorrow img,
+.progress-view .revisit-list img {
+  max-height: clamp(227px, 40vh, 400px);
+}
+.progress-view .revisit-list {
+  display: grid;
+  gap: 24px;
+}
+.progress-view .revisit-list article {
+  display: grid;
+  grid-template-columns: 20.35% minmax(0, 1fr) minmax(0, 2.15fr) auto;
+  align-items: center;
+  gap: 32px;
+  min-height: 191px;
+  padding-right: 43px;
+  overflow: hidden;
+}
+.progress-view .revisit-list article img {
+  height: 0;
+  min-height: 100%;
+}
+.progress-view .revisit-list article > div {
+  padding: 34px 0;
+  align-self: start;
+}
+.progress-view .revisit-list h2 {
+  font-size: clamp(30px, 3.47vw, 50px);
+  margin-top: 26px;
+}
+.progress-view .revisit-list h2:has(a[data-long]) {
+  font-size: 30px;
+}
+.progress-view .revisit-list .edit-note {
+  width: 163px;
+}
+.progress-view .revisit-list h2 a:hover {
+  text-decoration: underline;
+}
+
+/* Timeline: preserve the actual local times of fast learning steps. */
+.progress-view .timeline {
+  overflow: hidden;
+}
+.progress-view .record {
+  display: grid;
+  grid-template-columns: 33.4% minmax(0, 1fr) 24%;
+  align-items: center;
+  gap: 37px;
+  padding-right: 36px;
+  min-height: 269px;
+}
+.progress-view .record img {
+  height: 0;
+  min-height: 100%;
+}
+.progress-view .record > div {
+  padding: 33px 0;
+  align-self: start;
+}
+.progress-view .record h2 {
+  font-size: clamp(46px, 5.625vw, 81px);
+  margin: 24px 0 18px;
+}
+.progress-view .record h2[data-long] {
+  font-size: clamp(34px, 3.6vw, 52px);
+}
+.progress-view .record p {
+  font-size: 19px;
+}
+.progress-view .record aside {
+  min-height: 199px;
+  background: var(--ink);
+  border-radius: 14px;
+  color: var(--paper);
+  padding: 24px 26px;
+}
+.progress-view .record aside .eyebrow {
+  color: var(--lime);
+}
+.progress-view .record aside p {
+  color: inherit;
+  font-size: 17px;
+}
+.progress-view .record aside h2 {
+  font-size: clamp(34px, 3.61vw, 52px);
+  margin: 15px 0 20px;
+}
+.progress-view .spacing {
+  margin: 34px 34px 0;
+  padding-top: 29px;
+  border-block: 1px solid var(--line);
+}
+.progress-view .axis-scroller {
+  overflow-x: auto;
+}
+.progress-view .axis {
+  display: flex;
+  align-items: center;
+  min-height: 206px;
+  padding: 34px;
+}
+.progress-view .axis li {
+  height: 4px;
+  flex: 0 0 0;
+  min-width: 88px;
+  background: var(--ink);
+  position: relative;
+  top: 14px;
+}
+.progress-view .axis li:first-child {
+  min-width: 0;
+}
+.progress-view .axis li.due {
+  background: repeating-linear-gradient(90deg, #92af91 0 6px, transparent 6px 10px);
+}
+.progress-view .axis li::before {
+  content: '';
+  position: absolute;
+  top: 4px;
+  height: 18px;
+  width: 100%;
+  background:
+    repeating-linear-gradient(to left, #92af91 0 1px, transparent 1px 64px),
+    repeating-linear-gradient(to left, #92af91 0 1px, transparent 1px 16px) top / 100% 6px no-repeat;
+}
+.progress-view .axis li::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  right: 0;
+  transform: translate(50%, -50%);
+  border-radius: 50%;
+  background: var(--ink);
+  border: 2px solid var(--ink);
+  width: 19px;
+  height: 19px;
+  z-index: 1;
+}
+.progress-view .axis .recent::after {
+  background: var(--lime);
+}
+.progress-view .axis .due::after {
+  background: var(--paper);
+}
+.progress-view .axis li > div {
+  position: absolute;
+  right: 0;
+  transform: translateX(50%);
+  text-align: center;
+  white-space: nowrap;
+}
+.progress-view .axis strong {
+  display: block;
+  text-transform: capitalize;
+  font-size: 17px;
+  margin-top: -55px;
+}
+.progress-view .axis time {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+  margin-top: 65px;
+}
+.progress-view .axis small {
+  font-size: 11px;
+}
+.progress-view .timeline footer {
+  margin: 0 34px;
+  min-height: 89px;
+  padding: 20px 0;
+}
+.progress-view .timeline footer svg {
+  margin-right: 12px;
+}
+.progress-view .timeline > p {
+  padding: 30px;
+}
+
+@media (max-width: 1080px) {
+  .progress-view .forecast .chart {
+    gap: 6px;
+  }
+  .progress-view .tomorrow > a {
+    padding-right: 16px;
+    gap: 14px;
+    min-height: 180px;
+  }
+  .progress-view .revisit-list article {
+    padding-right: 20px;
+    gap: 16px;
+  }
+  .progress-view .record {
+    padding-right: 18px;
+    gap: 18px;
+  }
+  .progress-view .record aside {
+    padding: 18px;
+    min-height: 0;
+  }
+}
+@media (max-width: 880px) {
+  .progress-view .tomorrow {
+    grid-template-columns: 1fr;
+  }
+  .progress-view .chart small {
+    font-size: 11px;
+  }
+  .progress-view .record {
+    grid-template-columns: 33% minmax(0, 1fr);
+  }
+  .progress-view .record aside {
+    grid-column: 1/-1;
+    margin-left: 18px;
+  }
+  .progress-view .revisit-list article {
+    grid-template-columns: 32% 1fr;
+    padding-block-end: 18px;
+  }
+  .progress-view .revisit-list article > div {
+    padding: 20px 0;
+  }
+  .progress-view .revisit-list h2 {
+    margin-top: 10px;
+  }
+  .progress-view .revisit-list img {
+    grid-row: 1/4;
+    object-fit: cover;
+  }
+  .progress-view .revisit-list p,
+  .progress-view .revisit-list .btn {
+    grid-column: 2;
+  }
+  .progress-view .forecast .chart {
+    overflow-x: auto;
+    padding-inline: 10px;
+  }
+  .progress-view .forecast .chart > div {
+    min-width: 44px;
+  }
+  .progress-view .review-log {
+    min-height: 0;
+    padding: 0 16px;
+  }
+}
+@media (max-width: 620px) {
+  .progress-view .page-head > .row {
+    margin: 0;
+  }
+  .progress-view .page-head > .row > select,
+  .progress-view .period-select:has(select[aria-label='Date range']) {
+    width: calc(50% - 8px);
+  }
+  .progress-view .page-head > .row select {
+    font-size: 14px;
+    padding-left: 10px;
+    padding-right: 32px;
+    background-position: right 9px center;
+  }
+  .progress-view .period-select svg {
+    right: 10px;
+    width: 17px;
+  }
+  .progress-view .progress-dashboard .chart {
+    overflow-x: auto;
+    padding-left: 14px;
+    padding-right: 14px;
+  }
+  .progress-view .progress-dashboard .chart > div {
+    min-width: 38px;
+  }
+  .progress-view .progress-dashboard .chart:has(> :nth-child(15)) > div {
+    min-width: 9px;
+  }
+  .progress-view .progress-dashboard .section-title > .row {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .progress-view .forecast {
+    padding: 20px 14px;
+  }
+  .progress-view .tomorrow > a {
+    grid-template-columns: 32% minmax(0, 1fr) auto;
+  }
+  .progress-view .tomorrow > a > div {
+    padding: 18px 0;
+  }
+  .progress-view .tomorrow h3 {
+    font-size: 18px;
+    margin: 12px 0;
+  }
+  .progress-view .spacing,
+  .progress-view .timeline footer {
+    margin-inline: 18px;
+  }
+  .progress-view .record h2 {
+    font-size: 32px;
+  }
+  .progress-view .record p {
+    font-size: 16px;
+  }
+  .progress-view .axis {
+    padding-inline: 35px;
+  }
+}

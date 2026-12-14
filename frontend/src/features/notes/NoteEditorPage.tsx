@@ -1,24 +1,27 @@
 import { AudioPreview } from '../../design-system/AudioPreview'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { Check, ChevronDown, Search } from 'lucide-react'
-import { api, mediaUrl, refresh, useApi, useDecks, useTypes } from '../../api/client'
-import type { Field, Gap, Kanji, Media, Note, NoteType, Pin, Values } from '../../api/models'
 import {
-  Btn,
-  Head,
-  Label,
-  Loading,
-  Modal,
-  Problem,
-  Toggle,
-  useAction,
-  useToast,
-} from '../../design-system'
+  Check,
+  ChevronDown,
+  ChevronRight,
+  Layers,
+  Plus,
+  Settings2,
+  FilePenLine,
+  Sparkles,
+  X,
+  GripVertical,
+} from 'lucide-react'
+import { api, mediaUrl, params as query, refresh, useApi, useDecks, useTypes } from '../../api/client'
+import type { Deck, Field, Gap, Kanji, Media, Note, NoteType, Pin, Values } from '../../api/models'
+import { Btn, Head, Label, Loading, Problem, Toggle, useAction, useToast } from '../../design-system'
 import { FilePicker } from '../../design-system/controls'
 import { accept, upload } from '../../lib/upload'
 import { ClozeEditor, KanjiEditor, OcclusionEditor } from './editors/Specialized'
-import { Diff } from '../study/cards/TypeAnswerCardView'
+import { ManageFields } from '../studio/ManageFieldsPage'
+import { TypeChooser, DiscardDraft } from './TypeChooser'
+import './editor.css'
 import { Studio } from '../studio/CardLayoutStudio'
 import { ImageSearchPanel } from '../ai-assist/ImageSearchPanel'
 import { AudioSearchPanel } from '../ai-assist/AudioSearchPanel'
@@ -30,8 +33,8 @@ export default function NoteEditorPage() {
     loading = id !== 'new'
   const note = useApi<Note>('/notes/' + id, loading),
     [chosen, choose] = useState(''),
-    [type, pick] = useState(''),
-    [selecting, show] = useState(false)
+    [preserved, preserveType] = useState(''),
+    nav = useNavigate()
   const deck =
     decks.data?.decks?.find((d) => d.deckId === (chosen || note.data?.deckId || params.get('deck'))) ||
     decks.data?.decks?.[0]
@@ -39,7 +42,7 @@ export default function NoteEditorPage() {
     types.data?.noteTypes?.find(
       (t) =>
         t.noteTypeId ===
-        (type || note.data?.noteTypeId || params.get('type') || deck?.defaultNoteTypeId),
+        (note.data?.noteTypeId || preserved || params.get('type') || deck?.defaultNoteTypeId),
     ) || types.data?.noteTypes?.[0]
   if (note.error || types.error || decks.error)
     return <Problem error={note.error || types.error || decks.error} />
@@ -51,62 +54,91 @@ export default function NoteEditorPage() {
       </Head>
     )
   if (!nt) return <Problem error="No note types available." />
+  function chooseType(t: NoteType) {
+    preserveType('')
+    nav('/notes/new' + query({ deck: deck?.deckId, type: t.noteTypeId }))
+  }
+  if (!loading && (params.has('choose') || (!params.has('deck') && !params.has('type'))))
+    return <TypeChooser types={types.data.noteTypes} deckName={deck.name} choose={chooseType} />
   return (
-    <>
-      <div className="row spread wrap editor-tools">
-        <div className="row wrap">
-          <select
-            aria-label="Deck"
-            value={deck.deckId}
-            onChange={(e) => {
-              choose(e.target.value)
-              pick(nt.noteTypeId)
-            }}
-          >
-            {decks.data.decks?.map((d) => (
-              <option key={d.deckId} value={d.deckId}>
-                {d.name}
-              </option>
-            ))}
-          </select>
-          <button className="btn plain" disabled={loading} onClick={() => show(true)}>
-            {nt.name}
-            <ChevronDown size={18} />
-          </button>
-        </div>
-        <div className="row">
-          <Link to={'/notes?deck=' + deck.deckId}>Cancel</Link>
-          <Btn type="submit" form="note" icon={Check}>
-            Save note
-          </Btn>
-        </div>
-      </div>
-      <Editor key={nt.noteTypeId} type={nt} deckId={deck.deckId} note={note.data} />
-      {selecting && (
-        <Modal title="Choose note type" onClose={() => show(false)}>
-          <p>Changing note type will start a new draft.</p>
-          <div className="stack scroll-list">
-            {types.data.noteTypes.map((t) => (
-              <button
-                className="row spread"
-                key={t.noteTypeId}
-                onClick={() => {
-                  pick(t.noteTypeId)
-                  show(false)
-                }}
-              >
-                {t.name}
-                <small>{t.templates.length} templates</small>
-              </button>
-            ))}
-          </div>
-          <Link to="/note-types">Manage note types →</Link>
-        </Modal>
-      )}
-    </>
+    <Editor
+      key={nt.noteTypeId}
+      type={nt}
+      deckId={deck.deckId}
+      note={note.data}
+      decks={decks.data.decks}
+      types={types.data.noteTypes}
+      chooseDeck={(id) => {
+        preserveType(nt.noteTypeId)
+        choose(id)
+      }}
+      chooseType={chooseType}
+    />
   )
 }
-function Editor({ type, deckId, note }: { type: NoteType; deckId: string; note?: Note }) {
+function Editor({
+  type,
+  deckId,
+  note,
+  decks,
+  types,
+  chooseDeck,
+  chooseType,
+}: {
+  type: NoteType
+  deckId: string
+  note?: Note
+  decks: Deck[]
+  types: NoteType[]
+  chooseDeck: (deck: string) => void
+  chooseType: (type: NoteType) => void
+}) {
+  const [destination, pendingURL] = useState('')
+  const [modal, open] = useState<'cancel' | 'choose' | 'fields' | 'add'>()
+  const [noteDirty, mark] = useState(false)
+  const [layoutDirty, markLayout] = useState(false)
+  const dirty = noteDirty || layoutDirty
+  const [activeGap, selectGap] = useState(0)
+  const [activeLabel, selectLabel] = useState(0)
+  useEffect(() => {
+    if (!dirty) return
+    const prevent = (event: BeforeUnloadEvent) => event.preventDefault()
+    // BrowserRouter handles internal links without firing beforeunload.
+    // Keep opening a second tab and external links native.
+    const follow = (event: MouseEvent) => {
+      if (
+        event.defaultPrevented ||
+        event.button !== 0 ||
+        event.metaKey ||
+        event.ctrlKey ||
+        event.shiftKey ||
+        event.altKey
+      )
+        return
+      const link = event.target instanceof Element ? event.target.closest('a[href]') : null
+      if (
+        !(link instanceof HTMLAnchorElement) ||
+        link.target ||
+        link.hasAttribute('download') ||
+        link.origin !== location.origin
+      )
+        return
+      event.preventDefault()
+      pendingURL(link.pathname + link.search + link.hash)
+      open('cancel')
+    }
+    window.addEventListener('beforeunload', prevent)
+    document.addEventListener('click', follow, true)
+    return () => {
+      window.removeEventListener('beforeunload', prevent)
+      document.removeEventListener('click', follow, true)
+    }
+  }, [dirty])
+  const close = () => {
+    pendingURL('')
+    open(undefined)
+  }
+  const cancel = () => nav(destination || '/notes' + query({ deck: deckId }))
   const a = useAction(),
     nav = useNavigate(),
     toast = useToast()
@@ -116,9 +148,8 @@ function Editor({ type, deckId, note }: { type: NoteType; deckId: string; note?:
     [pins, setPins] = useState<Pin[]>(note?.occlusionConfig?.labels || []),
     [hide, toggle] = useState(note?.occlusionConfig?.hideOtherLabels || false)
   const [kanji, setKanji] = useState<Kanji>(
-      note?.kanjiConfig || { targetWord: '', distractors: [], targetGlosses: [], shuffleTiles: true },
-    ),
-    [typed, setTyped] = useState('')
+    note?.kanjiConfig || { targetWord: '', distractors: [], targetGlosses: [], shuffleTiles: true },
+  )
   const [chainStart, remember] = useState<{ fieldId: string; old: unknown }>()
   const [media, attach] = useState<Media[]>(note?.media || []),
     [search, show] = useState<Field>()
@@ -127,6 +158,7 @@ function Editor({ type, deckId, note }: { type: NoteType; deckId: string; note?:
     meaning = String(values.back || '')
   const urls = Object.fromEntries(media.map((m) => [m.mediaId, mediaUrl(m.publicUrl)]))
   function update(id: string, value: unknown) {
+    mark(true)
     set((v) => ({ ...v, [id]: value }))
   }
   function apply(f: Field, m: Media, chain = false) {
@@ -148,8 +180,15 @@ function Editor({ type, deckId, note }: { type: NoteType; deckId: string; note?:
     targetWord: word,
     targetGlosses: kanji.targetGlosses.filter((g) => word.includes(g.kanji)),
   }
-  const expected = String(values[type.templates[0].typeAnswerFieldId || 'back'] || '')
+  const title = note ? 'Edit note' : 'New note'
+  function updatePins(next: Pin[]) {
+    mark(true)
+    if (next.length > pins.length) selectLabel(next.length - 1)
+    else if (activeLabel >= next.length) selectLabel(Math.max(0, next.length - 1))
+    setPins(next)
+  }
   function save() {
+    if (layoutDirty) return
     void a.run(async () => {
       if (kind === 'cloze' && (!gaps.length || gaps.some((g) => !word.includes(g.answer))))
         throw Error('Add at least one gap. Every gap must appear in your text.')
@@ -176,6 +215,7 @@ function Editor({ type, deckId, note }: { type: NoteType; deckId: string; note?:
         note ? 'PUT' : 'POST',
         body,
       )
+      mark(false)
       void refresh()
       toast(
         'Note saved. ' + (result.cards?.length ?? 0) + ' cards updated.',
@@ -186,150 +226,276 @@ function Editor({ type, deckId, note }: { type: NoteType; deckId: string; note?:
     })
   }
   return (
-    <div className="authoring">
-      <section className="paper pad stack">
-        <div className="row spread">
-          <h1 className="compact-heading">{note ? 'Edit note' : 'New note'}</h1>
-          <span className="tag">{type.name}</span>
+    <div className="draft">
+      <form
+        id="note"
+        onSubmit={(e) => {
+          e.preventDefault()
+          save()
+        }}
+        onChange={() => mark(true)}
+      >
+        <div className="row spread wrap editor-tools">
+          <div className="row wrap">
+            <div className="row editor-deck">
+              <Layers size={20} />
+              <select aria-label="Deck" value={deckId} onChange={(e) => chooseDeck(e.target.value)}>
+                {decks.map((d) => (
+                  <option key={d.deckId} value={d.deckId}>
+                    {d.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <ChevronRight size={17} />
+            <span className="eyebrow">Note type</span>
+            <button
+              type="button"
+              className="row current-type"
+              disabled={!!note || a.busy}
+              onClick={() => open('choose')}
+            >
+              {type.name}
+              {!note && <ChevronDown size={19} />}
+            </button>
+            <button
+              type="button"
+              aria-label="Manage fields"
+              title="Manage fields"
+              disabled={layoutDirty}
+              onClick={() => open('fields')}
+            >
+              <Settings2 size={19} />
+            </button>
+          </div>
+          <div className="row">
+            <button type="button" onClick={() => (dirty ? open('cancel') : cancel())}>
+              Cancel
+            </button>
+            <Btn type="submit" disabled={a.busy || layoutDirty} icon={Check}>
+              Save note
+            </Btn>
+          </div>
         </div>
-        <form
-          id="note"
-          className="stack"
-          onSubmit={(e) => {
-            e.preventDefault()
-            save()
-          }}
-        >
-          {type.fields.map((f) => {
-            const v = values[f.fieldId],
-              text = String(v ?? ''),
-              label = f.name + (f.required ? ' *' : '')
-            if (kind === 'cloze' && f.fieldId === 'front')
-              return (
-                <ClozeEditor
-                  key={f.fieldId}
-                  passage={word}
-                  change={(text) => update(f.fieldId, text)}
-                  gaps={gaps}
-                  save={setGaps}
-                />
-              )
-            if (f.fieldId === 'reverse' && kind === 'basic_optional_reversed')
-              return (
-                <Toggle
-                  key={f.fieldId}
-                  label={f.name}
-                  value={!!v}
-                  onChange={(value) => update(f.fieldId, value ? 'yes' : '')}
-                />
-              )
-            if (f.type === 'image' || f.type === 'audio') {
-              const k = f.type,
-                m = media.find((m) => m.mediaId === v)
-              return (
-                <div className="stack media-field" key={f.fieldId}>
-                  <div className="row spread">
-                    <span className="eyebrow">{label}</span>
-                    <button type="button" onClick={() => show(f)}>
-                      <Search size={16} /> Find {k === 'image' ? 'images' : 'audio'}
-                    </button>
+        <h1 className="draft-index eyebrow row">
+          <FilePenLine size={19} />
+          {title}
+        </h1>
+        <div className="authoring">
+          <section className="note-fields">
+            <div className="row spread">
+              <h2 className="compact-heading">Note fields</h2>
+              <Btn className="compact" disabled={layoutDirty} icon={Plus} onClick={() => open('add')}>
+                Add field
+              </Btn>
+            </div>
+            {layoutDirty && (
+              <small role="status">
+                Save or reset the template before saving this note or editing its fields.
+              </small>
+            )}
+            <Problem error={a.error} />
+            <div className="field-scroll">
+              {type.fields.map((f) => {
+                const editField = () => {
+                  const v = values[f.fieldId],
+                    text = String(v ?? ''),
+                    label = f.name + (f.required ? ' *' : '')
+                  if (kind === 'cloze' && f.fieldId === 'front')
+                    return (
+                      <ClozeEditor
+                        key={f.fieldId}
+                        passage={word}
+                        change={(text) => update(f.fieldId, text)}
+                        gaps={gaps}
+                        current={activeGap}
+                        set={selectGap}
+                        save={(g) => {
+                          mark(true)
+                          setGaps(g)
+                        }}
+                      />
+                    )
+                  if (f.fieldId === 'reverse' && kind === 'basic_optional_reversed')
+                    return (
+                      <Toggle
+                        key={f.fieldId}
+                        label={f.name}
+                        value={!!v}
+                        onChange={(value) => update(f.fieldId, value ? 'yes' : '')}
+                      />
+                    )
+                  if (f.type === 'image' || f.type === 'audio') {
+                    const k = f.type,
+                      m = media.find((m) => m.mediaId === v)
+                    return (
+                      <div className="media-field" key={f.fieldId}>
+                        <div className="row spread">
+                          <span className="eyebrow">{label}</span>
+                          <button className="find-media" type="button" onClick={() => show(f)}>
+                            <Sparkles size={16} /> Find {k === 'image' ? 'images' : 'audio'}
+                          </button>
+                        </div>
+                        <div className="row media-content">
+                          {m && k === 'image' && urls[m.mediaId] && <img alt="" src={urls[m.mediaId]} />}
+                          {m && k === 'audio' && urls[m.mediaId] && (
+                            <AudioPreview compact src={urls[m.mediaId]} />
+                          )}
+                          <FilePicker
+                            kind={k}
+                            action={m ? m.filename : k === 'image' ? 'Choose image' : 'Attach audio'}
+                            aria-label={f.name}
+                            disabled={a.busy}
+                            accept={accept[k]}
+                            onChange={(e) => {
+                              const file = e.target.files?.[0]
+                              if (file) void a.run(async () => apply(f, await upload(k, file)))
+                              e.target.value = ''
+                            }}
+                          />
+                          {m && (
+                            <button
+                              type="button"
+                              aria-label={'Remove ' + f.name}
+                              onClick={() => update(f.fieldId, '')}
+                            >
+                              <X size={17} />
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    )
+                  }
+                  return (
+                    <Label key={f.fieldId} label={label}>
+                      {f.type === 'rich_text' ? (
+                        <textarea
+                          rows={1}
+                          maxLength={4000}
+                          required={f.required}
+                          value={text}
+                          onChange={(e) => update(f.fieldId, e.target.value)}
+                        />
+                      ) : (
+                        <input
+                          type={f.type === 'number' ? 'number' : 'text'}
+                          required={f.required}
+                          step={f.type === 'number' ? 'any' : undefined}
+                          maxLength={4000}
+                          value={text}
+                          onChange={(e) =>
+                            update(
+                              f.fieldId,
+                              f.type === 'number' && e.target.value !== ''
+                                ? +e.target.value
+                                : f.type === 'list'
+                                  ? e.target.value.split(',')
+                                  : e.target.value,
+                            )
+                          }
+                        />
+                      )}
+                    </Label>
+                  )
+                }
+                return (
+                  <div key={f.fieldId} className="draft-field">
+                    <span
+                      aria-hidden="true"
+                      draggable
+                      onDragStart={(e) => e.dataTransfer.setData('text/plain', f.fieldId)}
+                    >
+                      <GripVertical size={17} />
+                    </span>
+                    {editField()}
                   </div>
-                  {m && (
-                    <div className="row">
-                      <small className="grow">{m.filename}</small>
-                      <button type="button" onClick={() => update(f.fieldId, '')}>
-                        Remove
-                      </button>
-                    </div>
-                  )}
-                  {m && k === 'audio' && urls[m.mediaId] && (
-                    <AudioPreview compact src={urls[m.mediaId]} />
-                  )}
-                  <FilePicker
-                    kind={k}
-                    action={k === 'image' ? 'Choose image' : 'Attach audio'}
-                    aria-label={f.name}
-                    disabled={a.busy}
-                    accept={accept[k]}
-                    onChange={(e) => {
-                      const file = e.target.files?.[0]
-                      if (file) void a.run(async () => apply(f, await upload(k, file)))
-                      e.target.value = ''
-                    }}
-                  />
-                </div>
-              )
-            }
-            return (
-              <Label key={f.fieldId} label={label}>
-                {f.type === 'rich_text' ? (
-                  <textarea
-                    maxLength={4000}
-                    required={f.required}
-                    value={text}
-                    onChange={(e) => update(f.fieldId, e.target.value)}
-                  />
-                ) : (
-                  <input
-                    type={f.type === 'number' ? 'number' : 'text'}
-                    required={f.required}
-                    step={f.type === 'number' ? 'any' : undefined}
-                    maxLength={4000}
-                    value={text}
-                    onChange={(e) =>
-                      update(
-                        f.fieldId,
-                        f.type === 'number' && e.target.value !== ''
-                          ? +e.target.value
-                          : f.type === 'list'
-                            ? e.target.value.split(',')
-                            : e.target.value,
-                      )
-                    }
-                  />
-                )}
+                )
+              })}
+              {kind === 'image_occlusion' && (
+                <OcclusionEditor
+                  pins={pins}
+                  select={selectLabel}
+                  active={activeLabel}
+                  save={updatePins}
+                />
+              )}
+              {kind === 'kanji_builder' && (
+                <KanjiEditor
+                  config={config}
+                  reading={String(values.reading || '')}
+                  meaning={meaning}
+                  save={(k) => {
+                    mark(true)
+                    setKanji(k)
+                  }}
+                />
+              )}
+              <Label label="Tags">
+                <input
+                  value={tags}
+                  placeholder="Separate tags with commas"
+                  onChange={(e) => setTags(e.target.value)}
+                />
               </Label>
-            )
-          })}
-          {kind === 'image_occlusion' && (
-            <OcclusionEditor
-              src={urls[String(values.image)]}
-              pins={pins}
-              hide={hide}
-              save={setPins}
-              toggle={toggle}
-            />
-          )}
-          {kind === 'kanji_builder' && (
-            <KanjiEditor
-              config={config}
-              reading={String(values.reading || '')}
-              meaning={meaning}
-              save={setKanji}
-            />
-          )}
-          {kind === 'type_answer' && (
-            <>
-              <Label label="Test typing">
-                <input value={typed} onChange={(e) => setTyped(e.target.value)} maxLength={4000} />
-              </Label>
-              {typed && <Diff typed={typed} expected={expected} />}
-            </>
-          )}
-          <Label label="Tags">
-            <input
-              value={tags}
-              placeholder="Separate tags with commas"
-              onChange={(e) => setTags(e.target.value)}
-            />
-          </Label>
-          <Problem error={a.error} />
-          <Btn disabled={a.busy} type="submit" icon={Check}>
-            Save note
-          </Btn>
-        </form>
-      </section>
-      <Studio type={type} values={values} media={urls} />
+            </div>
+            <button
+              type="button"
+              className="row manage-draft"
+              disabled={layoutDirty}
+              onClick={() => open('fields')}
+            >
+              <Settings2 size={17} />
+              Manage fields for {type.name}
+            </button>
+          </section>
+        </div>
+      </form>
+      <Studio
+        type={type}
+        values={values}
+        media={urls}
+        onLayoutDirty={markLayout}
+        draft={{
+          gaps,
+          activeGap,
+          selectGap,
+          pins,
+          updatePins,
+          activeLabel,
+          selectLabel,
+          hide,
+          toggle: (next) => {
+            mark(true)
+            toggle(next)
+          },
+          kanji: config,
+        }}
+        key={JSON.stringify(type)}
+      />
+      {modal === 'choose' && (
+        <TypeChooser
+          types={types}
+          deckName={decks.find((d) => d.deckId === deckId)?.name || ''}
+          current={type.noteTypeId}
+          dirty={dirty}
+          close={close}
+          choose={(t) => {
+            close()
+            if (t.noteTypeId !== type.noteTypeId) chooseType(t)
+          }}
+        />
+      )}
+      {modal === 'cancel' && <DiscardDraft onClose={close} discard={cancel} />}
+      {(modal === 'fields' || modal === 'add') && (
+        <ManageFields
+          type={type}
+          initialMode={modal === 'add' ? 'add' : ''}
+          values={values}
+          save={() => void refresh()}
+          onClose={close}
+          setInitialValue={update}
+        />
+      )}
       {search &&
         (() => {
           const Panel = search.type === 'image' ? ImageSearchPanel : AudioSearchPanel

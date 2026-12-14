@@ -42,10 +42,17 @@ test('C + F: author and study four specialized kinds; assist, record, and export
     await expect(page.getByRole('heading', { name: 'Browse notes' })).toBeVisible()
   }
   const editor = async (name: string) => {
+    const fromBrowser = new URL(page.url()).pathname === '/notes'
     await button('Add note').click()
-    await button('Basic').click()
-    await modal.getByRole('button', { name: new RegExp('^' + name) }).click()
-    await expect(modal).not.toBeVisible()
+    if (fromBrowser) {
+      await expect(page.getByRole('heading', { name: 'Choose a note type' })).toBeVisible()
+      await page.getByRole('button', { name: new RegExp('^' + name) }).click()
+    } else {
+      await button('Basic').click()
+      await modal.getByRole('button', { name: new RegExp('^' + name) }).click()
+      await expect(modal).not.toBeVisible()
+    }
+    await expect(page.locator('#note')).toBeVisible()
   }
   await test.step('Type answer', async () => {
     await editor('Type Answer')
@@ -100,6 +107,7 @@ test('C + F: author and study four specialized kinds; assist, record, and export
   await test.step('Gemini BYOK masked after save; two Cloze gaps', async () => {
     await link('Settings').click()
     await link('Account').click()
+    await page.locator('summary', { hasText: 'AI assist' }).click()
     const secret = 'AIza' + 'synthetic-test-only-0000'
     await page.getByRole('combobox', { name: 'AI provider' }).selectOption('gemini_byok')
     await label('Gemini API key').fill(secret)
@@ -178,11 +186,15 @@ test('C + F: author and study four specialized kinds; assist, record, and export
     await button('Starter image').click()
     await button('Use image').click()
     const image = page.locator('.pins.editable')
-    await expect(image.locator('img')).toBeVisible()
-    await image.click({ position: { x: 120, y: 90 } })
+    const photoPreview = image.locator('img')
+    await expect(photoPreview).toBeVisible()
+    await photoPreview.evaluate((node) => (node as HTMLImageElement).decode())
+    const { width, height } = (await image.boundingBox())!
+    await image.click({ position: { x: width * 0.3, y: height * 0.41 } })
     await label('Label 1').fill('Beak')
-    await image.click({ position: { x: 270, y: 155 } })
+    await image.click({ position: { x: width * 0.76, y: height * 0.27 } })
     await label('Label 2').fill('Wing')
+    await expect(image.locator('b.anchor')).toHaveCount(2)
     await save(2)
   })
   await test.step('keyboard and click review, rationale, hidden labels, and correction', async () => {
@@ -238,7 +250,7 @@ test('C + F: author and study four specialized kinds; assist, record, and export
         default:
           throw Error('Unexpected kind ' + c.noteTypeKind)
       }
-      await page.locator('button.good').click()
+      await page.locator('button.easy').click()
     }
     await expect(page.getByText('How you rated the cards')).toBeVisible()
   })
@@ -261,6 +273,7 @@ test('C + F: author and study four specialized kinds; assist, record, and export
   expect(failures).toEqual([])
 })
 async function audio(page: Page) {
+  const locationForTest = (path: string) => new URL(page.url()).origin + path
   const button = (name: string) => page.getByRole('button', { name, exact: true })
   await page.evaluate(() => {
     const context = new AudioContext()
@@ -321,4 +334,3 @@ async function audio(page: Page) {
   await expect(page.getByText('recording.webm')).toBeVisible()
   expect(bytes).toBeGreaterThan(100)
 }
-const locationForTest = (path: string) => 'http://127.0.0.1:5173' + path

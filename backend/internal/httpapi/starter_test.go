@@ -44,6 +44,23 @@ func TestStarterDecksUseSafeOwnedMediaAndRichCards(t *testing.T) {
 				t.Fatalf("starter image not owned or available")
 			}
 			h.call(http.MethodPost, "/decks/"+h.did+"/export", M{"format": "csv_utf8", "includeMedia": true}, 200)
+			// String-valued IDs must not make attached artwork retypable as text.
+			typ := h.call("POST", "/note-types", M{"name": "Illustrated words"}, 201)
+			tid := str(typ, "noteTypeId")
+			path := "/note-types/" + tid + "/fields"
+			edited := h.call("POST", path, M{"name": "Photo", "type": "image", "showOnSide": "front"}, 201)
+			fields := rows(edited["fields"])
+			photo := fields[len(fields)-1]
+			note := h.call("POST", "/notes", M{"deckId": h.did, "noteTypeId": tid, "fields": M{
+				"front": "bird", "back": "chim", str(photo, "fieldId"): str(m[0], "mediaId"),
+			}}, 201)
+			photo["type"] = "text"
+			h.call("PUT", path, M{"fields": fields}, 409)
+			list := h.call("GET", "/notes?noteTypeId="+tid, nil, 200)
+			items := rows(list["notes"])
+			if len(items) != 1 || str(items[0], "noteId") != str(note, "noteId") || str(items[0], "thumbnailUrl") != str(m[0], "publicUrl") {
+				t.Fatal("rejected type change lost the attached image")
+			}
 		})
 	}
 }

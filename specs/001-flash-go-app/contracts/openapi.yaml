@@ -232,7 +232,7 @@ paths:
                 deckId: { type: string }
                 reviewLimit: { type: integer, minimum: 0, maximum: 2000 }
                 newLimit: { type: integer, minimum: 0, maximum: 500 }
-                order: { type: string, enum: [reviews_first, new_first, mixed], default: reviews_first }
+                order: { type: string, enum: [reviews_first, new_first, mixed], default: mixed }
                 autoPlayAudio: { type: boolean }
       responses:
         '201':
@@ -1441,6 +1441,7 @@ components:
       type: object
       required: [sessionId, mode, deckId, deckName, status, currentIndex, reviewedCount, totalCards, studyTimeMs, autoPlayAudio, canUndo, cards]
       properties:
+        serverTime: { type: string, format: date-time }
         sessionId: { type: string }
         mode: { type: string, enum: [deck_review, difficult_practice] }
         deckId: { type: [string, 'null'] }
@@ -1458,12 +1459,20 @@ components:
             type: object
             properties:
               cardId: { type: string }
+              learningDue:
+                type: [string, 'null']
+                description: Effective intraday queue time, including the immediate-repeat adjustment.
+                format: date-time
+              requeueDelayMs:
+                type: object
+                description: Actual per-grade intraday delay for optimistic ordering; the acknowledgement is authoritative.
+                additionalProperties: { type: integer, minimum: 1 }
               cardEventId:
                 type: string
                 description: The card's most recent review event or an empty string if never reviewed.
               requeueRatings:
                 type: array
-                description: On these grades, rotate this card to the tail instead of advancing the cursor.
+                description: Grades leading to an intraday step eligible for the active session.
                 items: { type: string, enum: [again, hard, good, easy] }
               noteId: { type: string }
               ordinal: { type: integer }
@@ -1497,6 +1506,13 @@ components:
       type: object
       required: [deduplicated, reviewedCount, currentIndex, completed, sessionSummary, requeueCard]
       properties:
+        serverTime: { type: string, format: date-time }
+        orderedCardIds:
+          type: array
+          maxItems: 500
+          uniqueItems: true
+          description: Authoritative order of preloaded IDs; currentIndex points at the next card.
+          items: { type: string }
         deduplicated: { type: boolean }
         reviewedCount: { type: integer }
         currentIndex: { type: integer }
@@ -1522,7 +1538,7 @@ components:
             recallRatio: { type: number, minimum: 0, maximum: 1 }
         requeueCard:
           type: [object, 'null']
-          description: Refreshed preloaded card for a short retry, replacing the original at the queue tail (not a second copy).
+          description: Refreshed face for an intraday step. Replace by event token and reconcile orderedCardIds; never append a duplicate.
 
     NoteSummary:
       type: object
@@ -1534,6 +1550,7 @@ components:
         noteTypeName: { type: string }
         primaryText: { type: string }
         secondaryText: { type: string }
+        thumbnailUrl: { type: string, format: uri }
         cardCount: { type: integer }
         nextReviewLabel: { type: string }
         tags: { type: array, items: { type: string } }
@@ -1657,7 +1674,11 @@ components:
         maxReviewsPerDay: { type: integer, minimum: 1, maximum: 2000 }
         relearningSteps: { type: array, minItems: 1, maxItems: 5, items: { type: string, pattern: '^[1-9][0-9]{0,3}[mh]$' } }
         maximumIntervalDays: { type: integer, minimum: 30, maximum: 36500 }
-        weights: { type: array, minItems: 19, maxItems: 19, items: { type: number } }
+        weights:
+          description: FSRS-6 default or custom vector (21); custom FSRS-5 parameters (19) retain their legacy decay.
+          oneOf:
+            - { type: array, minItems: 21, maxItems: 21, items: { type: number } }
+            - { type: array, minItems: 19, maxItems: 19, items: { type: number } }
 
     PresetListResponse:
       type: object
@@ -1683,6 +1704,9 @@ components:
             type: object
             required: [entityType, id, name, deletedAt, purgeAt, daysRemaining]
             properties:
+              deckName: { type: string }
+              imageUrl: { type: string }
+              cardCount: { type: integer, minimum: 0 }
               entityType: { type: string, enum: [note, deck] }
               id: { type: string }
               name: { type: string }
@@ -1711,6 +1735,7 @@ components:
       type: object
       required: [reviewEventId, sessionId, cardId, noteId, deckId, cardLabel, rating, durationMs, reviewedAt, localDate, prevFsrs, nextFsrs, intervalDays, intervalLabel]
       properties:
+        imageUrl: { type: string }
         reviewEventId: { type: string, format: uuid }
         sessionId: { type: string }
         cardId: { type: string }
@@ -1730,6 +1755,7 @@ components:
       type: object
       required: [reviews, nextCursor]
       properties:
+        total: { type: integer, minimum: 0 }
         reviews: { type: array, items: { $ref: '#/components/schemas/ReviewHistoryEntry' } }
         nextCursor: { type: [string, 'null'] }
 
@@ -1737,6 +1763,13 @@ components:
       type: object
       required: [cardId, reviews, preset]
       properties:
+        secondaryText: { type: string }
+        imageUrl: { type: string }
+        templateName: { type: string }
+        noteId: { type: string }
+        deckId: { type: string }
+        primaryText: { type: string }
+        due: { type: string }
         cardId: { type: string }
         reviews: { type: array, items: { $ref: '#/components/schemas/ReviewHistoryEntry' } }
         preset: { $ref: '#/components/schemas/FsrsPreset' }
@@ -1752,6 +1785,8 @@ components:
             type: object
             required: [cardId, noteId, deckId, primaryText, secondaryText, fsrs]
             properties:
+              imageUrl: { type: string }
+              templateName: { type: string }
               cardId: { type: string }
               noteId: { type: string }
               deckId: { type: string }

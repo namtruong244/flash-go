@@ -1,14 +1,29 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams, Link } from 'react-router-dom'
-import { Bookmark, Keyboard, Layers, Pause, Undo2, Volume2, ArrowLeft } from 'lucide-react'
+import {
+  Bookmark,
+  Keyboard,
+  Layers,
+  Pause,
+  Undo2,
+  Volume2,
+  RotateCcw,
+  BookOpen,
+  FileText,
+  House,
+  Play,
+} from 'lucide-react'
 import { api, mediaUrl, preload, queryClient, useApi } from '../../api/client'
 import type { Card, Session } from '../../api/models'
-import { Btn, FolderCard, Loading, Modal, Problem, Steps, useAction } from '../../design-system'
+import { Btn, Loading, Modal, Problem, Steps, useAction } from '../../design-system'
 import { useUser } from '../../app/AuthProvider'
 import { outbox, useOutbox } from '../../lib/reviewQueue'
 import { useReviewShortcuts } from '../../lib/useReviewShortcuts'
 import { SessionComplete, type Summary } from './SessionComplete'
-import { sessionProgress } from './StudyDashboard'
+import { advance, reconcile } from './learningQueue'
+import { elapsed, sessionProgress } from './StudyDashboard'
+import { ReviewAudio, ReviewFace } from './cards/ReviewFace'
+import './Review.css'
 import { BasicCardView } from './cards/BasicCardView'
 import { ClozeCardView } from './cards/ClozeCardView'
 import { KanjiBuilderCardView } from './cards/KanjiBuilderCardView'
@@ -34,16 +49,60 @@ export default function ReviewRunner() {
   return <Run key={q.data.sessionId} initial={q.data} />
 }
 function Face({ card, answer, check }: { card: Card; answer: boolean; check: () => void }) {
-  if (card.clozePayload) return <ClozeCardView card={card} answer={answer} check={check} />
+  if (card.clozePayload)
+    return (
+      <ReviewFace card={card} variant="cloze-review">
+        <ClozeCardView card={card} answer={answer} check={check} />
+      </ReviewFace>
+    )
   if (card.occlusionPayload) return <ImageOcclusionCardView card={card} answer={answer} />
-  if (card.kanjiPayload) return <KanjiBuilderCardView card={card} answer={answer} />
+  if (card.kanjiPayload) return <KanjiBuilderCardView card={card} answer={answer} check={check} />
   if (card.noteTypeKind === 'type_answer' || card.template?.typeAnswerFieldId)
     return <TypeAnswerCardView card={card} answer={answer} check={check} />
   return <BasicCardView card={card} answer={answer} />
 }
+function cardLabel(card: Card, index: number, total: number) {
+  switch (card.noteTypeKind) {
+    case 'basic_reversed':
+      return 'Basic (and reversed card)'
+    case 'basic_optional_reversed':
+      return 'Basic (optional reversed card)'
+    case 'type_answer':
+      return 'Basic (type in the answer)'
+    case 'photo_recall':
+      return 'Card ' + String(index + 1).padStart(2, '0') + '  /  ' + total
+    case 'cloze':
+      return 'Cloze'
+    default:
+      return card.noteTypeName || 'Field notes'
+  }
+}
+function direction(card: Card) {
+  if (card.kanjiPayload)
+    return 'Build the word · ' + Array.from(card.kanjiPayload.targetWord).length + ' kanji'
+  const reverse = card.template?.templateId === 'reverse'
+  const heading = card.occlusionPayload
+    ? 'Identify the part'
+    : card.clozePayload
+      ? 'Complete the sentence'
+      : card.noteTypeKind === 'type_answer'
+        ? 'Listen → Type'
+        : card.noteTypeKind === 'photo_recall'
+          ? 'Photo → Word'
+          : card.noteTypeKind.startsWith('basic')
+            ? reverse
+              ? 'Meaning → Word'
+              : 'Word → Meaning'
+            : card.templateName
+  return (
+    heading +
+    '  ·  ' +
+    (card.siblingCount > 1 ? 'Card ' + card.ordinal + ' of ' + card.siblingCount : '1 card')
+  )
+}
 function Run({ initial }: { initial: Bundle }) {
   const [s, set] = useState(initial),
-    [answer, show] = useState(false),
+    [answerKey, reveal] = useState<string>(),
     [paused, pause] = useState(false),
     [summary, finish] = useState<Summary | undefined>(s.sessionSummary)
   const started = useRef(performance.now()),
@@ -58,6 +117,12 @@ function Run({ initial }: { initial: Bundle }) {
   const key = '/study/sessions/' + s.sessionId,
     idx = s.currentIndex,
     card = s.cards[idx]
+  // A late server correction can prioritize a newly due face. Never transfer
+  // the previous face's revealed-answer state to the new prompt.
+  const prompt = card?.cardId + ':' + s.reviewedCount
+  const answer = answerKey === prompt
+  const show = (visible: boolean) => reveal(visible ? prompt : undefined)
+  const clock = useRef({ at: Date.parse(initial.serverTime), local: performance.now() })
   const audio = mediaUrl(card?.media?.find((m) => m.kind === 'audio')?.publicUrl)
   useEffect(() => {
     // Retrying changes the order, not the set of media to cache.
@@ -82,7 +147,7 @@ function Run({ initial }: { initial: Bundle }) {
     }
   }
   function toggle() {
-    show((previous) => !previous)
+    show(!answer)
   }
   function bookmark() {
     void a.run(async () => {
@@ -105,6 +170,7 @@ function Run({ initial }: { initial: Bundle }) {
         return
       }
       const updated = await api<Bundle>(key + '/undo', 'POST')
+      clock.current = { at: Date.parse(updated.serverTime), local: performance.now() }
       set(updated)
       lastQueued.current = null
       show(false)
@@ -131,40 +197,15 @@ function Run({ initial }: { initial: Bundle }) {
           durationMs,
         },
         (r) => {
+          clock.current = { at: Date.parse(r.serverTime), local: performance.now() }
           if (r.completed && r.sessionSummary) finish(r.sessionSummary as unknown as Summary)
-          else if (r.requeueCard) {
-            // The face already moved locally. Replace only this occurrence's
-            // preview; an ACK must not append a duplicate or reset the input.
-            const refreshed = r.requeueCard
-            set((v) => ({
-              ...v,
-              cards: v.cards.map((c) =>
-                c.cardEventId === eventId ? { ...refreshed, bookmarked: c.bookmarked } : c,
-              ),
-            }))
-          } else if (requeue) {
-            // A duplicate was superseded in another tab while offline.
+          else if (requeue && !r.requeueCard) {
             a.setError('This retry changed elsewhere. Reload to refresh the queue.')
-          }
+          } else set((v) => reconcile(v, eventId, r))
         },
       )
-      set((v) => ({
-        ...v,
-        // Keep a bounded queue and show the next question immediately,
-        // including a one-card retry. Wait for its authoritative intervals
-        // only if the same card is flipped before its previous ACK arrives.
-        cards: requeue
-          ? [
-              ...v.cards.slice(0, idx),
-              ...v.cards.slice(idx + 1),
-              { ...v.cards[idx], cardEventId: eventId, pendingPreview: true },
-            ]
-          : v.cards,
-        currentIndex: requeue ? idx : idx + 1,
-        reviewedCount: v.reviewedCount + 1,
-        studyTimeMs: v.studyTimeMs + durationMs,
-        canUndo: true,
-      }))
+      const now = clock.current.at + (performance.now() - clock.current.local)
+      set((v) => advance(v, rating, eventId, durationMs, now))
       show(false)
       a.setError('')
     } catch {
@@ -192,6 +233,11 @@ function Run({ initial }: { initial: Bundle }) {
         <Link to="/">Back to Study →</Link>
       </div>
     )
+  const choices = Boolean(
+    card.clozePayload?.gaps?.find((g) => g.gapIndex === card.clozePayload?.gapIndex)?.choices?.length,
+  )
+  const separateTray = Boolean(card.kanjiPayload || choices)
+  const typeAnswer = card.noteTypeKind === 'type_answer' || card.template?.typeAnswerFieldId
   return (
     <>
       <div className="row spread session-info">
@@ -199,8 +245,7 @@ function Run({ initial }: { initial: Bundle }) {
           <Layers size={20} /> {s.deckName}
         </strong>
         <small>
-          {card.templateName} · {card.ordinal} of {card.siblingCount}{' '}
-          {card.siblingCount === 1 ? 'card' : 'cards'}
+          <FileText size={18} /> {direction(card)}
         </small>
         <div className="row">
           <small>{sessionProgress(s)}</small>
@@ -208,60 +253,68 @@ function Run({ initial }: { initial: Bundle }) {
         </div>
       </div>
       <Problem error={a.error} />
-      <section className="review">
-        <FolderCard title={card.noteTypeName || 'Field notes'}>
-          <div className="row card-tools">
-            {audio && (
-              <button aria-label="Replay audio" onClick={replay}>
-                <Volume2 />
+      <section className={answer ? 'review answered' : 'review asking'}>
+        <div className="folder">
+          <span className="eyebrow">
+            <BookOpen size={17} />
+            {cardLabel(card, idx, s.totalCards)}
+          </span>
+          <div className="paper pad">
+            <div className="row card-tools">
+              {separateTray && !answer && (
+                <button aria-label="Pause" onClick={() => pause(true)}>
+                  <Pause size={20} />
+                </button>
+              )}
+              {audio && (
+                <button
+                  className="fallback-audio"
+                  aria-label="Replay audio"
+                  aria-keyshortcuts="r"
+                  onClick={replay}
+                >
+                  <Volume2 />
+                </button>
+              )}
+              {s.canUndo && (
+                <button
+                  aria-label="Undo last rating"
+                  disabled={!s.canUndo || a.busy}
+                  onClick={() => change('undo')}
+                >
+                  <Undo2 />
+                </button>
+              )}
+              <button aria-label="Bookmark" aria-pressed={card.bookmarked} onClick={bookmark}>
+                <Bookmark fill={card.bookmarked ? 'currentColor' : 'none'} />
+              </button>
+            </div>
+            <ReviewAudio.Provider value={audio ? replay : undefined}>
+              <Face key={prompt} card={card} answer={answer} check={() => show(true)} />
+            </ReviewAudio.Provider>
+            {answer && (
+              <button onClick={toggle} className="back">
+                <RotateCcw size={16} /> Back to question
               </button>
             )}
-            <button aria-label="Bookmark" aria-pressed={card.bookmarked} onClick={bookmark}>
-              <Bookmark fill={card.bookmarked ? 'currentColor' : 'none'} />
-            </button>
-            <button
-              aria-label="Undo last rating"
-              disabled={!s.canUndo || a.busy}
-              onClick={() => change('undo')}
-            >
-              <Undo2 />
-            </button>
           </div>
-          <Face
-            key={card.cardId + ':' + s.reviewedCount}
-            card={card}
-            answer={answer}
-            check={() => show(true)}
-          />
-          {answer && (
-            <button onClick={toggle} className="back">
-              <ArrowLeft size={17} /> Back to question
-            </button>
-          )}
-        </FolderCard>
-      </section>
-      {!answer ? (
-        <div className="paper pad row spread controls">
-          <Btn tone="plain" icon={Pause} onClick={() => pause(true)}>
-            Pause
-          </Btn>
-          {user.showKeyboardHints && (
-            <p>
-              <Keyboard />{' '}
-              {card.kanjiPayload
-                ? '1–8 to pick tiles'
-                : card.noteTypeKind === 'type_answer'
-                  ? 'Enter to check your answer'
-                  : card.clozePayload?.gaps?.find((g) => g.gapIndex === card.clozePayload?.gapIndex)
-                        ?.choices?.length
-                    ? '1–4 to choose an answer'
-                    : 'Space to reveal the answer'}
-            </p>
-          )}
-          <Btn onClick={toggle}>
-            {card.noteTypeKind === 'type_answer' || card.kanjiPayload ? 'Check answer' : 'Show answer'}
-          </Btn>
         </div>
+      </section>
+      {separateTray && <div id={choices ? 'review-choices' : 'review-kanji'} hidden={answer} />}
+      {!answer ? (
+        separateTray ? null : (
+          <div className="paper pad row spread controls">
+            <Btn tone="plain" icon={Pause} onClick={() => pause(true)}>
+              Pause
+            </Btn>
+            {user.showKeyboardHints && (
+              <p>
+                <Keyboard /> {typeAnswer ? 'Enter to check your spelling' : 'Space to reveal the answer'}
+              </p>
+            )}
+            <Btn onClick={toggle}>{typeAnswer ? 'Check answer' : 'Show answer'}</Btn>
+          </div>
+        )
       ) : (
         <>
           <div className="row spread">
@@ -309,15 +362,25 @@ function Run({ initial }: { initial: Bundle }) {
       )}
       {paused && (
         <Modal title="Session paused" onClose={() => pause(false)}>
-          <p>
-            {s.deckName} · {sessionProgress(s)}
-          </p>
-          <Steps value={idx} total={s.totalCards} />
-          <Problem error={a.error || sync.error} />
-          <Btn onClick={() => pause(false)}>Resume study</Btn>
-          <Btn tone="plain" onClick={() => change('pause')} disabled={a.busy}>
-            Finish later
-          </Btn>
+          <div className="pause-body">
+            <p>
+              {sessionProgress(s)} · {elapsed(s.studyTimeMs)}
+            </p>
+            <Steps value={idx} total={s.totalCards} />
+            <Problem error={a.error || sync.error} />
+            <p>
+              {sync.count ? 'Some ratings are waiting to sync.' : 'Your ratings are saved.'} Resume from
+              card {idx + 1} or return to Study and finish later.
+            </p>
+            <div className="row wrap spread">
+              <Btn tone="plain" icon={House} onClick={() => change('pause')} disabled={a.busy}>
+                Finish later
+              </Btn>
+              <Btn icon={Play} onClick={() => pause(false)}>
+                Resume review
+              </Btn>
+            </div>
+          </div>
         </Modal>
       )}
     </>

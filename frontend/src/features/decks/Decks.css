@@ -1,0 +1,489 @@
+/* Pencil 02: share spacing and action anatomy across deck dialogs. */
+.modal:has(> .deck-dialog) {
+  gap: 12px;
+}
+.modal:has(> .deck-dialog) h2,
+.page-head:has(~ :is(.deck-grid, .deck-hero)) h1,
+.deck-grid .deck-card h2,
+.deck-hero.paper h2 {
+  letter-spacing: -0.032em;
+}
+.page-head:has(~ :is(.deck-grid, .deck-hero)) .eyebrow,
+.deck-grid .eyebrow,
+.deck-hero .eyebrow,
+.deck-dialog .eyebrow {
+  letter-spacing: 0.35px;
+  line-height: 18px;
+}
+.deck-dialog :is(p, small, strong),
+.deck-dialog .deck-action > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.deck-dialog p {
+  font-size: 16px;
+}
+.deck-dialog small {
+  font-size: 15px;
+}
+.deck-dialog .deck-action {
+  width: 100%;
+  padding: 19px 4px 19px 0;
+  text-align: left;
+  border-bottom: 1px solid var(--field-line);
+}
+.deck-dialog .deck-action strong {
+  display: block;
+  font-size: 18px;
+  letter-spacing: -0.4px;
+  margin-bottom: 2px;
+}
+.deck-dialog .type-choice {
+  position: relative;
+  display: block;
+  cursor: pointer;
+}
+.deck-dialog .type-choice select {
+  width: 100%;
+  min-height: 26px;
+  border: 0;
+  padding: 0 24px 0 0;
+  font-size: 15px;
+  color: var(--muted);
+  background: none;
+}
+.deck-dialog .type-choice > svg {
+  position: absolute;
+  top: calc(50% - 10px);
+  right: 4px;
+  pointer-events: none;
+}
+.deck-dialog .dialog-actions {
+  justify-content: space-between;
+}
+.deck-dialog .dialog-actions .btn {
+  gap: 10px;
+}
+.deck-dialog .dialog-actions .ink {
+  margin-left: auto;
+}
+.deck-dialog .deck-action:focus-visible {
+  outline-offset: -3px;
+}
+.deck-dialog.deck-archive .scroll-list > .deck-action {
+  padding-left: 2px;
+}
+.deck-hero.paper .btn {
+  gap: 10px;
+}
+.deck-hero.first-note p {
+  max-width: 480px;
+}
+.deck-hero + .details .note-import {
+  font-size: 14px;
+  gap: 8px;
+}
+.deck-hero + .details > .stack {
+  gap: 12px;
+}
+.deck-hero + .details .line {
+  display: grid;
+  grid-template-columns: 76px minmax(100px, 1fr) minmax(0, 5fr) 20px;
+  gap: 22px;
+  align-items: center;
+  border: none;
+  padding: 9px 0;
+  min-height: 76px;
+  font-size: 15px;
+}
+.deck-hero + .details .line + .line {
+  margin-top: -12px;
+}
+.deck-hero + .details .line img {
+  width: 76px;
+  height: 57px;
+  object-fit: cover;
+  border-radius: 8px;
+}
+.deck-hero + .details h3,
+.deck-hero + .details strong,
+.deck-grid ~ .tools > * {
+  letter-spacing: -0.4px;
+}
+.deck-hero + .details .line strong {
+  font-size: 19px;
+}
+.deck-hero + .details .chart {
+  margin: 18px 6px 0;
+  gap: 12px;
+  min-height: 182px;
+}
+.deck-hero + .details .chart > div {
+  padding-bottom: 40px;
+  gap: 5px;
+}
+.deck-hero + .details .chart strong {
+  font-size: 14px;
+  font-weight: 500;
+}
+.deck-hero + .details .chart small {
+  font-size: 13px;
+  font-weight: 600;
+}
+@media (min-width: 1280px) {
+  .page-head:has(~ :is(.deck-grid, .deck-hero)) {
+    margin-top: 40px;
+    margin-bottom: 35px;
+  }
+  .page-head:has(~ .deck-grid) > .row {
+    margin-bottom: 13px;
+  }
+  .page-head:has(~ .deck-hero) > .row {
+    margin-bottom: 14px;
+    gap: 15px;
+  }
+  .page-head:has(~ :is(.deck-grid, .deck-hero)) > .row > .btn {
+    min-width: 0;
+    gap: 8px;
+  }
+  .page-head:has(~ .deck-grid) > .row > .plain {
+    width: 153px;
+  }
+  .page-head:has(~ .deck-grid) > .row > .ink {
+    width: 198px;
+  }
+  .page-head:has(~ .deck-hero) > .row > .plain {
+    width: 194px;
+  }
+  .page-head:has(~ .deck-hero) > .row > .ink {
+    width: 208px;
+  }
+  .deck-grid .deck-card .stack h2.long-title {
+    font-size: clamp(31px, 2.64vw, 38px);
+    line-height: 46px;
+  }
+  .deck-hero.deck-queue {
+    grid-template-columns: minmax(0, 480fr) minmax(0, 816fr);
+  }
+  .deck-hero.deck-queue > .stack {
+    padding: 33px 47px 45px 38px;
+    gap: 0;
+  }
+  .deck-hero.deck-queue h2 {
+    font-size: 55px;
+    line-height: 64px;
+    margin: 27px 0 9px -2px;
+  }
+  .deck-hero.deck-queue p {
+    font-size: 18px;
+    margin-bottom: 40px;
+  }
+  .deck-hero.deck-queue .row {
+    gap: 18px;
+  }
+  .deck-hero.deck-queue .row > .btn {
+    width: 210px;
+  }
+  .deck-hero.deck-queue .row > .btn:last-child {
+    width: 169px;
+    margin-left: auto;
+  }
+  .deck-hero.first-note {
+    grid-template-columns: minmax(0, 682fr) minmax(0, 614fr);
+  }
+  .deck-hero.first-note > .stack {
+    padding: 87px 48px 129px;
+    gap: 0;
+  }
+  .deck-hero.first-note h2 {
+    font-size: 65px;
+    line-height: 75px;
+    margin: 47px 0 38px -3px;
+  }
+  .deck-hero.first-note p {
+    font-size: 18px;
+    margin-bottom: 72px;
+  }
+  .deck-hero.first-note .btn {
+    width: 205px;
+  }
+  .deck-hero + .details {
+    grid-template-columns: minmax(0, 800fr) minmax(0, 472fr);
+    margin-top: 27px;
+    gap: 24px;
+  }
+  .deck-hero + .details > .stack {
+    padding: 26px 29px 20px;
+    min-height: 316px;
+    gap: 12px;
+  }
+  .deck-hero + .details .line {
+    padding: 9px 13px 9px 1px;
+  }
+}
+@media (min-width: 761px) {
+  .modal:has(> .deck-dialog) {
+    padding: 32px 35px var(--deck-bottom, 36px);
+  }
+  .modal:has(> .deck-dialog) h2 {
+    font-size: 39px;
+    line-height: 46px;
+  }
+  .deck-dialog.stack {
+    gap: 0;
+  }
+  .deck-dialog.stack > .field + .field {
+    margin-top: 24px;
+  }
+  .deck-dialog.stack > p:first-child {
+    margin-bottom: 38px;
+  }
+  .deck-create .dialog-actions {
+    margin-top: 64px;
+  }
+  .deck-create .plain {
+    width: 123px;
+  }
+  .deck-create .ink {
+    width: 198px;
+  }
+  .modal:has(> .deck-options) {
+    --deck-bottom: 43px;
+  }
+  .deck-options.stack > p:first-child {
+    margin-bottom: 32px;
+  }
+  .deck-options.stack > .deck-action {
+    min-height: 99px;
+  }
+  .deck-options.stack > .field + .deck-action {
+    min-height: 103px;
+    padding-top: 28px;
+  }
+  .deck-options .type-choice {
+    padding-top: 25px;
+  }
+  .deck-options .dialog-actions {
+    margin-top: 65px;
+  }
+  .deck-options .ink {
+    width: 187px;
+  }
+  .modal:has(> .deck-manage) {
+    --deck-bottom: 32px;
+  }
+  .deck-manage.stack > p:first-child {
+    margin-bottom: 27px;
+  }
+  .deck-manage.stack > .field + .deck-action {
+    min-height: 108px;
+    padding-top: 35px;
+  }
+  .deck-manage.stack > .deck-action {
+    min-height: 94px;
+  }
+  .deck-manage .dialog-actions {
+    margin-top: 33px;
+  }
+  .deck-manage .ink {
+    width: 200px;
+  }
+  .modal:has(> .deck-archive) {
+    --deck-bottom: 44px;
+  }
+  .deck-archive.stack > p:first-child {
+    margin-bottom: 23px;
+  }
+  .deck-archive.stack .deck-action {
+    min-height: 93px;
+  }
+  .deck-archive .dialog-actions {
+    margin-top: 93px;
+  }
+  .deck-archive .ink {
+    width: 214px;
+  }
+}
+@media (min-width: 761px) and (max-width: 1279px) {
+  .deck-hero + .details {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 760px) {
+  .deck-hero + .details .line {
+    grid-template-columns: 56px minmax(0, 1fr) 18px;
+    gap: 4px 12px;
+  }
+  .deck-hero + .details .line img {
+    grid-row: 1/3;
+  }
+  .deck-hero + .details .line .grow {
+    grid-row: 2;
+  }
+  .deck-hero + .details .line svg {
+    grid-row: 1/3;
+    grid-column: 3;
+  }
+  .deck-hero + .details .chart {
+    gap: 6px;
+    margin-inline: 0;
+  }
+}
+
+/* Import/export. The table becomes labelled, stacked rows on narrow screens. */
+.deck-dialog .file-picker.file-drop {
+  color: var(--muted);
+}
+.deck-dialog .file-drop strong {
+  letter-spacing: -0.4px;
+  margin-bottom: 5px;
+}
+.deck-dialog.deck-import .dialog-actions select {
+  color: var(--muted);
+  background-color: transparent;
+  border-color: transparent;
+  font-size: 14px;
+  padding-left: 0;
+  min-height: 46px;
+}
+.deck-dialog.deck-import .dialog-actions select:focus-visible {
+  border-color: var(--field-line);
+}
+.deck-dialog .column-map {
+  display: grid;
+  grid-template-columns: minmax(0, 263fr) 20px minmax(0, 289fr);
+  gap: 34px;
+  align-items: center;
+}
+.deck-dialog .column-map strong {
+  font-size: 18px;
+  letter-spacing: -0.4px;
+}
+.deck-dialog .column-map.eyebrow span:last-child {
+  grid-column: 3;
+}
+.deck-dialog .column-map select {
+  min-height: 51px;
+  background-color: var(--paper);
+  width: 100%;
+}
+.deck-dialog .map-status {
+  border-top: 1px solid var(--field-line);
+  padding-top: 20px;
+}
+.deck-dialog .back-to-map {
+  text-align: left;
+  font-size: 14px;
+}
+.deck-dialog .back-to-map:hover {
+  text-decoration: underline;
+}
+.modal:has(> .deck-mapping) {
+  width: min(710px, 94vw);
+}
+@media (min-width: 761px) {
+  .modal:has(> .deck-export) {
+    --deck-bottom: 42px;
+  }
+  .deck-export .toggle {
+    margin: 41px 2px 22px 0;
+    letter-spacing: -0.4px;
+  }
+  .deck-export .dialog-actions {
+    margin-top: 76px;
+  }
+  .deck-export .ink {
+    width: 218px;
+  }
+  .modal:has(> .deck-import) {
+    --deck-bottom: 28px;
+  }
+  .deck-import.stack > p:first-child {
+    margin-bottom: 29px;
+  }
+  .deck-import .file-picker.file-drop {
+    min-height: 152px;
+    margin: 0 -1px 30px;
+    max-width: none;
+  }
+  .deck-import.stack > .field + .field {
+    margin-top: 22px;
+  }
+  .deck-import .dialog-actions {
+    margin-top: 31px;
+  }
+  .deck-import .ink {
+    width: 219px;
+  }
+  .modal:has(> .deck-mapping) {
+    --deck-bottom: 35px;
+  }
+  .deck-mapping.stack > p:first-child {
+    margin-bottom: 44px;
+  }
+  .deck-mapping .column-map.eyebrow {
+    margin-bottom: 22px;
+  }
+  .deck-mapping .column-map:not(.eyebrow) + .column-map {
+    margin-top: 36px;
+  }
+  .deck-mapping .map-status {
+    margin: 46px 0 53px;
+    padding-top: 28px;
+  }
+  .deck-mapping .ink {
+    width: 226px;
+  }
+  .deck-mapping .plain {
+    width: 174px;
+  }
+  .modal:has(> .deck-result) {
+    --deck-bottom: 43px;
+  }
+  .deck-result.stack > p:first-child {
+    margin-bottom: 26px;
+  }
+  .deck-result .deck-action {
+    min-height: 94px;
+  }
+  .deck-result .dialog-actions {
+    margin-top: 84px;
+  }
+  .deck-result .ink {
+    width: 208px;
+  }
+  .modal:has(> .deck-errors) {
+    --deck-bottom: 42px;
+  }
+  .deck-errors.stack > p:first-child {
+    margin-bottom: 11px;
+  }
+  .deck-errors .deck-action {
+    min-height: 95px;
+  }
+  .deck-errors .back-to-map {
+    margin: 28px 0 32px;
+  }
+  .deck-errors .plain {
+    width: 214px;
+  }
+  .deck-errors .ink {
+    width: 210px;
+  }
+}
+@media (max-width: 600px) {
+  .deck-dialog .column-map.eyebrow,
+  .deck-dialog .column-map svg {
+    display: none;
+  }
+  .deck-dialog .column-map {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+  .deck-dialog .dialog-actions > * {
+    width: 100%;
+  }
+  .deck-dialog .deck-action {
+    padding-block: 12px;
+  }
+}

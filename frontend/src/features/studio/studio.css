@@ -1,0 +1,521 @@
+/* Field Notes: paper front / back leaves are both live block lists, not
+   separate examples below the editor. Keep growing content accessible. */
+.studio {
+  padding: 24px 29px 34px;
+  background: #d5e3d3;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.studio .studio-top {
+  gap: 10px;
+  min-height: 42px;
+}
+.studio .studio-top h2 {
+  margin-right: auto;
+}
+.studio .studio-top .btn {
+  min-height: 42px;
+  gap: 10px;
+  padding-block: 8px;
+}
+.studio .layout-hint {
+  margin: 5px 0 25px;
+  font-size: 15px;
+}
+.studio .template-bar {
+  gap: 18px;
+  font-size: 15px;
+  min-height: 44px;
+  margin-bottom: 21px;
+}
+.studio .template-bar > button:last-child {
+  margin-left: auto;
+}
+.studio .tab-list {
+  gap: 6px;
+  max-width: 100%;
+  overflow: auto;
+  padding: 4px;
+  margin: -4px;
+}
+.studio .tab-list button {
+  padding: 10px 15px;
+  border-radius: 11px;
+  white-space: nowrap;
+  flex-shrink: 0;
+  max-width: 240px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.studio .tab-list [aria-pressed='true'] {
+  background: var(--ink);
+  color: var(--paper);
+}
+.layout-sides.two {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 21px;
+}
+.layout-sides .example-card {
+  padding: 12px 20px 16px;
+  border: 0;
+  background: var(--paper);
+  border-radius: 17px;
+  overflow: auto;
+  min-width: 0;
+  min-height: 452px;
+  overscroll-behavior: contain;
+}
+.embedded .layout-sides .example-card {
+  height: 452px;
+}
+.studio .side-label {
+  padding-bottom: 7px;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 12px;
+}
+.studio .side-label select {
+  min-height: 32px;
+  padding: 3px 24px 3px 6px;
+  font-size: 13px;
+  max-width: 48%;
+  background-position: right 3px center;
+  background-color: transparent;
+  border-color: transparent;
+}
+.studio .example-card .sort-item {
+  margin-top: 10px;
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+  align-items: start;
+  gap: 7px;
+}
+.studio .example-card .sort-item .row {
+  gap: 9px;
+}
+.studio .layout-content .blocks {
+  margin: 8px 0 0 -22px;
+  max-width: calc(100% + 22px);
+  width: calc(100% + 22px);
+}
+.studio .layout-content .layout-block.plain {
+  padding: 0;
+  font-size: 20px;
+}
+.layout-content > small {
+  margin: 10px 0;
+  color: var(--muted);
+}
+.studio .example-card .sort-item button > svg {
+  width: 16px;
+  height: 16px;
+}
+.studio .layout-sides img:not(.pins img) {
+  width: 100%;
+  height: 150px;
+  object-fit: cover;
+  border-radius: 10px;
+}
+.studio .photo-slot {
+  min-height: 145px;
+  background: var(--mint);
+  border-radius: 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 8px;
+}
+.studio .studio-details {
+  margin-bottom: 18px;
+  align-items: end;
+}
+.studio .block-palette {
+  margin-bottom: 18px;
+}
+.studio .draft-side {
+  gap: 10px;
+}
+.studio .draft-side h2 {
+  font-size: clamp(28px, 4.5vw, 65px);
+}
+.studio .draft-side h2.draft-passage {
+  font-size: clamp(22px, 2vw, 30px);
+  line-height: 1.38;
+}
+.studio .draft-side p {
+  color: var(--ink);
+}
+.studio .draft-side .pins.editable {
+  width: fit-content;
+  max-width: 100%;
+  margin: 8px auto;
+}
+.studio .draft-side .pins.editable img {
+  width: auto;
+  max-height: 253px;
+}
+.studio .draft-side .pins b {
+  font-size: 13px;
+  max-width: 55%;
+  min-width: auto;
+  overflow-wrap: anywhere;
+}
+.studio .draft-side .diff {
+  font-size: 27px;
+  gap: 5px;
+}
+.studio .draft-side .diff .missing {
+  background: var(--lime);
+  color: var(--ink);
+}
+.studio .draft-side .field select {
+  min-height: 38px;
+  padding-block: 5px;
+  background-color: var(--mint);
+  align-self: start;
+}
+.studio .kanji-sample {
+  gap: 6px;
+}
+.studio .kanji-sample b {
+  background: var(--mint);
+  border: 1px solid var(--field-line);
+  border-radius: 8px;
+  text-align: center;
+  flex: 1 1 28px;
+  font-size: 22px;
+  padding: 4px;
+}
+.studio .kanji-sample.solution b {
+  font-size: clamp(32px, 4vw, 58px);
+  padding-block: 12px;
+}
+.studio .example-card details {
+  margin-top: 16px;
+  font-size: 14px;
+  color: var(--muted);
+}
+.studio .example-card summary {
+  cursor: pointer;
+}
+.studio .modal:has(.full-preview) {
+  width: min(94vw, 917px);
+  min-height: min(90dvh, 717px);
+}
+.studio .full-preview {
+  flex: 1;
+  border: 0;
+  padding: 0;
+}
+.studio .full-preview .blocks:has(img) {
+  display: flex;
+  flex-direction: column;
+}
+.studio .full-preview img {
+  border-radius: 14px;
+  width: 100%;
+  height: 311px;
+  object-fit: cover;
+}
+.studio .full-preview .layout-block.plain {
+  font-size: clamp(30px, 5.2vw, 76px);
+  padding: 0;
+  line-height: 1.1;
+  letter-spacing: -0.045em;
+}
+.studio .modal:has(.add-template) {
+  min-height: min(90dvh, 573px);
+}
+.studio .modal:has(.style-context) {
+  min-height: min(90dvh, 606px);
+}
+.studio .modal:has(.style-context, .add-template) > .btn {
+  margin-top: auto;
+  align-self: end;
+  min-width: 204px;
+}
+.studio :is(.style-context, .add-template) {
+  margin-top: -10px;
+  font-size: 16px;
+}
+.studio .swatches {
+  margin-top: 10px;
+  gap: 10px;
+}
+.studio .swatches button {
+  width: 46px;
+  height: 46px;
+  border-radius: 10px;
+  border: 1px solid var(--field-line);
+}
+.studio .swatches [aria-pressed='true'] {
+  border-color: var(--ink);
+}
+.studio.with-code {
+  padding: 0;
+  background: none;
+}
+.code-screen > .row {
+  margin-bottom: 24px;
+}
+.code-screen > .row > h2 {
+  margin-right: auto;
+}
+.studio.embedded .code-screen {
+  background: #d5e3d3;
+  border-radius: 0 20px 20px 0;
+  padding: 18px;
+}
+.studio.embedded .code-screen h2 {
+  font-size: 26px;
+}
+.template-code {
+  display: grid;
+  grid-template-columns: minmax(0, 710fr) minmax(0, 586fr);
+  min-height: 669px;
+  background: var(--paper);
+  border-radius: 18px;
+}
+.template-code > * {
+  padding: 30px;
+}
+.template-code .code-panel {
+  border-radius: 18px 0 0 18px;
+  background: var(--ink);
+  color: var(--paper);
+}
+.template-code .code-panel .tag {
+  color: var(--ink);
+}
+.template-code .code-panel .plain {
+  background: transparent;
+  color: var(--paper);
+  border-color: transparent;
+}
+.template-code .code-panel .ink {
+  color: var(--lime);
+  border-color: transparent;
+  border-bottom-color: var(--lime);
+  border-radius: 0;
+}
+.template-code .code-panel select {
+  background-color: var(--lime);
+  color: var(--ink);
+}
+.template-code textarea.code {
+  flex: 1;
+  resize: vertical;
+  background: var(--ink);
+  color: var(--paper);
+  border-color: #6f9182;
+  caret-color: var(--lime);
+}
+.template-code .preview-canvas {
+  background: var(--mint);
+  border-radius: 14px;
+  flex: 1;
+  padding: 28px;
+  overflow: auto;
+}
+.template-code .preview-btn {
+  align-self: start;
+}
+.studio.embedded .template-code {
+  min-height: 565px;
+}
+.studio.embedded .template-code > * {
+  padding: 15px;
+}
+@media (max-width: 1200px) {
+  .studio {
+    padding: 20px;
+  }
+  .layout-sides.two {
+    gap: 12px;
+  }
+  .layout-sides .example-card {
+    padding-inline: 13px;
+  }
+  .studio .template-bar {
+    gap: 12px;
+  }
+}
+@media (max-width: 760px) {
+  .layout-sides.two,
+  .template-code {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .embedded .layout-sides .example-card {
+    height: auto;
+    min-height: 270px;
+  }
+  .studio .studio-details .field {
+    flex: 1 1 220px;
+  }
+  .studio .template-bar > button:last-child {
+    margin-left: 0;
+  }
+  .template-code > * {
+    padding: 15px;
+  }
+  .template-code .code-panel {
+    border-radius: 18px 18px 0 0;
+  }
+  .studio .preview-btn {
+    font-size: 13px;
+  }
+}
+.modal:has(> .fields-board) {
+  width: min(90vw, 1296px);
+  padding: 0;
+  gap: 0;
+  min-height: min(676px, 90dvh);
+}
+.modal:has(> .fields-board) > .row:first-child {
+  padding: 8px 20px;
+  background: var(--sage);
+}
+.modal:has(> .fields-board) > .row:first-child h2 {
+  font-size: 16px;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  font-weight: 600;
+}
+.fields-board {
+  display: grid;
+  grid-template-columns: minmax(0, 815fr) minmax(0, 481fr);
+  flex: 1;
+}
+.fields-board.add-field {
+  grid-template-columns: minmax(0, 450fr) minmax(0, 846fr);
+}
+.fields-board > .stack {
+  padding: 22px 28px;
+  gap: 13px;
+  overflow-wrap: anywhere;
+}
+.fields-board > aside {
+  background: #d5e3d3;
+}
+.fields-board > aside > .btn {
+  margin-top: auto;
+}
+.fields-board.add-field > .stack {
+  gap: 10px;
+}
+.fields-board.add-field .field {
+  gap: 4px;
+}
+.fields-board .field :is(input, select) {
+  min-height: 44px;
+  padding-block: 8px;
+}
+.fields-board .field-table {
+  overflow: auto;
+  padding: 5px;
+  max-height: 440px;
+}
+.fields-board .field-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) 1fr 1.1fr 1.3fr 30px;
+  align-items: center;
+  gap: 10px;
+  min-width: 535px;
+  font-size: 15px;
+}
+.fields-board .field-row.eyebrow {
+  padding: 8px 0 8px 38px;
+  border-bottom: 1px solid var(--line);
+  font-size: 12px;
+  min-width: 573px;
+}
+.fields-board .sort-item {
+  min-width: 573px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  padding: 8px 0;
+  border-radius: 0;
+  min-height: 66px;
+}
+.fields-board .sort-item:has([data-active='true']) {
+  background: var(--mint);
+  border-radius: 7px;
+}
+.fields-board .sort-item input {
+  min-height: 37px;
+  background: transparent;
+  padding: 4px;
+  border-color: transparent;
+  font-weight: 600;
+}
+.fields-board .new-field-preview {
+  background: #ecf5d9;
+  border-radius: 10px;
+  padding: 10px;
+  border: 1px solid #92b092;
+}
+.fields-board .example-card {
+  min-height: 360px;
+}
+.modal:has(.delete-field) {
+  width: min(94vw, 648px);
+  min-height: min(90dvh, 425px);
+}
+.modal:has(.delete-field) > .row:last-child {
+  margin-top: auto;
+}
+@media (max-width: 1000px) {
+  .fields-board,
+  .fields-board.add-field {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .fields-board > .stack {
+    padding: 16px;
+  }
+}
+
+.studio .layout-content[data-field='front'] .layout-block.plain {
+  font-size: clamp(32px, 4vw, 60px);
+  line-height: 1.1;
+  letter-spacing: -0.045em;
+}
+.studio .layout-content[data-field='back'] .layout-block.plain {
+  font-size: clamp(23px, 2vw, 30px);
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+}
+
+/* Use a single title row in the dedicated HTML editor. Keep a compact
+   breadcrumb to return to note types and leave the live preview in view. */
+.page-head:has(+ .standalone.with-code) {
+  margin-bottom: 8px;
+}
+.page-head:has(+ .standalone.with-code) h1,
+.page-head:has(+ .standalone.with-code) > .row {
+  display: none;
+}
+.standalone.with-code .code-screen > .row {
+  margin-bottom: 36px;
+}
+.standalone.with-code .code-screen > .row > h2 {
+  font-size: clamp(32px, 4vw, 52px);
+}
+.template-code .code-panel > .row {
+  justify-content: flex-start;
+  gap: 8px;
+}
+.template-code .code-panel > .row > select {
+  margin-left: auto;
+  min-height: 44px;
+  max-width: 176px;
+  padding-block: 6px;
+}
+@media (min-width: 1100px) and (min-height: 920px) {
+  .modal:has(> .fields-board) {
+    margin: 228px auto auto;
+    max-height: calc(100dvh - 244px);
+  }
+}

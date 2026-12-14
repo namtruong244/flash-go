@@ -18,6 +18,7 @@ from reportlab.lib.colors import HexColor, white
 from reportlab.lib.styles import ParagraphStyle
 from reportlab.lib.utils import ImageReader
 from reportlab.pdfbase import pdfmetrics
+from reportlab.pdfbase.cidfonts import UnicodeCIDFont
 from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.pdfgen.canvas import Canvas
 from reportlab.platypus import Paragraph
@@ -36,11 +37,12 @@ CATEGORIES = {
     "missing": ("CHƯA CÓ ĐÚNG TRẠNG THÁI", "#FBE7D1"),
 }
 WIDTH, HEIGHT = 1440, 960
+CJK = re.compile(r"[\u3000-\u30ff\u31f0-\u31ff\u3400-\u9fff\uff66-\uff9f]+")
 
 
 def normalize_text(value):
     if isinstance(value, list):
-        return "; ".join(normalize_text(item) for item in value if item)
+        return "; ".join(normalize_text(item).rstrip(".;") for item in value if item)
     return re.sub(r"[\x00-\x1f\x7f]", " ", str(value or "")).strip()
 
 
@@ -62,7 +64,7 @@ def load_rows(suites):
             key = row.get("id", row.get("frameId"))
             if not isinstance(key, str) or not re.fullmatch(r"[A-Za-z0-9]+", key) or key in rows:
                 raise ValueError(f"Invalid or duplicate screen ID: {key}")
-            label = row.get("status", row.get("kind"))
+            label = normalize_text(row.get("status", row.get("kind"))).lower()
             label = {"demo": "live", "local": "live", "mock": "fixture"}.get(label, label)
             if label not in CATEGORIES:
                 raise ValueError(f"Unknown evidence category for {key}: {label}")
@@ -100,11 +102,13 @@ def report_image(path, quality):
 
 
 def print_block(pdf, text, x, top, width, max_height, initial=16):
+    cjk_face = "Flash Japanese" if "Flash Japanese" in pdfmetrics.getRegisteredFontNames() else "HeiseiKakuGo-W5"
+    markup = CJK.sub(lambda match: f'<font face="{cjk_face}">{match[0]}</font>', escape(text))
     for size in range(initial, 10, -1):
         style = ParagraphStyle("caption", fontName="Flash Text", textColor=INK,
                                fontSize=size, leading=size * 1.36, splitLongWords=True,
                                spaceBefore=0, spaceAfter=0)
-        paragraph = Paragraph(escape(text), style)
+        paragraph = Paragraph(markup, style)
         _, height = paragraph.wrap(width, max_height)
         if height <= max_height:
             paragraph.drawOn(pdf, x, top-height)
@@ -127,6 +131,37 @@ def footer(pdf, n, total, commit, source):
     pdf.drawRightString(W - PAD, 29, f"{n} / {total}")
 
 
+def write_markdown(args, frames, rows, inventory):
+    counts = Counter(row[0] for row in rows.values())
+    reference = ("Ảnh xuất trực tiếp từ Pencil." if inventory.get("nativePencil") else
+                 "Ảnh tham chiếu dựng độc lập từ file .pen; không phải ảnh xuất trực tiếp từ Pencil.")
+    caveat = " Đây là bản đo **trước khi sửa**." if args.baseline else ""
+    lines = [
+        "# Flash Go · Đối chiếu giao diện theo từng màn",
+        "",
+        f"Ảnh Chromium 1440×960 từ mã nguồn `{args.commit}`.{caveat} {reference}",
+        "",
+        f"**82 cặp ảnh:** {counts['live']} bằng luồng app cục bộ, "
+        f"{counts['fixture']} dùng fixture, {counts['missing']} chưa có đúng trạng thái.",
+        "Có ảnh đối chứng trong PDF. Độ phủ trạng thái không đồng nghĩa khớp từng pixel.",
+        "",
+        "Thanh báo dữ liệu demo là chủ ý. Không đưa thanh kéo đáp án trở lại theo FR-011.",
+        "",
+    ]
+    previous = None
+    vietnamese = {"live": "App cục bộ", "fixture": "Fixture", "missing": "Chưa có đúng trạng thái"}
+    for group, id_, title in frames:
+        if group != previous:
+            lines.extend(["", "## " + group, "", "| Khung | Dữ liệu | Đã kiểm tra | Còn lệch hoặc lưu ý |",
+                          "| --- | --- | --- | --- |"])
+            previous = group
+        kind, assertion, difference, _ = rows[id_]
+        values = [f"`{id_}` {title}", vietnamese[kind], assertion, difference or "—"]
+        lines.append("| " + " | ".join(value.replace("|", r"\|") for value in values) + " |")
+    args.markdown.parent.mkdir(parents=True, exist_ok=True)
+    args.markdown.write_text("\n".join(lines).strip() + "\n", encoding="utf-8")
+
+
 def generate(args):
     frames = named_frame_list()
     rows = load_rows(args.suites)
@@ -134,18 +169,26 @@ def generate(args):
     if set(rows) != expected:
         raise ValueError(f"Coverage must include all 82 screens. Missing: {expected-set(rows)}; extra: {set(rows)-expected}")
     inventory = json.loads((args.references / "inventory.json").read_text(encoding="utf-8"))
-    if set(entry["id"] for entry in inventory["frames"]) != expected:
+    reference_frames = {entry["id"]: entry for entry in inventory["frames"]}
+    if len(inventory["frames"]) != len(expected) or set(reference_frames) != expected:
         raise ValueError("Reference inventory does not match actual Flash Go screen inventory.")
     if inventory["sha256"] != hashlib.sha256(DESIGN.read_bytes()).hexdigest():
         raise ValueError("Reference PNGs are not from the current design file.")
     for _, id_, _ in frames:
-        require_png(args.references / (id_ + ".png"))
+        design_png = args.references / (id_ + ".png")
+        require_png(design_png)
+        if hashlib.sha256(design_png.read_bytes()).hexdigest() != reference_frames[id_]["sha256"]:
+            raise ValueError(f"Reference image does not match inventory: {id_}")
         require_png(rows[id_][3])
     source = "PENCIL GỐC" if inventory.get("nativePencil") else "DỰNG LẠI TỪ .PEN"
     if not re.fullmatch(r"[a-f0-9]{7,40}", args.commit):
         raise ValueError("Pass a verified Git commit SHA.")
     pdfmetrics.registerFont(TTFont("Flash Text", str(args.font)))
     pdfmetrics.registerFont(TTFont("Flash Bold", str(args.bold)))
+    if args.japanese_font:
+        pdfmetrics.registerFont(TTFont("Flash Japanese", str(args.japanese_font)))
+    else:
+        pdfmetrics.registerFont(UnicodeCIDFont("HeiseiKakuGo-W5"))
     args.output.parent.mkdir(parents=True, exist_ok=True)
     output = args.output.with_suffix(".part.pdf")
     pdf = Canvas(str(output), pagesize=(W, H), pageCompression=1, invariant=1)
@@ -158,7 +201,7 @@ def generate(args):
     label(pdf, "FLASH GO  /  DESIGN REVIEW", PAD, H - 73, 17, MUTED, True)
     label(pdf, "Đối chiếu 82 màn hình", PAD, H - 152, 55, INK, True)
     status = Counter(row[0] for row in rows.values())
-    label(pdf, f"{status['live']} luồng thật    ·    {status['fixture']} có fixture    ·    {status['missing']} chưa có đúng trạng thái",
+    label(pdf, f"{status['live']} luồng cục bộ    ·    {status['fixture']} dùng fixture    ·    {status['missing']} còn thiếu",
           PAD, H - 201, 22, INK, True)
     baseline_note = ("BẢN SO SÁNH TRƯỚC KHI CHỈNH. " if args.baseline else "")
     provenance = (
@@ -171,14 +214,14 @@ def generate(args):
                 "với dữ liệu riêng dùng để kiểm tra. Một số trạng thái cần giả lập OTP, AI hoặc media. "
                 "Việc mở được một màn không đồng nghĩa với khớp từng pixel.",
                 PAD, H - 232, 1415, 128, 23)
-    label(pdf, "DANH MỤC  /  BẤM TÊN NHÓM ĐỂ MỞ", PAD, 487, 17, MUTED, True)
+    label(pdf, "DANH MỤC  /  BẤM TÊN NHÓM ĐỂ MỞ", PAD, 445, 17, MUTED, True)
     starts = dict()
     for i, (group, id_, _) in enumerate(frames, start=2):
         if group not in starts:
             starts[group] = (i, id_)
     for idx, (group, (page, id_)) in enumerate(starts.items()):
         column, row = divmod(idx, 6)
-        x, y = PAD + column * (PANEL + GAP), 438 - row * 48
+        x, y = PAD + column * (PANEL + GAP), 396 - row * 48
         pdf.setFillColor(HexColor("#EDF3EA"))
         pdf.roundRect(x, y-12, PANEL, 42, radius=6, fill=1, stroke=0)
         label(pdf, group, x + 12, y + 4, 18, INK)
@@ -224,6 +267,8 @@ def generate(args):
         pdf.showPage()
     pdf.save()
     output.replace(args.output)
+    if args.markdown:
+        write_markdown(args, frames, rows, inventory)
     print(f"Saved {args.output.name}: 82 valid image pairs and one contents page.")
 
 
@@ -233,9 +278,11 @@ if __name__ == "__main__":
     parser.add_argument("--suite", dest="suites", action="append", required=True, type=Path)
     parser.add_argument("--commit", required=True)
     parser.add_argument("--output", required=True, type=Path)
+    parser.add_argument("--markdown", type=Path, help="Write the per-frame evidence ledger.")
     parser.add_argument("--baseline", action="store_true", help="Label a pre-fix report.")
     parser.add_argument("--quality", default=88, type=int, choices=(0, *range(80, 101)),
                         metavar="0|80..100", help="JPEG quality at full size; 0 keeps PNG lossless.")
     parser.add_argument("--font", type=Path, default=Path("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"))
     parser.add_argument("--bold", type=Path, default=Path("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"))
+    parser.add_argument("--japanese-font", type=Path, help="Embed a static Japanese TrueType font in captions.")
     generate(parser.parse_args())

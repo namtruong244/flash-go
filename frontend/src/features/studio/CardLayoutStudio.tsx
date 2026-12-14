@@ -1,15 +1,17 @@
-import { useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
-import { Plus, SlidersHorizontal, X } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
+import { Plus, SlidersHorizontal, X, Eye, CodeXml, Check, ImagePlus } from 'lucide-react'
 import { api, refresh, useTypes } from '../../api/client'
 import type { Block, NoteType, Values } from '../../api/models'
 import { Btn, Head, Label, Loading, Modal, Problem, useAction, useToast } from '../../design-system'
-import { Range } from '../../design-system/controls'
+import { DraftSide, type Draft } from './DraftSide'
+import './studio.css'
 import { ManageFields, Sortable } from './ManageFieldsPage'
 import { TemplateCode, validate } from './TemplateCodePage'
 import { TemplatePreview } from './TemplatePreview'
 export default function CardLayoutStudio() {
   const { id } = useParams(),
+    [search] = useSearchParams(),
     types = useTypes(),
     t = types.data?.noteTypes?.find((t) => t.noteTypeId === id)
   if (!t)
@@ -21,7 +23,11 @@ export default function CardLayoutStudio() {
           Add note +
         </Link>
       </Head>
-      <Studio type={t} values={Object.fromEntries(t.fields.map((f) => [f.fieldId, f.name]))} />
+      <Studio
+        fieldsOpen={search.has('fields')}
+        type={t}
+        values={Object.fromEntries(t.fields.map((f) => [f.fieldId, f.name]))}
+      />
     </>
   )
 }
@@ -31,15 +37,24 @@ export function Studio({
   values,
   media,
   onUpdate,
+  draft,
+  onLayoutDirty,
+  fieldsOpen,
 }: {
   type: NoteType
   values: Values
   media?: Record<string, string>
+  draft?: Draft
+  onLayoutDirty?: (v: boolean) => void
+  fieldsOpen?: boolean
   onUpdate?: (v: NoteType) => void
 }) {
   const [nt, set] = useState(type),
     [template, edit] = useState(type.templates[0]),
-    [modal, open] = useState(''),
+    [modal, open] = useState(fieldsOpen ? 'fields' : ''),
+    [typed, setTyped] = useState(''),
+    [from, front] = useState(''),
+    [to, backField] = useState(''),
     [name, rename] = useState(''),
     [index, pick] = useState(0),
     [where, side] = useState<Side>('backBlocks'),
@@ -71,180 +86,349 @@ export function Studio({
       [where]: template[where].map((b, i) => (i === index ? { ...b, ...change } : b)),
     })
   }
-  const previews = (
-    <div className="two">
-      {[false, true].map((back) => (
-        <div className="paper stack example-card" key={String(back)}>
-          <div className="eyebrow">{back ? 'Back' : 'Front'}</div>
-          <TemplatePreview
-            template={template}
-            fields={values}
-            definitions={nt.fields}
-            back={back}
-            media={media}
-          />
-        </div>
-      ))}
-    </div>
+  const specialized =
+    draft && ['type_answer', 'cloze', 'kanji_builder', 'image_occlusion'].includes(nt.kind)
+  const dirty =
+    JSON.stringify(nt.templates.find((t) => t.templateId === template.templateId)) !==
+    JSON.stringify(template)
+  useEffect(() => {
+    onLayoutDirty?.(dirty)
+  }, [dirty, onLayoutDirty])
+  const resetButton = dirty && (
+    <button
+      type="button"
+      disabled={a.busy}
+      onClick={() => {
+        edit(nt.templates.find((t) => t.templateId === template.templateId) || nt.templates[0])
+        a.setError('')
+      }}
+    >
+      Reset template
+    </button>
   )
-  return (
-    <section className="paper pad stack">
-      <div className="row spread wrap">
-        <h2 className="compact-heading">Card layout</h2>
-        <Btn className="compact" tone="plain" icon={null} onClick={() => open('fields')}>
-          Manage fields
-        </Btn>
-      </div>
-      <div className="row wrap">
-        <select
-          aria-label="Card template"
-          value={template.templateId}
-          onChange={(e) => edit(nt.templates.find((t) => t.templateId === e.target.value)!)}
-        >
-          {nt.templates.map((t) => (
-            <option key={t.templateId} value={t.templateId}>
-              {t.name}
-            </option>
-          ))}
-        </select>
-        <button onClick={() => open('new')}>
-          <Plus size={16} /> Add template
-        </button>
-        <button onClick={() => edit({ ...template, useCustomHtml: !template.useCustomHtml })}>
-          {template.useCustomHtml ? 'Visual editor' : 'HTML / CSS'}
-        </button>
-      </div>
-      <Label label="Template name">
-        <input
-          maxLength={80}
-          value={template.name}
-          onChange={(e) => edit({ ...template, name: e.target.value })}
-        />
-      </Label>
-      {(nt.kind === 'type_answer' || template.typeAnswerFieldId) && (
-        <Label label="Type answer field">
-          <select
-            value={template.typeAnswerFieldId || ''}
-            onChange={(e) => edit({ ...template, typeAnswerFieldId: e.target.value })}
+  const saveButton = (
+    <Btn
+      icon={Check}
+      disabled={a.busy || !!error || !template.name.trim()}
+      onClick={() =>
+        a.run(async () => {
+          const r = await api<{ noteType: NoteType }>(url + '/' + template.templateId, 'PUT', template)
+          changed(r.noteType)
+          toast('Card layout saved.')
+        })
+      }
+    >
+      Save template
+    </Btn>
+  )
+  const previewButton = (
+    <Btn className="compact preview-btn" tone="plain" icon={Eye} onClick={() => open('preview')}>
+      Preview both sides
+    </Btn>
+  )
+  const codeButton = (
+    <button type="button" onClick={() => edit({ ...template, useCustomHtml: !template.useCustomHtml })}>
+      <CodeXml size={18} /> {template.useCustomHtml ? 'Visual editor' : 'HTML / CSS'}
+    </button>
+  )
+  const tabs =
+    nt.kind === 'cloze' && draft?.gaps.length
+      ? draft.gaps.map((g, i) => (
+          <button
+            key={g.gapIndex}
+            aria-pressed={i === draft.activeGap}
+            onClick={() => draft.selectGap(i)}
           >
-            {nt.fields
-              .filter((f) => ['text', 'rich_text'].includes(f.type))
-              .map((f) => (
-                <option key={f.fieldId} value={f.fieldId}>
-                  {f.name}
-                </option>
-              ))}
-          </select>
-        </Label>
-      )}
-      {template.useCustomHtml ? (
-        <TemplateCode template={template} fields={nt.fields} change={edit} />
-      ) : (
+            {String(g.gapIndex).padStart(2, '0')} · {g.answer}
+          </button>
+        ))
+      : nt.kind === 'image_occlusion' && draft?.pins.length
+        ? draft.pins.map((pin, i) => (
+            <button
+              key={pin.labelIndex}
+              aria-pressed={i === draft.activeLabel}
+              onClick={() => draft.selectLabel(i)}
+            >
+              {String(pin.labelIndex).padStart(2, '0')} · {pin.text || 'Label'}
+            </button>
+          ))
+        : nt.templates.map((t, i) => (
+            <button
+              key={t.templateId}
+              aria-pressed={template.templateId === t.templateId}
+              disabled={dirty && t.templateId !== template.templateId}
+              onClick={() => {
+                if (!dirty) edit(t)
+              }}
+            >
+              {String(i + 1).padStart(2, '0')} · {t.name}
+            </button>
+          ))
+  const help = {
+    type_answer: 'Drag fields onto either side. Choose which field to check against the typed answer.',
+    image_occlusion: 'Position a label on the photo. Each label creates a card with its own answer.',
+    cloze: 'Select text to create gaps. Drag extra fields onto the front or back of each card.',
+    kanji_builder:
+      'Choose the answer field and add distractors. Drag supporting fields onto either side.',
+  }
+  return (
+    <section
+      className={
+        'paper studio ' +
+        (draft ? 'embedded' : 'standalone') +
+        (template.useCustomHtml ? ' with-code' : '')
+      }
+    >
+      {!template.useCustomHtml && (
         <>
-          <small>Drag fields onto either side. Drag the handles to reorder them.</small>
-          <div className="row wrap">
-            {nt.fields.map((f) => (
-              <span
-                key={f.fieldId}
-                className="tag"
-                draggable
-                onDragStart={(e) => e.dataTransfer.setData('text/plain', f.fieldId)}
+          <div className="row wrap spread studio-top">
+            <h2 className="compact-heading">Card layout</h2>
+            {!draft && (
+              <Btn
+                className="compact"
+                tone="plain"
+                icon={null}
+                disabled={dirty}
+                onClick={() => open('fields')}
               >
-                {f.name}
-              </span>
-            ))}
+                Manage fields
+              </Btn>
+            )}
+            {resetButton}
+            {dirty && draft && saveButton}
+            {previewButton}
           </div>
-          <div className="two">
-            {(['frontBlocks', 'backBlocks'] as const).map((s) => (
-              <section
-                className="stack dropzone"
-                key={s}
-                onDragOver={(e) => e.preventDefault()}
-                onDrop={(e) => {
-                  e.preventDefault()
-                  add(s, e.dataTransfer.getData('text/plain'))
-                }}
-              >
-                <span className="eyebrow">{s === 'frontBlocks' ? 'Front' : 'Back'}</span>
+          <p className="layout-hint">
+            {help[nt.kind as keyof typeof help] ||
+              'Drag fields onto either side. Drag the handles to reorder them.'}
+          </p>
+          <div className="row wrap template-bar">
+            <div className="row tab-list">{tabs}</div>
+            <button
+              type="button"
+              disabled={dirty || a.busy}
+              onClick={() => {
+                front('')
+                backField('')
+                open('new')
+              }}
+            >
+              <Plus size={17} /> Add template
+            </button>
+            {codeButton}
+          </div>
+          {!draft && (
+            <div className="row wrap studio-details">
+              <Label label="Template name">
+                <input
+                  maxLength={80}
+                  value={template.name}
+                  onChange={(e) => edit({ ...template, name: e.target.value })}
+                />
+              </Label>
+              {(nt.kind === 'type_answer' || template.typeAnswerFieldId) && (
+                <Label label="Type answer field">
+                  <select
+                    value={template.typeAnswerFieldId || ''}
+                    onChange={(e) => edit({ ...template, typeAnswerFieldId: e.target.value })}
+                  >
+                    {nt.fields
+                      .filter((f) => ['text', 'rich_text'].includes(f.type))
+                      .map((f) => (
+                        <option key={f.fieldId} value={f.fieldId}>
+                          {f.name}
+                        </option>
+                      ))}
+                  </select>
+                </Label>
+              )}
+              {saveButton}
+            </div>
+          )}
+          {!draft && (
+            <div className="row wrap block-palette">
+              {nt.fields.map((f) => (
+                <span
+                  key={f.fieldId}
+                  draggable
+                  className="tag"
+                  onDragStart={(e) => e.dataTransfer.setData('text/plain', f.fieldId)}
+                >
+                  {f.name}
+                </span>
+              ))}
+            </div>
+          )}
+          <div className="two layout-sides">
+            {(['frontBlocks', 'backBlocks'] as const).map((s) => {
+              const back = s === 'backBlocks'
+              const blocks = (
                 <Sortable
                   items={template[s] || []}
                   change={(items) => edit({ ...template, [s]: items })}
                 >
-                  {(b, i) => (
-                    <>
-                      <button
-                        className="grow text-left"
-                        onClick={() => {
-                          side(s)
-                          pick(i)
-                          open('style')
-                        }}
+                  {(b, i) => {
+                    const field = nt.fields.find((f) => f.fieldId === b.fieldId)
+                    const value = values[b.fieldId]
+                    const single = { ...template, [s]: [b] }
+                    return (
+                      <div
+                        data-field={b.fieldId}
+                        className={'layout-content grow ' + (field?.type || '')}
                       >
-                        {nt.fields.find((f) => f.fieldId === b.fieldId)?.name}{' '}
-                        <SlidersHorizontal size={15} />
-                      </button>
-                      <button
-                        aria-label="Remove block"
-                        onClick={() => edit({ ...template, [s]: template[s].filter((m) => m !== b) })}
-                      >
-                        <X size={15} />
-                      </button>
-                    </>
-                  )}
+                        <div className="row">
+                          <button
+                            className="grow row spread text-left eyebrow"
+                            onClick={() => {
+                              side(s)
+                              pick(i)
+                              open('style')
+                            }}
+                          >
+                            {field?.name}
+                            <SlidersHorizontal size={15} />
+                          </button>
+                          <button
+                            aria-label="Remove block"
+                            onClick={() =>
+                              edit({ ...template, [s]: template[s].filter((m) => m !== b) })
+                            }
+                          >
+                            <X size={15} />
+                          </button>
+                        </div>
+                        {!specialized &&
+                          (value !== undefined && value !== '' ? (
+                            <TemplatePreview
+                              template={single}
+                              fields={values}
+                              definitions={nt.fields}
+                              back={back}
+                              media={media}
+                            />
+                          ) : field?.type === 'image' ? (
+                            <div className="photo-slot">
+                              <ImagePlus />
+                              Choose an image
+                            </div>
+                          ) : (
+                            <small>{field?.name}</small>
+                          ))}
+                      </div>
+                    )
+                  }}
                 </Sortable>
-                <select
-                  aria-label={'Add block to ' + s}
-                  value=""
-                  onChange={(e) => add(s, e.target.value)}
+              )
+              return (
+                <section
+                  className="paper dropzone example-card"
+                  key={s}
+                  onDragOver={(e) => e.preventDefault()}
+                  onDrop={(e) => {
+                    e.preventDefault()
+                    add(s, e.dataTransfer.getData('text/plain'))
+                  }}
                 >
-                  <option value="">+ Add block</option>
-                  {nt.fields
-                    .filter((f) => !template[s]?.some((b) => b.fieldId === f.fieldId))
-                    .map((f) => (
-                      <option key={f.fieldId} value={f.fieldId}>
-                        {f.name}
-                      </option>
-                    ))}
-                </select>
-              </section>
-            ))}
+                  <div className="row spread side-label">
+                    <span className="eyebrow">{back ? 'Back' : 'Front'}</span>
+                    <select
+                      aria-label={'Add block to ' + s}
+                      value=""
+                      onChange={(e) => add(s, e.target.value)}
+                    >
+                      <option value="">+ Add block</option>
+                      {nt.fields
+                        .filter((f) => !template[s]?.some((b) => b.fieldId === f.fieldId))
+                        .map((f) => (
+                          <option key={f.fieldId} value={f.fieldId}>
+                            {f.name}
+                          </option>
+                        ))}
+                    </select>
+                  </div>
+                  {specialized && draft ? (
+                    <>
+                      <div className="stack draft-side">
+                        <DraftSide
+                          type={nt}
+                          draft={draft}
+                          template={template}
+                          edit={edit}
+                          values={values}
+                          back={back}
+                          media={media}
+                          typed={typed}
+                          setTyped={setTyped}
+                        />
+                      </div>
+                      <details>
+                        <summary>Layout blocks</summary>
+                        {blocks}
+                      </details>
+                    </>
+                  ) : (
+                    blocks
+                  )}
+                </section>
+              )
+            })}
           </div>
         </>
       )}
-      {previews}
+      {template.useCustomHtml && (
+        <div className="code-screen">
+          <div className="row spread wrap">
+            <h2>Card template</h2>
+            {resetButton}
+            {codeButton}
+            {saveButton}
+          </div>
+          <TemplateCode
+            template={template}
+            fields={nt.fields}
+            change={edit}
+            values={values}
+            media={media}
+            preview={previewButton}
+          />
+        </div>
+      )}
       <Problem error={a.error} />
-      <div className="row spread wrap">
-        <button onClick={() => open('preview')}>Preview both sides</button>
-        <Btn
-          disabled={a.busy || !!error}
-          onClick={() =>
-            a.run(async () => {
-              const r = await api<{ noteType: NoteType }>(
-                url + '/' + template.templateId,
-                'PUT',
-                template,
-              )
-              changed(r.noteType)
-              toast('Card layout saved.')
-            })
-          }
-        >
-          Save template
-        </Btn>
-      </div>
-      {modal === 'fields' && <ManageFields type={nt} save={changed} onClose={close} />}
+      {modal === 'fields' && <ManageFields type={nt} values={values} save={changed} onClose={close} />}
       {modal === 'new' && (
-        <Modal title="Add template" onClose={close}>
+        <Modal title="Add a card" onClose={close}>
+          <p className="add-template">Create another review card from the same note.</p>
           <Label label="Name">
-            <input value={name} onChange={(e) => rename(e.target.value)} />
+            <input maxLength={80} value={name} onChange={(e) => rename(e.target.value)} />
           </Label>
-          <p>Start with a copy of {template.name}.</p>
+          {(['Front', 'Back'] as const).map((s) => (
+            <Label key={s} label={s}>
+              <select
+                value={s === 'Front' ? from : to}
+                onChange={(e) => (s === 'Front' ? front : backField)(e.target.value)}
+              >
+                <option value="">Copy from {template.name}</option>
+                {nt.fields.map((f) => (
+                  <option key={f.fieldId} value={f.fieldId}>
+                    {f.name}
+                  </option>
+                ))}
+              </select>
+            </Label>
+          ))}
           <Problem error={a.error} />
           <Btn
             disabled={a.busy || !name.trim()}
             onClick={() =>
               a.run(async () => {
-                const r = await api<NoteType>(url, 'POST', { ...template, templateId: undefined, name })
+                const r = await api<NoteType>(url, 'POST', {
+                  ...template,
+                  templateId: undefined,
+                  name,
+                  ...((from || to) && { useCustomHtml: false }),
+                  ...(from && { frontBlocks: [{ fieldId: from }] }),
+                  ...(to && { backBlocks: [{ fieldId: to }] }),
+                })
                 changed(r, r.templates.at(-1)!.templateId)
                 rename('')
                 close()
@@ -267,6 +451,10 @@ export function Studio({
       )}
       {modal === 'style' && block && (
         <Modal title="Field appearance" onClose={close}>
+          <p className="style-context">
+            {nt.fields.find((f) => f.fieldId === block.fieldId)?.name} /{' '}
+            {where === 'frontBlocks' ? 'Front' : 'Back'} of {template.name}
+          </p>
           <Label label="Block style">
             <select
               value={block.style || 'plain'}
@@ -277,34 +465,47 @@ export function Studio({
               ))}
             </select>
           </Label>
-          <Label label="Font">
-            <select
-              value={block.fontFamily || 'Poppins'}
-              onChange={(e) => style({ fontFamily: e.target.value })}
-            >
-              {['Poppins', 'Noto Sans JP', 'IBM Plex Mono', 'Inter'].map((f) => (
-                <option key={f}>{f}</option>
+          <div className="row">
+            <Label label="Font">
+              <select
+                value={block.fontFamily || 'Poppins'}
+                onChange={(e) => style({ fontFamily: e.target.value })}
+              >
+                {['Poppins', 'Noto Sans JP', 'IBM Plex Mono', 'Inter'].map((f) => (
+                  <option key={f}>{f}</option>
+                ))}
+              </select>
+            </Label>
+            <Label label="Size">
+              <select
+                value={block.fontSizePx || 17}
+                onChange={(e) => style({ fontSizePx: +e.target.value })}
+              >
+                {Array.from({ length: 61 }, (_, i) => i + 12).map((n) => (
+                  <option key={n} value={n}>
+                    {n} px
+                  </option>
+                ))}
+              </select>
+            </Label>
+          </div>
+          <fieldset>
+            <legend className="eyebrow">Background</legend>
+            <div className="row wrap swatches">
+              {['surface', 'paper', 'sage', 'mint', 'lime', 'amber'].map((color) => (
+                <button
+                  type="button"
+                  key={color}
+                  className={'bg-' + color}
+                  aria-label={color}
+                  aria-pressed={(block.backgroundToken || 'paper') === color}
+                  onClick={() => style({ backgroundToken: color })}
+                >
+                  {(block.backgroundToken || 'paper') === color && <Check size={20} />}
+                </button>
               ))}
-            </select>
-          </Label>
-          <Label label={'Size · ' + (block.fontSizePx || 17) + 'px'}>
-            <Range
-              min={12}
-              max={72}
-              value={block.fontSizePx || 17}
-              onChange={(e) => style({ fontSizePx: +e.target.value })}
-            />
-          </Label>
-          <Label label="Background">
-            <select
-              value={block.backgroundToken || 'paper'}
-              onChange={(e) => style({ backgroundToken: e.target.value })}
-            >
-              {['surface', 'paper', 'sage', 'mint', 'lime', 'amber'].map((f) => (
-                <option key={f}>{f}</option>
-              ))}
-            </select>
-          </Label>
+            </div>
+          </fieldset>
           <Btn onClick={close}>Done</Btn>
         </Modal>
       )}
@@ -334,14 +535,14 @@ function Preview({
     flip(false)
   }
   return (
-    <Modal wide title="Card preview" onClose={close}>
+    <Modal wide title="Preview card" onClose={close}>
       <div className="row spread">
         <strong>
           {shown.name} · {index + 1} / {templates.length}
         </strong>
         <span className="tag">{back ? 'Back' : 'Front'}</span>
       </div>
-      <div className="paper stack example-card">
+      <div className="paper stack example-card full-preview">
         <TemplatePreview
           template={shown}
           fields={values}

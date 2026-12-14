@@ -204,6 +204,6 @@ test('UX: native buttons beat shortcuts; rating row fits laptop and full desktop
     await fitsWidth(page)
     await expect(page.locator('.ratings')).toBeInViewport({ ratio: 0.99 })
   }
-  await page.keyboard.press('3')
+  await page.keyboard.press('4')
   await expect(page.getByText('How you rated the cards')).toBeVisible()
 })

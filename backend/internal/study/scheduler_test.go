@@ -13,21 +13,25 @@ var instant = time.Date(2026, 12, 13, 14, 22, 0, 0, time.UTC)
 
 func TestPreviewAndSubmissionAgree(t *testing.T) {
 	p := DefaultPreset()
-	if len(p.Weights) != 19 || p.Weights[0] != 0.40255 || p.Weights[18] != 0.6621 {
-		t.Fatalf("expected FSRS-5: %v", p.Weights)
+	if len(p.Weights) != 21 || p.Weights[0] != 0.212 || p.Weights[20] != 0.1542 {
+		t.Fatalf("expected FSRS-6: %v", p.Weights)
 	}
 	c := New(instant)
 	now := instant
 	// Exercise all four candidate transitions at each step, not just the
 	// chosen one. Replaying the same inputs must not depend on wall time.
-	for _, rating := range []string{"again", "hard", "good", "again", "hard", "easy", "good", "again", "good"} {
+	for _, rating := range []string{"again", "hard", "good", "good", "again", "hard", "easy", "good", "again", "good"} {
 		preview, err := Previews(c, p, now)
 		if err != nil || len(preview) != 4 {
 			t.Fatalf("preview for %s: %v", c.State, err)
 		}
 		for _, candidate := range []string{"again", "hard", "good", "easy"} {
 			next, err := Next(c, p, candidate, now)
-			if err != nil || next.Reps != c.Reps+1 || !next.LastReview.Equal(now) || preview[candidate] != Describe(next.Due.Sub(now)) {
+			delay := next.Due.Sub(now)
+			if next.ScheduledDays > 0 {
+				delay = time.Duration(next.ScheduledDays) * day
+			}
+			if err != nil || next.Reps != c.Reps+1 || !next.LastReview.Equal(now) || preview[candidate] != Describe(delay) {
 				t.Fatalf("mismatched %s from %s: %+v, %v", candidate, c.State, next, err)
 			}
 		}
@@ -41,12 +45,12 @@ func TestPreviewAndSubmissionAgree(t *testing.T) {
 		}
 		c, now = n, n.Due
 	}
-	if c.State != "review" || c.Lapses != 2 || c.Reps != 9 {
+	if c.State != "review" || c.Lapses != 2 || c.Reps != 10 {
 		t.Fatalf("wrong final state %+v", c)
 	}
 }
 
-func TestFSRS5IntervalsAndRelearningSteps(t *testing.T) {
+func TestFSRS6IntervalsAndRelearningSteps(t *testing.T) {
 	p := DefaultPreset()
 	p.RelearningSteps = []string{"7m", "1h", "4h"}
 	c := New(instant)
@@ -54,16 +58,16 @@ func TestFSRS5IntervalsAndRelearningSteps(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for grade, label := range map[string]string{"again": "1 min", "hard": "5 min", "good": "10 min", "easy": "16 days"} {
+	for grade, label := range map[string]string{"again": "1 min", "hard": "6 min", "good": "10 min", "easy": "8 days"} {
 		if intervals[grade].Label != label {
 			t.Errorf("%s: %+v", grade, intervals[grade])
 		}
 	}
-	if intervals["easy"].DotPosition != 14 || intervals["good"].DotPosition != 0 {
+	if intervals["easy"].DotPosition != 8 || intervals["good"].DotPosition != 0 {
 		t.Fatal(intervals)
 	}
 	c, err = Next(c, p, "easy", instant)
-	if err != nil || c.State != "review" || c.Stability != 15.69105 || c.ScheduledDays != 16 {
+	if err != nil || c.State != "review" || c.Stability != 8.2956 || c.ScheduledDays != 8 {
 		t.Fatal(c, err)
 	}
 	for _, transition := range []struct {
@@ -151,7 +155,8 @@ func TestCivilDays(t *testing.T) {
 }
 
 func TestQueueOrdersAndFilters(t *testing.T) {
-	_, end, _ := DayBounds(instant, "Asia/Ho_Chi_Minh")
+	loc, _ := time.LoadLocation("Asia/Ho_Chi_Minh")
+	end := StudyStart(instant.In(loc)).AddDate(0, 0, 1)
 	cards := []Candidate{
 		{CardID: "n1", FSRS: New(instant), CreatedAt: instant, Status: "active"},
 		{CardID: "n2", FSRS: New(instant), CreatedAt: instant.Add(-time.Hour), Status: "active"},
@@ -163,11 +168,11 @@ func TestQueueOrdersAndFilters(t *testing.T) {
 		{CardID: "trashed", FSRS: New(instant), Status: "trashed"},
 		{CardID: "suspended", FSRS: New(instant), Status: "active", Suspended: true},
 	}
-	opts := DefaultPreset().Remaining(2, 98, false)
+	opts := DefaultPreset().Remaining(2, 95, false)
 	for order, want := range map[string][]string{
-		"reviews_first": {"r", "today", "n2", "n1"},
-		"new_first":     {"n2", "n1", "r", "today"},
-		"mixed":         {"r", "n2", "today", "n1"},
+		"reviews_first": {"r", "today", "n2", "n1", "soon"},
+		"new_first":     {"r", "n2", "n1", "today", "soon"},
+		"mixed":         {"r", "n2", "today", "n1", "soon"},
 	} {
 		opts.Order = order
 		got, err := Queue(cards, opts, instant, "Asia/Ho_Chi_Minh")
@@ -177,7 +182,7 @@ func TestQueueOrdersAndFilters(t *testing.T) {
 	}
 	opts = DefaultPreset().Remaining(4, 99, true)
 	got, err := Queue(cards, opts, instant, "UTC")
-	if err != nil || !slices.Equal(got, []string{"r"}) {
+	if err != nil || !slices.Equal(got, []string{"r", "soon"}) {
 		t.Fatal(got, err)
 	}
 	for i := 0; i < 501; i++ {

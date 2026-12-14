@@ -167,7 +167,7 @@ test('resize, open a modal during hover, then switch app sections', async ({ pag
   for (const name of ['Progress', 'Study', 'Decks', 'Study', 'Progress']) {
     await page.getByRole('navigation').getByRole('link', { name, exact: true }).click()
   }
-  await expect(page.getByRole('heading', { name: 'Progress', exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Your week', exact: true })).toBeVisible()
   await expect(page.locator('.progress-dashboard')).toBeVisible()
   await expect(page.getByRole('navigation').locator('[aria-current=page]')).toHaveText('Progress')
   await expect(page.getByRole('alert')).toHaveCount(0)
@@ -285,10 +285,10 @@ test('repeat flips, duplicate grade and queued review while the first save waits
     await page.evaluate(() => {
       for (let i = 0; i < 2; i++)
         window.dispatchEvent(
-          new KeyboardEvent('keydown', { key: '3', code: 'Digit3', bubbles: true, cancelable: true }),
+          new KeyboardEvent('keydown', { key: '4', code: 'Digit4', bubbles: true, cancelable: true }),
         )
     })
-    await page.keyboard.press('3')
+    await page.keyboard.press('4')
     await expect(page.getByText('1 of 4 reviewed')).toBeVisible()
     await expect(answer).toBeVisible()
     await expect(page.locator('.review h1')).not.toHaveText(initial)
@@ -296,7 +296,7 @@ test('repeat flips, duplicate grade and queued review while the first save waits
     await page.setViewportSize({ width: 390, height: 844 })
     await answer.click()
     await expect(ratings).toHaveCount(4)
-    await page.locator('.ratings button.good').click()
+    await page.locator('.ratings button.easy').click()
     await expect(page.getByText('2 of 4 reviewed')).toBeVisible()
     expect(submissions).toHaveLength(1)
   } finally {
@@ -307,7 +307,7 @@ test('repeat flips, duplicate grade and queued review while the first save waits
   await page.setViewportSize({ width: 1440, height: 960 })
   for (let i = 2; i < 4; i++) {
     await answer.click()
-    await page.locator('.ratings button.good').click()
+    await page.locator('.ratings button.easy').click()
   }
   await expect(page.getByText('How you rated the cards')).toBeVisible()
   expect(submissions.map((e) => e.cardId)).toEqual(cards.map((c) => c.cardId))

@@ -65,11 +65,11 @@ test('explore: separate tabs rate a stale card, then explicitly recover the auth
     await expect(btn(tab, 'Back to question')).toBeVisible()
   }
   const accepted = waitRating(page)
-  await page.keyboard.press('3')
+  await page.keyboard.press('4')
   expect((await accepted).status()).toBe(200)
   await expect(page.getByRole('status', { name: 'Synced' })).toBeVisible()
   const stale = waitRating(other)
-  await other.keyboard.press('4')
+  await other.keyboard.press('3')
   expect((await stale).status()).toBe(409)
   await expect(btn(other, discard)).toBeVisible()
   await other.reload()
@@ -80,7 +80,7 @@ test('explore: separate tabs rate a stale card, then explicitly recover the auth
   await expect(other.getByRole('alert')).toHaveCount(0)
   await btn(other, 'Show answer').click()
   const next = waitRating(other)
-  await other.keyboard.press('3')
+  await other.keyboard.press('4')
   expect((await next).status()).toBe(200)
   await expect(other.getByText('2 of 3 reviewed')).toBeVisible()
 })
@@ -106,7 +106,7 @@ test('explore: server accepts a rating but the browser loses the ACK; retry reus
     },
     { times: 1 },
   )
-  await page.keyboard.press('3')
+  await page.keyboard.press('4')
   await expect(btn(page, 'Try again')).toBeVisible()
   await expect(btn(page, discard)).toHaveCount(0)
   const retry = waitRating(page)
@@ -133,7 +133,7 @@ test('explore: a missing session does not erase the following valid rating durin
     sessionId,
     reviewEventId: randomUUID(),
     cardId: s.cards[0].cardId,
-    rating: 'good',
+    rating: 'easy',
     durationMs: 1500,
   }))
   // Seed only the legacy queue of this synthetic demo, not any other browser data.
@@ -262,7 +262,7 @@ test('explore: another tab saving successfully cannot erase a different unsent r
     },
     { times: 1 },
   )
-  await page.locator('button.good').click()
+  await page.locator('button.easy').click()
   await expect(btn(page, 'Try again')).toBeVisible()
   const saved = waitRating(other)
   await other.locator('button.easy').click()

@@ -55,7 +55,7 @@ func TestApplyExistingPresetOnActiveRelearningStep(t *testing.T) {
 		want := c
 		want.Step = 0
 		want.ScheduledDays = 1
-		want.Due = c.LastReview.Add(day)
+		want.Due = StudyStart(*c.LastReview).AddDate(0, 0, 1).UTC()
 		if !reflect.DeepEqual(changed, want) {
 			t.Fatalf("got %+v, want %+v", changed, want)
 		}

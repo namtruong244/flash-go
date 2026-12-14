@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { LogOut, UserRound, Keyboard, Settings2 } from 'lucide-react'
 import { useUser, signOut } from '../../app/AuthProvider'
+import './settings.css'
 import { mediaUrl } from '../../api/client'
 
 export function ProfileMenu() {
@@ -74,7 +75,6 @@ export function ProfileMenu() {
             <Keyboard />
             Keyboard shortcuts
           </Link>
-          <hr />
           <button onClick={() => signOut()}>
             <LogOut />
             Sign out

@@ -1,8 +1,9 @@
 import { useState } from 'react'
-import { Pin, Sparkles } from 'lucide-react'
+import { Pin, Sparkles, Check, ShieldCheck } from 'lucide-react'
 import { api } from '../../api/client'
 import type { Kanji, Gap } from '../../api/models'
-import { Btn, Label, Modal, Problem, Toggle, useAction, useToast } from '../../design-system'
+import './assist.css'
+import { Btn, Modal, Problem, Toggle, useAction, useToast } from '../../design-system'
 export function KanjiSuggestions({
   initial,
   reading,
@@ -38,77 +39,107 @@ export function KanjiSuggestions({
       set({ ...current, targetGlosses: data.targets, distractors: data.suggestions })
     })
   }
+  const chars = Array.from(current.targetWord)
   return (
-    <Modal title="AI distractors" onClose={close}>
-      <h2>
-        {current.targetWord} · {meaning}
-      </h2>
-      <div className="row">
-        <Label label="Similarity">
-          <select value={similarity} onChange={(e) => choose(e.target.value)}>
+    <Modal title="Choose distractors" onClose={close}>
+      <div className="stack assist kanji-assist">
+        <p>Compare each suggestion with the correct kanji above it.</p>
+        <div className="row wrap match-controls">
+          <select aria-label="Similarity" value={similarity} onChange={(e) => choose(e.target.value)}>
             {['mixed', 'shape', 'meaning', 'radical'].map((k) => (
-              <option key={k}>{k}</option>
+              <option key={k} value={k}>
+                {k[0].toUpperCase() + k.slice(1)} similarity
+              </option>
             ))}
           </select>
-        </Label>
-        <Label label="Distractors">
-          <input
-            type="number"
-            min={1}
-            max={8}
-            value={count}
-            onChange={(e) => quantity(Math.min(8, Math.max(1, +e.target.value)))}
-          />
-        </Label>
-      </div>
-      <Btn tone="plain" icon={Sparkles} onClick={generate} disabled={a.busy}>
-        {current.distractors.length ? 'Regenerate' : 'Generate suggestions'}
-      </Btn>
-      {current.distractors.map((d, i) => (
-        <div className="row line" key={i}>
-          <h3>
-            {current.targetGlosses?.[d.targetIndex]?.kanji ||
-              Array.from(current.targetWord)[d.targetIndex]}{' '}
-            → {d.kanji}
-          </h3>
-          <div className="grow">
-            {d.gloss}
-            <small>{d.similarityType}</small>
-          </div>
-          <button
-            type="button"
-            aria-pressed={d.pinned}
-            aria-label={'Pin ' + d.kanji}
-            onClick={() =>
-              set({
-                ...current,
-                distractors: current.distractors.map((v) => (v === d ? { ...v, pinned: !v.pinned } : v)),
-              })
-            }
-          >
-            <Pin fill={d.pinned ? 'currentColor' : 'none'} />
-          </button>
+          <select aria-label="Distractors" value={count} onChange={(e) => quantity(+e.target.value)}>
+            {Array.from({ length: 8 }, (_, i) => (
+              <option key={i} value={i + 1}>
+                {i + 1} distractors
+              </option>
+            ))}
+          </select>
+          <Btn tone="plain" icon={Sparkles} onClick={generate} disabled={a.busy}>
+            {current.distractors.length ? 'Regenerate' : 'Generate suggestions'}
+          </Btn>
         </div>
-      ))}
-      <small>
-        {Array.from(current.targetWord).length} correct + {current.distractors.length} distractors
-      </small>
-      <div className="row wrap tray">
-        {[...Array.from(current.targetWord), ...current.distractors.map((d) => d.kanji)].map((c, i) => (
-          <b key={i}>{c}</b>
-        ))}
+        <div className="kanji-branches">
+          {chars.map((target, i) => {
+            const entry = current.targetGlosses.find((t) => t.kanji === target)
+            return (
+              <div key={i} className="kanji-branch">
+                <div className="row source-glyph">
+                  <strong>{target}</strong>
+                  <span>
+                    {entry?.reading}
+                    <small>{entry?.gloss}</small>
+                  </span>
+                </div>
+                <div className="candidate-list">
+                  {current.distractors
+                    .filter((d) => d.targetIndex === i || (!chars[d.targetIndex] && i === 0))
+                    .map((d, j) => (
+                      <button
+                        className="paper"
+                        type="button"
+                        key={j}
+                        aria-pressed={!!d.pinned}
+                        aria-label={'Pin ' + d.kanji}
+                        title={d.gloss}
+                        onClick={() =>
+                          set({
+                            ...current,
+                            distractors: current.distractors.map((v) =>
+                              v === d ? { ...v, pinned: !v.pinned } : v,
+                            ),
+                          })
+                        }
+                      >
+                        <Pin size={16} fill={d.pinned ? 'currentColor' : 'none'} />
+                        <strong>{d.kanji}</strong>
+                        {d.gloss}
+                        <small>{d.similarityType}</small>
+                      </button>
+                    ))}
+                </div>
+              </div>
+            )
+          })}
+        </div>
+        <div className="row spread wrap">
+          <small>
+            <Pin size={17} /> Pinned choices stay when you regenerate.
+          </small>
+          <strong>
+            {current.distractors.length} of {count} selected
+          </strong>
+        </div>
+        <Problem error={a.error} />
+        <div className="row wrap assist-actions">
+          <div>
+            <span className="eyebrow">Your tray</span>
+            <div>
+              {chars.length} correct + {current.distractors.length} distractors
+            </div>
+          </div>
+          <div className="row wrap tray">
+            {[...chars, ...current.distractors.map((d) => d.kanji)].map((c, i) => (
+              <b key={i}>{c}</b>
+            ))}
+          </div>
+          <Btn
+            disabled={!current.distractors.length || a.busy}
+            icon={Check}
+            onClick={() => {
+              save(current)
+              close()
+              toast('Distractors applied.', () => save(initial))
+            }}
+          >
+            Apply distractors
+          </Btn>
+        </div>
       </div>
-      <Problem error={a.error} />
-      <Btn
-        disabled={!current.distractors.length || a.busy}
-        onClick={() => {
-          save(current)
-          close()
-          toast('Distractors applied.', () => save(initial))
-        }}
-      >
-        Apply distractors
-      </Btn>
     </Modal>
   )
 }
@@ -151,54 +182,80 @@ export function ClozeSuggestions({
       mark((v) => [...new Set([...v, index])])
     })
   }
+  const pos =
+    gap.start != null && passage.slice(gap.start, gap.end) === gap.answer
+      ? gap.start
+      : passage.indexOf(gap.answer)
   return (
-    <Modal title="AI cloze choices" onClose={close}>
-      <div className="row spread">
-        <button type="button" disabled={a.busy || index === 0} onClick={() => select(index - 1)}>
-          Previous gap
-        </button>
-        <span className="tag">
-          Gap {index + 1} / {draft.length}
-        </span>
-        <button
-          type="button"
-          disabled={a.busy || index === draft.length - 1}
-          onClick={() => select(index + 1)}
-        >
-          Next gap
-        </button>
+    <Modal title="Choose distractors" onClose={close}>
+      <div className="stack assist cloze-assist">
+        <div className="row wrap">
+          <p className="grow">
+            Gap {index + 1} of {draft.length} · {gap.hint}
+          </p>
+          <button type="button" disabled={a.busy || index === 0} onClick={() => select(index - 1)}>
+            Previous gap
+          </button>
+          <Btn
+            tone="plain"
+            disabled={a.busy || index === draft.length - 1}
+            onClick={() => select(index + 1)}
+          >
+            Next gap
+          </Btn>
+        </div>
+        <div className="sentence-context">
+          {pos < 0 ? (
+            passage
+          ) : (
+            <>
+              {passage.slice(0, pos)}
+              <mark>{gap.answer}</mark>
+              {passage.slice(pos + gap.answer.length)}
+            </>
+          )}
+        </div>
+        <div className="row wrap">
+          <span className="eyebrow">Suggestions</span>
+          <span className="eyebrow grow">Why it doesn’t fit</span>
+          <Btn tone="plain" icon={Sparkles} disabled={a.busy} onClick={generate}>
+            {generated.includes(index) ? 'Regenerate' : 'Generate choices'}
+          </Btn>
+        </div>
+        <div className="cloze-results">
+          {gap.choices?.map((c, i) => (
+            <section key={i} className="choice row">
+              <strong>{c.text}</strong>
+              <p>{c.rationale}</p>
+            </section>
+          ))}
+        </div>
+        {!!gap.excludedAlternatives?.length && (
+          <div className="row">
+            <ShieldCheck size={21} />
+            {gap.excludedAlternatives.join(' · ')}
+          </div>
+        )}
+        <Problem error={a.error} />
+        <div className="row spread wrap assist-actions">
+          <Toggle
+            label="Shuffle choices"
+            value={gap.shuffleChoices}
+            onChange={(shuffleChoices) => patch({ shuffleChoices })}
+          />
+          <Btn
+            disabled={a.busy || !generated.length}
+            icon={Check}
+            onClick={() => {
+              save(draft)
+              close()
+              toast('AI choices applied.', () => save(gaps))
+            }}
+          >
+            Apply choices
+          </Btn>
+        </div>
       </div>
-      <p>{passage}</p>
-      <h3>{gap.answer}</h3>
-      <Btn tone="plain" disabled={a.busy} onClick={generate}>
-        {generated.includes(index) ? 'Regenerate' : 'Generate choices'}
-      </Btn>
-      {gap.choices?.map((c, i) => (
-        <section key={i}>
-          <strong>{c.text}</strong>
-          <small className="eyebrow">Why it doesn’t fit</small>
-          <p>{c.rationale}</p>
-        </section>
-      ))}
-      {!!gap.excludedAlternatives?.length && (
-        <small>Excluded: {gap.excludedAlternatives.join(' · ')}</small>
-      )}
-      <Toggle
-        label="Shuffle choices"
-        value={gap.shuffleChoices}
-        onChange={(shuffleChoices) => patch({ shuffleChoices })}
-      />
-      <Problem error={a.error} />
-      <Btn
-        disabled={a.busy || !generated.length}
-        onClick={() => {
-          save(draft)
-          close()
-          toast('AI choices applied.', () => save(gaps))
-        }}
-      >
-        Apply choices
-      </Btn>
     </Modal>
   )
 }

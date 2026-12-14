@@ -28,8 +28,8 @@ func TestSingleCardAgainRetryIsBoundedAndReplaySafe(t *testing.T) {
 		face = obj(result["requeueCard"])
 		if flag(result, "completed") || result["sessionSummary"] != nil ||
 			str(face, "cardEventId") != str(body, "reviewEventId") ||
-			str(obj(obj(face["intervalPreviews"])["again"]), "label") != "5 min" ||
-			!slices.Equal(stringsOf(face["requeueRatings"]), []string{"again", "hard"}) {
+			str(obj(obj(face["intervalPreviews"])["again"]), "label") != "1 min" ||
+			!slices.Equal(stringsOf(face["requeueRatings"]), []string{"again", "hard", "good"}) {
 			t.Fatal("wrong retry state or stale preview", result)
 		}
 		stale := ratingBody(cid, secondID, "easy")
@@ -56,14 +56,18 @@ func TestSingleCardAgainRetryIsBoundedAndReplaySafe(t *testing.T) {
 	if num(undone, "reviewedCount") != 8 || !reflect.DeepEqual(h.snapshot().get("card", cid)["fsrs"], oldState) {
 		t.Fatal("undo changed the earlier attempts")
 	}
-	finish := h.call("POST", path+"/reviews", ratingBody(cid, thirdID, "good"), 200)
+	advance := h.call("POST", path+"/reviews", ratingBody(cid, thirdID, "good"), 200)
+	if flag(advance, "completed") || slices.Contains(stringsOf(obj(advance["requeueCard"])["requeueRatings"]), "good") {
+		t.Fatal("Good must advance to the last step, then graduate", advance)
+	}
+	finish := h.call("POST", path+"/reviews", ratingBody(cid, "21381978-4444-4000-9141-03703b11c360", "good"), 200)
 	summary := obj(finish["sessionSummary"])
-	if !flag(finish, "completed") || num(summary, "totalCards") != 1 || num(summary, "reviewedCount") != 9 ||
-		num(summary, "recalled") != 1 || num(obj(summary["ratingCounts"]), "again") != 8 {
+	if !flag(finish, "completed") || num(summary, "totalCards") != 1 || num(summary, "reviewedCount") != 10 ||
+		num(summary, "recalled") != 2 || num(obj(summary["ratingCounts"]), "again") != 8 {
 		t.Fatal("ratings and unique cards conflated", finish)
 	}
 	day := h.snapshot().get("daily", "2026-12-13#"+h.did)
-	if num(day, "introduced") != 1 || num(day, "reviews") != 9 || num(day, "inSessionRetries") != 8 {
+	if num(day, "introduced") != 1 || num(day, "reviews") != 10 || num(day, "inSessionRetries") != 9 {
 		t.Fatal("retry corrupted deck counts", day)
 	}
 }
@@ -83,24 +87,22 @@ func TestReviewLapseUsesPresetStepsAndDoesNotPullLongStepsForward(t *testing.T) 
 			session := h.start()
 			path := "/study/sessions/" + str(session, "sessionId")
 			duration, _ := time.ParseDuration(step)
-			short := duration < 20*time.Minute
-			if slices.Contains(stringsOf(rows(session["cards"])[0]["requeueRatings"]), "again") != short {
-				t.Fatal("wrong learn-ahead preview")
-			}
+			short := slices.Contains(stringsOf(rows(session["cards"])[0]["requeueRatings"]), "again")
 			body := ratingBody(cid, secondID, "again")
 			body["expectedRequeue"] = !short
 			h.call("POST", path+"/reviews", body, 409)
 			body["expectedRequeue"] = short
 			res := h.call("POST", path+"/reviews", body, 200)
 			fsrs := obj(h.snapshot().get("card", cid)["fsrs"])
-			if str(fsrs, "state") != "relearning" || num(fsrs, "lapses") != 1 || !when(fsrs, "due").Equal(h.now.Add(duration)) {
+			delay := when(fsrs, "due").Sub(h.now)
+			if short != (delay <= 20*time.Minute) || str(fsrs, "state") != "relearning" || num(fsrs, "lapses") != 1 || delay < duration || delay >= duration+min(5*time.Minute, duration/4) {
 				t.Fatal("incorrect actual FSRS transition", fsrs)
 			}
 			if !short {
 				if !flag(res, "completed") || res["requeueCard"] != nil {
 					t.Fatal("long step shown too early", res)
 				}
-				h.now = h.now.Add(duration - time.Second)
+				h.now = when(fsrs, "due").Add(-20*time.Minute - time.Second)
 				h.call("POST", "/study/sessions", M{"mode": "deck_review", "deckId": h.did}, 409)
 				h.now = h.now.Add(time.Second)
 				if next := h.start(); str(rows(next["cards"])[0], "cardId") != cid {

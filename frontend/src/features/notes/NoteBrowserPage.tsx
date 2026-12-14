@@ -1,9 +1,34 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
-import { Search, Plus, Blocks, Pencil } from 'lucide-react'
+import {
+  Search,
+  Plus,
+  Blocks,
+  Pencil,
+  Ellipsis,
+  ChevronLeft,
+  ChevronRight,
+  Check,
+  Trash2,
+  X,
+  Image,
+} from 'lucide-react'
 import type { Notes, Note } from '../../api/models'
-import { api, params, refresh, useApi, useDecks, useTypes } from '../../api/client'
-import { Btn, Head, Label, Loading, Modal, Problem, useAction, useToast } from '../../design-system'
+import { api, mediaUrl, params, refresh, useApi, useDecks, useTypes } from '../../api/client'
+import {
+  Btn,
+  Head,
+  Label,
+  Loading,
+  Modal,
+  Problem,
+  Toggle,
+  useAction,
+  useToast,
+} from '../../design-system'
+import './notes.css'
+
+const pageSize = 6
 export default function NoteBrowser() {
   const [search] = useSearchParams(),
     [deck, selectDeck] = useState(search.get('deck') || ''),
@@ -35,7 +60,15 @@ export default function NoteBrowser() {
   }, [query, tag, type, sort, deck])
   const q = useApi<Notes>(
     '/notes' +
-      params({ deckId: deck, q: query, tag, noteTypeId: type, sort, cursor: pages.at(-1), limit: 12 }),
+      params({
+        deckId: deck,
+        q: query,
+        tag,
+        noteTypeId: type,
+        sort,
+        cursor: pages.at(-1),
+        limit: pageSize,
+      }),
   )
   const [view, show] = useState(search.get('cards') || '')
   useEffect(() => {
@@ -78,67 +111,82 @@ export default function NoteBrowser() {
       void refresh()
     })
   }
+  const focused = useApi<Note>('/notes/' + encodeURIComponent(focus), !!focus)
+  const nt = types.data?.noteTypes?.find((t) => t.noteTypeId === note?.noteTypeId)
+  const example = nt?.fields.find((f) => f.name.toLowerCase() === 'example')
+  const checked = notes.filter((n) => selected.includes(n.noteId))
+  const linked = checked.reduce((sum, n) => sum + n.cardCount, 0)
+  const offset = pageSize * (pages.length - 1)
+  const total = q.data?.totalMatching || 0
+  const countLabel = selected.length + (selected.length === 1 ? ' note' : ' notes')
   return (
-    <>
+    <div className="note-browser">
       <Head
-        label={'Decks   /   ' + (decks.data?.decks?.find((d) => d.deckId === deck)?.name || 'All decks')}
+        label={
+          <span className="row deck-filter">
+            <Link to="/decks">Decks</Link> /
+            <select
+              aria-label="Filter by deck"
+              value={deck}
+              onChange={(e) => selectDeck(e.target.value)}
+            >
+              <option value="">All decks</option>
+              {decks.data?.decks?.map((d) => (
+                <option key={d.deckId} value={d.deckId}>
+                  {d.name}
+                </option>
+              ))}
+            </select>
+          </span>
+        }
         title="Browse notes"
       >
         <Btn tone="plain" icon={Blocks} onClick={() => nav('/note-types')}>
           Note types
         </Btn>
-        <Btn icon={Plus} onClick={() => nav('/notes/new' + params({ deck }))}>
+        <Btn icon={Plus} onClick={() => nav('/notes/new' + params({ deck, choose: 1 }))}>
           Add note
         </Btn>
       </Head>
-      <div className="row wrap filters">
-        <div className="grow icon-input">
+      <section className="paper note-list" aria-label="Note library">
+        <div className="filters">
+          <div className="icon-input">
+            <input
+              type="search"
+              value={text}
+              placeholder="Search words, meanings or tags"
+              aria-label="Search notes"
+              onChange={(e) => setText(e.target.value)}
+            />
+            <Search />
+          </div>
+          <select aria-label="Note type" value={type} onChange={(e) => choose(e.target.value)}>
+            <option value="">All types</option>
+            {types.data?.noteTypes?.map((t) => (
+              <option key={t.noteTypeId} value={t.noteTypeId}>
+                {t.name}
+              </option>
+            ))}
+          </select>
           <input
-            type="search"
-            value={text}
-            placeholder="Search words, meanings or tags"
-            aria-label="Search notes"
-            onChange={(e) => setText(e.target.value)}
+            placeholder="Tags"
+            aria-label="Tag"
+            value={tag}
+            onChange={(e) => setTag(e.target.value)}
           />
-          <Search />
+          <select aria-label="Sort notes" value={sort} onChange={(e) => setSort(e.target.value)}>
+            <option value="last_edited">Last edited</option>
+            <option value="word_asc">Word A–Z</option>
+            <option value="next_review">Next review</option>
+          </select>
         </div>
-        <select aria-label="Filter by deck" value={deck} onChange={(e) => selectDeck(e.target.value)}>
-          <option value="">All decks</option>
-          {decks.data?.decks?.map((d) => (
-            <option key={d.deckId} value={d.deckId}>
-              {d.name}
-            </option>
-          ))}
-        </select>
-        <select aria-label="Note type" value={type} onChange={(e) => choose(e.target.value)}>
-          <option value="">All types</option>
-          {types.data?.noteTypes?.map((t) => (
-            <option key={t.noteTypeId} value={t.noteTypeId}>
-              {t.name}
-            </option>
-          ))}
-        </select>
-        <input
-          className="tag-filter"
-          placeholder="Tag"
-          aria-label="Tag"
-          value={tag}
-          onChange={(e) => setTag(e.target.value)}
-        />
-        <select aria-label="Sort notes" value={sort} onChange={(e) => setSort(e.target.value)}>
-          <option value="last_edited">Last edited</option>
-          <option value="word_asc">Word A–Z</option>
-          <option value="next_review">Next review</option>
-        </select>
-      </div>
-      <Problem error={q.error || types.error || decks.error} retry={q.refetch} />
-      {q.isLoading ? (
-        <Loading />
-      ) : (
-        <div className="row align-top">
-          <div className="paper pad grow table-wrap">
+        <Problem error={q.error || types.error || decks.error} retry={q.refetch} />
+        {q.isLoading ? (
+          <Loading />
+        ) : (
+          <div className="note-records">
             {selected.length > 0 && (
-              <div className="row line">
+              <div className="row wrap line">
                 <strong className="grow">{selected.length} selected</strong>
                 <button onClick={() => set('edit')}>Edit multiple notes</button>
                 <button className="danger-text" onClick={() => set('delete')}>
@@ -146,106 +194,151 @@ export default function NoteBrowser() {
                 </button>
               </div>
             )}
-            <table>
-              <thead>
-                <tr>
-                  <th>
-                    <input
-                      type="checkbox"
-                      aria-label="Select all shown"
-                      checked={!!notes.length && notes.every((n) => selected.includes(n.noteId))}
-                      onChange={(e) => select(e.target.checked ? notes.map((n) => n.noteId) : [])}
-                    />
-                  </th>
-                  <th>Word</th>
-                  <th>Meaning</th>
-                  <th>Note type</th>
-                  <th>Cards</th>
-                  <th>Next review</th>
-                  <th>Edit</th>
-                </tr>
-              </thead>
-              <tbody>
-                {notes.map((n) => (
-                  <tr key={n.noteId} className={n.noteId === focus ? 'picked' : ''}>
-                    <td>
+            <div className="table-wrap" tabIndex={0} role="region" aria-label="Note records">
+              <table>
+                <thead>
+                  <tr>
+                    <th>
                       <input
                         type="checkbox"
-                        aria-label={'Select ' + n.primaryText}
-                        checked={selected.includes(n.noteId)}
-                        onChange={(e) =>
-                          select(
-                            e.target.checked
-                              ? [...selected, n.noteId]
-                              : selected.filter((s) => s !== n.noteId),
-                          )
-                        }
+                        aria-label="Select all shown"
+                        disabled={!notes.length}
+                        checked={!!notes.length && notes.every((n) => selected.includes(n.noteId))}
+                        onChange={(e) => select(e.target.checked ? notes.map((n) => n.noteId) : [])}
                       />
-                    </td>
-                    <td>
-                      <button className="text-left" onClick={() => preview(n.noteId)}>
-                        <strong>{n.primaryText || n.noteTypeName}</strong>
-                      </button>
-                    </td>
-                    <td>{n.secondaryText}</td>
-                    <td>{n.noteTypeName}</td>
-                    <td>{n.cardCount}</td>
-                    <td>{n.suspended ? 'Suspended' : n.nextReviewLabel}</td>
-                    <td>
-                      <Link to={'/notes/' + n.noteId} aria-label={'Edit ' + n.primaryText}>
-                        <Pencil size={17} />
-                      </Link>
-                    </td>
+                    </th>
+                    <th>Word</th>
+                    <th>Meaning</th>
+                    <th>Type</th>
+                    <th>Next review</th>
+                    <th>Actions</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-            {!notes.length && <p className="line">No matching notes.</p>}
-            <div className="row section-title">
-              <small className="grow">
-                {q.data?.totalMatching || 0} notes · Page {pages.length}
-              </small>
-              <button
-                disabled={pages.length < 2}
-                onClick={() => {
-                  page(pages.slice(0, -1))
-                  select([])
-                }}
-              >
-                Previous
-              </button>
-              <button
-                disabled={!q.data?.nextCursor}
-                onClick={() => {
-                  page([...pages, q.data!.nextCursor!])
-                  select([])
-                }}
-              >
-                Next
-              </button>
+                </thead>
+                <tbody>
+                  {notes.map((n) => {
+                    const image = mediaUrl(n.thumbnailUrl)
+                    const title = n.primaryText || n.noteTypeName
+                    const active = n.noteId === focus
+                    return (
+                      <tr key={n.noteId} className={active ? 'picked' : ''}>
+                        <td>
+                          <input
+                            type="checkbox"
+                            aria-label={'Select ' + title}
+                            checked={selected.includes(n.noteId)}
+                            onChange={(e) =>
+                              select(
+                                e.target.checked
+                                  ? [...selected, n.noteId]
+                                  : selected.filter((s) => s !== n.noteId),
+                              )
+                            }
+                          />
+                        </td>
+                        <td>
+                          <button
+                            className="row text-left"
+                            aria-expanded={active}
+                            onClick={() => preview(active ? '' : n.noteId)}
+                          >
+                            {image ? (
+                              <img alt="" src={image} />
+                            ) : (
+                              <span className="note-placeholder">
+                                <Image aria-hidden="true" size={20} />
+                              </span>
+                            )}
+                            <strong title={title}>{title}</strong>
+                          </button>
+                        </td>
+                        <td>
+                          <span title={n.secondaryText}>{n.secondaryText}</span>
+                        </td>
+                        <td>{n.noteTypeName}</td>
+                        <td>{n.suspended ? 'Suspended' : n.nextReviewLabel}</td>
+                        <td>
+                          <div className="row">
+                            <Link to={'/notes/' + n.noteId} aria-label={'Edit ' + title}>
+                              <Pencil size={18} />
+                            </Link>
+                            <button
+                              title="View cards"
+                              aria-label={'View cards for ' + title}
+                              onClick={() => show(n.noteId)}
+                            >
+                              <Ellipsis size={20} />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
             </div>
+            {!notes.length && <p className="line">No matching notes.</p>}
+            {note && (
+              <aside className="note-result">
+                {mediaUrl(note.thumbnailUrl) && <img alt="" src={mediaUrl(note.thumbnailUrl)} />}
+                <div className="stack grow">
+                  <span className="eyebrow">
+                    {note.noteTypeName} / {note.cardCount} {note.cardCount === 1 ? 'card' : 'cards'}
+                  </span>
+                  <h2>{note.primaryText}</h2>
+                  <p>
+                    {String((example && focused.data?.fields[example.fieldId]) || note.secondaryText)}
+                  </p>
+                  <div className="row wrap">
+                    {note.tags?.map((t) => (
+                      <button className="tag" key={t} onClick={() => setTag(t)}>
+                        {t}
+                      </button>
+                    ))}
+                    <button onClick={() => show(note.noteId)}>View cards</button>
+                  </div>
+                </div>
+                <Btn icon={Pencil} onClick={() => nav('/notes/' + note.noteId)}>
+                  Edit note
+                </Btn>
+                <button aria-label="Close preview" onClick={() => preview('')}>
+                  <X size={20} />
+                </button>
+              </aside>
+            )}
           </div>
-          {note && (
-            <aside className="paper pad stack preview-pane">
-              <button onClick={() => preview('')}>Close preview</button>
-              <span className="eyebrow">
-                {note.noteTypeName} · {note.cardCount} linked cards
-              </span>
-              <h2>{note.primaryText}</h2>
-              <p>{note.secondaryText}</p>
-              <div className="row wrap">
-                {note.tags?.map((t) => (
-                  <button className="tag" key={t} onClick={() => setTag(t)}>
-                    {t}
-                  </button>
-                ))}
-              </div>
-              <button onClick={() => show(note.noteId)}>View cards</button>
-              <Btn onClick={() => nav('/notes/' + note.noteId)}>Edit note</Btn>
-            </aside>
-          )}
+        )}
+        <div className="row wrap note-pagination">
+          <span className="grow muted" role="status">
+            {total === 1
+              ? '1 matching note'
+              : (total ? offset + 1 + '–' + (offset + notes.length) + ' of ' : '') + total + ' notes'}
+          </span>
+          <Btn
+            tone="plain"
+            icon={ChevronLeft}
+            disabled={pages.length < 2}
+            onClick={() => {
+              page(pages.slice(0, -1))
+              select([])
+              preview('')
+            }}
+          >
+            Previous
+          </Btn>
+          <Btn
+            tone="plain"
+            icon={ChevronRight}
+            disabled={!q.data?.nextCursor}
+            onClick={() => {
+              page([...pages, q.data!.nextCursor!])
+              select([])
+              preview('')
+            }}
+          >
+            Next
+          </Btn>
         </div>
-      )}
+      </section>
       {view && (
         <Modal
           title="Linked cards"
@@ -271,17 +364,25 @@ export default function NoteBrowser() {
       )}
       {modal && (
         <Modal
-          title={modal === 'delete' ? 'Delete notes?' : 'Edit multiple notes'}
+          title={modal === 'delete' ? 'Delete ' + countLabel + '?' : 'Update ' + countLabel}
           onClose={() => set('')}
         >
-          <p>
-            {selected.length} selected notes ·{' '}
-            {notes.filter((n) => selected.includes(n.noteId)).reduce((sum, n) => sum + n.cardCount, 0)}{' '}
-            linked cards.{' '}
-            {modal === 'delete' ? 'Notes and linked cards can be restored for 30 days.' : ''}
-          </p>
-          {modal !== 'delete' && (
+          {modal === 'delete' ? (
             <>
+              <p className="delete-selection">
+                {linked} linked {linked === 1 ? 'card will' : 'cards will'} leave your review queue.
+              </p>
+              <p>
+                You can restore these notes from Trash for 30 days. Their scheduling history will be
+                restored too.
+              </p>
+            </>
+          ) : (
+            <>
+              <p className="update-selection">
+                {new Intl.ListFormat('en').format(checked.map((n) => n.primaryText || n.noteTypeName))} ·{' '}
+                {linked} {linked === 1 ? 'card' : 'cards'}
+              </p>
               <Label label="Move to deck">
                 <select value={move} onChange={(e) => setMove(e.target.value)}>
                   <option value="">Do not move</option>
@@ -295,25 +396,38 @@ export default function NoteBrowser() {
               <Label label="Add tags">
                 <input value={tags} onChange={(e) => add(e.target.value)} />
               </Label>
-              <Label label="Study status">
-                <select value={suspend} onChange={(e) => pick(e.target.value)}>
-                  <option value="">No change</option>
-                  <option value="yes">Suspend</option>
-                  <option value="no">Unsuspend</option>
-                </select>
-              </Label>
+              <Toggle
+                label="Suspend from reviews"
+                value={suspend ? suspend === 'yes' : checked.every((n) => n.suspended)}
+                onChange={(next) => pick(next ? 'yes' : 'no')}
+              />
+              {checked.some((n) => n.suspended) && checked.some((n) => !n.suspended) && !suspend && (
+                <small>Mixed status · unchanged unless you switch.</small>
+              )}
             </>
           )}
           <Problem error={a.error} />
-          <Btn
-            tone={modal === 'delete' ? 'danger' : 'ink'}
-            disabled={a.busy || (modal !== 'delete' && !(move || tags.trim() || suspend))}
-            onClick={perform}
-          >
-            {modal === 'delete' ? 'Move to Trash' : 'Save changes'}
-          </Btn>
+          <div className="row spread wrap">
+            {modal === 'delete' ? (
+              <Btn tone="plain" icon={null} onClick={() => set('')}>
+                Cancel
+              </Btn>
+            ) : (
+              <Btn tone="plain" icon={Trash2} onClick={() => set('delete')}>
+                Delete notes
+              </Btn>
+            )}
+            <Btn
+              tone={modal === 'delete' ? 'danger' : 'ink'}
+              disabled={a.busy || (modal !== 'delete' && !(move || tags.trim() || suspend))}
+              onClick={perform}
+              icon={modal === 'delete' ? Trash2 : Check}
+            >
+              {modal === 'delete' ? 'Move to Trash' : 'Apply changes'}
+            </Btn>
+          </div>
         </Modal>
       )}
-    </>
+    </div>
   )
 }

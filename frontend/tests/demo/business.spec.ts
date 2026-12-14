@@ -14,6 +14,9 @@ test.beforeEach(async ({ request, baseURL }) => {
     providers: 'fixtures',
     browserKey: expect.any(String),
   })
+  // Keep these intraday journeys off the live 04:00 rollover. A separate
+  // deterministic Go test exercises both sides of that boundary.
+  if (new Date().getUTCHours() === 20) await api(request).send('PATCH', '/me', 200, { timezone: 'UTC' })
 })
 
 type Body = Record<string, unknown>
@@ -173,7 +176,7 @@ test('business: keyboard review survives reload, undo restores FSRS and the pers
   for (const card of session.cards) {
     await send('POST', path + '/reviews', 200, {
       cardId: card.cardId,
-      rating: 'good',
+      rating: 'easy',
       durationMs: 1000,
       reviewEventId: randomUUID(),
     })
@@ -187,7 +190,7 @@ test('business: rating boundaries, replay, pause and history use the learner’s
 }) => {
   const { deck, note, start, get, post, send } = api(request)
   const currentZone = (await get('/me')).timezone
-  const zone = 'Pacific/Kiritimati'
+  const zone = new Date().getUTCHours() === 13 ? 'Asia/Ho_Chi_Minh' : 'Pacific/Kiritimati'
   const deckId = await deck()
   await note(deckId, 'starlight', 'light from stars')
   await note(deckId, 'moonlight', 'light from the moon')
@@ -229,7 +232,7 @@ test('business: rating boundaries, replay, pause and history use the learner’s
       await post(path + '/reviews', {
         ...second,
         reviewEventId: randomUUID(),
-        rating: 'good',
+        rating: 'easy',
         expectedCardEventId: second.reviewEventId,
       }),
     ).toMatchObject({
@@ -239,7 +242,7 @@ test('business: rating boundaries, replay, pause and history use the learner’s
         studyTimeMs: 600000,
         totalCards: 2,
         reviewedCount: 3,
-        ratingCounts: { again: 1, easy: 1, good: 1, hard: 0 },
+        ratingCounts: { again: 1, easy: 2, good: 0, hard: 0 },
       },
     })
     await send('POST', path + '/undo', 409)
@@ -718,34 +721,36 @@ test('business: all Again rotates the same cards through reload, pause and undo 
   await page.reload()
   await expect(page.getByText('2 ratings · 2 cards left')).toBeVisible()
   await page.getByRole('button', { name: 'Resume study' }).click()
-  expect((await grade(0, 'again', '5 min')).completed).toBe(false)
+  expect((await grade(0, 'again', '1 min')).completed).toBe(false)
   await page.reload()
   await expect(page.locator('.review h1')).toHaveText(s.cards[1].fields.front)
   await page.getByRole('button', { name: 'Undo last rating' }).click()
   await expect(page.locator('.review h1')).toHaveText(s.cards[0].fields.front)
-  expect((await grade(0, 'good', '5 min')).completed).toBe(false)
+  expect((await grade(0, 'good', '1 min')).completed).toBe(false)
+  expect((await grade(1, 'good')).completed).toBe(false)
+  expect((await grade(0, 'good')).completed).toBe(false)
   const final = await grade(1, 'good')
   expect(final).toMatchObject({
     completed: true,
     requeueCard: null,
     sessionSummary: {
       totalCards: 2,
-      reviewedCount: 4,
-      recalled: 2,
-      recallRatio: 0.5,
-      ratingCounts: { again: 2, good: 2, hard: 0, easy: 0 },
+      reviewedCount: 6,
+      recalled: 4,
+      recallRatio: 4 / 6,
+      ratingCounts: { again: 2, good: 4, hard: 0, easy: 0 },
       againCardIds: [s.cards[0].cardId, s.cards[1].cardId],
     },
   })
   await expect(page.getByRole('heading', { name: 'That’s all 2 cards.' })).toBeVisible()
-  await expect(page.getByText('2 / 4')).toBeVisible()
+  await expect(page.getByText('4 / 6')).toBeVisible()
   await page.reload()
   await expect(page.getByText('How you rated the cards')).toBeVisible()
-  expect((await get('/progress/history?deckId=' + deckId)).reviews).toHaveLength(4)
+  expect((await get('/progress/history?deckId=' + deckId)).reviews).toHaveLength(6)
   for (const card of s.cards) {
     expect((await get('/notes/' + card.noteId)).cards[0].fsrs).toMatchObject({
       state: 'review',
-      reps: 2,
+      reps: 3,
       lapses: 0,
     })
   }
@@ -814,12 +819,95 @@ test('business: singleton Again shows the next question before ACK, survives a l
   await other.getByRole('button', { name: 'Discard conflicting rating and reload' }).click()
   await expect(other.getByText('1 rating · 1 card left')).toBeVisible()
   await other.close()
-  for (const grade of ['again', 'good']) {
+  for (const grade of ['again', 'good', 'good']) {
     await page.getByRole('button', { name: 'Show answer' }).click()
-    await expect(page.locator('button.again')).toContainText('5 min')
+    await expect(page.locator('button.again')).toContainText('1 min')
     await page.locator('button.' + grade).click()
   }
   await expect(page.getByText('How you rated the cards')).toBeVisible()
-  await expect(page.getByText('1 / 3')).toBeVisible()
-  expect((await get('/progress/history?deckId=' + deckId)).reviews).toHaveLength(3)
+  await expect(page.getByText('2 / 4')).toBeVisible()
+  expect((await get('/progress/history?deckId=' + deckId)).reviews).toHaveLength(4)
+})
+
+test('business: first Hard stays in learning; timed steps advance, repeat and graduate', async ({
+  page,
+  request,
+}) => {
+  const { deck, note, start, get } = api(request)
+  const deckId = await deck()
+  await note(deckId, 'stay the course', 'continue')
+  const s = await start(deckId, 1)
+  const path = '/study/sessions/' + s.sessionId
+  const first = s.cards[0]
+  expect(first.intervalPreviews.hard.days * 86400).toBeCloseTo(330)
+  expect(first.requeueRatings).toEqual(['again', 'hard', 'good'])
+  await page.goto('/review/' + s.sessionId)
+  for (const [index, grade] of ['hard', 'good', 'hard', 'good'].entries()) {
+    await page.getByRole('button', { name: 'Show answer' }).click()
+    await expect(page.locator('button.hard')).toContainText(index < 2 ? '6 min' : '10 min')
+    const ack = page.waitForResponse((r) => r.url().endsWith(path + '/reviews'))
+    await page.locator('button.' + grade).click()
+    const response = await ack
+    expect(response.status()).toBe(200)
+    const result = await response.json()
+    expect(result.completed).toBe(index === 3)
+    expect(result.orderedCardIds).toEqual([first.cardId])
+    if (index === 3) {
+      expect(result.sessionSummary).toMatchObject({
+        totalCards: 1,
+        reviewedCount: 4,
+        againCardIds: [],
+        ratingCounts: { again: 0, hard: 2, good: 2, easy: 0 },
+      })
+    } else {
+      expect(result.requeueCard.cardId).toBe(first.cardId)
+      const state = (await get('/notes/' + first.noteId)).cards[0].fsrs
+      expect(state).toMatchObject({
+        state: 'learning',
+        step: index === 0 ? 0 : 1,
+        reps: index + 1,
+        lapses: 0,
+      })
+      if (index === 0) await page.reload()
+    }
+  }
+  await expect(page.getByText('How you rated the cards')).toBeVisible()
+  expect((await get('/notes/' + first.noteId)).cards[0].fsrs).toMatchObject({
+    state: 'review',
+    reps: 4,
+    lapses: 0,
+  })
+})
+
+test('business: an earlier Again outranks an older Good after the main queue drains', async ({
+  page,
+  request,
+}) => {
+  const { deck, note, start, get } = api(request)
+  const deckId = await deck()
+  for (const prompt of ['east', 'west', 'north']) await note(deckId, prompt, 'direction')
+  const session = await start(deckId, 3)
+  const path = '/study/sessions/' + session.sessionId
+  await page.goto('/review/' + session.sessionId)
+  for (const [idx, grade] of ['good', 'again', 'easy'].entries()) {
+    await expect(page.locator('.review h1')).toHaveText(session.cards[idx].fields.front)
+    await page.getByRole('button', { name: 'Show answer' }).click()
+    const ack = page.waitForResponse((r) => r.url().endsWith(path + '/reviews'))
+    await page.locator('button.' + grade).click()
+    expect((await ack).status()).toBe(200)
+  }
+  // Good (10 min) was entered first but must not mask Again (1 min).
+  await expect(page.locator('.review h1')).toHaveText(session.cards[1].fields.front)
+  await page.reload()
+  for (const i of [1, 0]) {
+    await expect(page.locator('.review h1')).toHaveText(session.cards[i].fields.front)
+    await page.getByRole('button', { name: 'Show answer' }).click()
+    await page.locator('button.easy').click()
+  }
+  await expect(page.getByText('How you rated the cards')).toBeVisible()
+  expect((await get(path)).sessionSummary).toMatchObject({
+    totalCards: 3,
+    reviewedCount: 5,
+    againCardIds: [session.cards[1].cardId],
+  })
 })

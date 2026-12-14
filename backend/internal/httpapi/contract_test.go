@@ -222,7 +222,11 @@ func TestOpenAPIJourney(t *testing.T) {
 	f.request("GET", "/notes?cursor=not-a-known-cursor", nil, 400)
 	f.request("POST", "/trash/note/not-a-note/restore", nil, 404)
 	f.request("POST", "/study/sessions", object{"mode": "difficult_practice"}, 409)
-	f.request("POST", "/onboarding/study-plan", object{"displayName": "Minh", "dailyGoalMinutes": 10, "reminderTime": "08:00", "timezone": "Asia/Ho_Chi_Minh"}, 200)
+	zone := "Asia/Ho_Chi_Minh"
+	if time.Now().UTC().Hour() == 20 {
+		zone = "UTC"
+	} // keep Again inside the current study day
+	f.request("POST", "/onboarding/study-plan", object{"displayName": "Minh", "dailyGoalMinutes": 10, "reminderTime": "08:00", "timezone": zone}, 200)
 	first := f.request("POST", "/onboarding/first-deck", object{"action": "starter_english"}, 201)
 	did := first["deckId"].(string)
 	f.request("PATCH", "/me", object{"autoPlayAudio": false, "showKeyboardHints": true}, 200)
@@ -242,7 +246,7 @@ func TestOpenAPIJourney(t *testing.T) {
 		t.Fatal("incomplete prefetch")
 	}
 	f.request("PUT", "/cards/"+cid+"/bookmark", object{"bookmarked": true}, 200)
-	event := object{"cardId": cid, "rating": "good", "reviewEventId": "3e494083-b75e-44ce-a111-edfae6e35718", "durationMs": 1234}
+	event := object{"cardId": cid, "rating": "easy", "reviewEventId": "3e494083-b75e-44ce-a111-edfae6e35718", "durationMs": 1234}
 	f.request("POST", sp+"/reviews", event, 200)
 	if duplicate := f.request("POST", sp+"/reviews", event, 200); duplicate["deduplicated"] != true {
 		t.Fatal("duplicate review accepted")
@@ -267,7 +271,7 @@ func TestOpenAPIJourney(t *testing.T) {
 	if failed["completed"] != false || failed["sessionSummary"] != nil || failed["requeueCard"].(object)["cardId"] != secondCard {
 		t.Fatalf("Again did not requeue the failed card: %v", failed)
 	}
-	event = object{"cardId": secondCard, "rating": "good", "reviewEventId": "1dda6c74-c517-4542-9e0d-c79cc2a1c503", "durationMs": 250,
+	event = object{"cardId": secondCard, "rating": "easy", "reviewEventId": "1dda6c74-c517-4542-9e0d-c79cc2a1c503", "durationMs": 250,
 		"expectedCardEventId": failed["requeueCard"].(object)["cardEventId"], "expectedRequeue": false}
 	if reviewed := f.request("POST", sp+"/reviews", event, 200); reviewed["completed"] != true || reviewed["sessionSummary"].(object)["recallRatio"] != 2.0/3 {
 		t.Fatalf("unexpected completed session: %v", reviewed)
@@ -327,7 +331,14 @@ func TestOpenAPIJourney(t *testing.T) {
 	fields := added["fields"].([]any)
 	fid := fields[len(fields)-1].(object)["fieldId"].(string)
 	slices.Reverse(fields)
-	f.request("PUT", tp+"/fields", object{"fields": fields}, 200)
+	fields[0].(object)["name"] = "Reminder"
+	fields[0].(object)["type"] = "rich_text"
+	fields[0].(object)["required"] = true
+	fields[0].(object)["hideWhenEmpty"] = false
+	saved := f.request("PUT", tp+"/fields", object{"fields": fields}, 200)["fields"].([]any)[0].(object)
+	if saved["fieldId"] != fid || saved["name"] != "Reminder" || saved["type"] != "rich_text" || saved["required"] != true || saved["hideWhenEmpty"] != false {
+		t.Fatalf("field settings not persisted: %v", saved)
+	}
 	f.request("DELETE", tp+"/fields/"+fid, nil, 200)
 	templ := object{"name": "Extra", "frontBlocks": []object{{"fieldId": "front"}}, "backBlocks": []object{{"fieldId": "back"}}}
 	updated := f.request("POST", tp+"/templates", templ, 201)

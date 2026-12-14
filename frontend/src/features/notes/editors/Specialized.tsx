@@ -2,23 +2,25 @@ import { useRef, useState } from 'react'
 import { X, Sparkles } from 'lucide-react'
 import type { Gap, Kanji, Pin } from '../../../api/models'
 import { Btn, Label, Problem, Toggle, useAction } from '../../../design-system'
-import { Pins } from '../../study/cards/ImageOcclusionCardView'
 import { KanjiSuggestions, ClozeSuggestions } from '../../ai-assist/DistractorPanels'
 export function ClozeEditor({
   passage,
+  current,
+  set,
   change,
   gaps,
   save,
 }: {
   passage: string
+  current: number
+  set: (index: number) => void
   change: (text: string) => void
   gaps: Gap[]
   save: (values: Gap[]) => void
 }) {
   const area = useRef<HTMLTextAreaElement>(null),
     a = useAction(),
-    [choices, show] = useState(false),
-    [current, set] = useState(0)
+    [choices, show] = useState(false)
   const gap = gaps[current]
   function patch(data: Partial<Gap>) {
     save(gaps.map((g, i) => (i === current ? { ...g, ...data } : g)))
@@ -45,7 +47,7 @@ export function ClozeEditor({
     set(gaps.length)
   }
   return (
-    <div className="stack">
+    <div className="stack cloze-fields">
       <Label label="Text">
         <textarea
           ref={area}
@@ -161,46 +163,41 @@ export function ClozeEditor({
   )
 }
 export function OcclusionEditor({
-  src,
   pins,
-  hide,
   save,
-  toggle,
+  active,
+  select,
 }: {
-  src: string
   pins: Pin[]
-  hide: boolean
   save: (pins: Pin[]) => void
-  toggle: (value: boolean) => void
+  active: number
+  select: (n: number) => void
 }) {
   return (
-    <div className="stack">
-      <p>
-        {src
-          ? 'Click the image to add a pin. Drag a dot or its label to reposition it.'
-          : 'Choose an image to place pins.'}
-      </p>
-      {src && <Pins pins={pins} src={src} onChange={save} />}
-      {pins.map((pin, i) => (
-        <div className="row" key={pin.labelIndex}>
-          <strong>{pin.labelIndex}</strong>
-          <input
-            className="grow"
-            aria-label={'Label ' + pin.labelIndex}
-            maxLength={120}
-            value={pin.text}
-            onChange={(e) => save(pins.map((p, j) => (j === i ? { ...p, text: e.target.value } : p)))}
-          />
-          <button
-            type="button"
-            aria-label={'Remove label ' + pin.labelIndex}
-            onClick={() => save(pins.filter((p) => p !== pin))}
-          >
-            <X />
-          </button>
-        </div>
-      ))}
-      <Toggle label="Hide other labels" value={hide} onChange={toggle} />
+    <div className="pin-labels">
+      <strong>Labels</strong>
+      {pins.length === 0 && <small>Choose an image, then click on it to place labels.</small>}
+      <div className="row wrap">
+        {pins.map((pin, i) => (
+          <div className="row" key={pin.labelIndex} data-active={i === active}>
+            <span>{String(pin.labelIndex).padStart(2, '0')}</span>
+            <input
+              aria-label={'Label ' + pin.labelIndex}
+              maxLength={120}
+              value={pin.text}
+              onFocus={() => select(i)}
+              onChange={(e) => save(pins.map((p, j) => (j === i ? { ...p, text: e.target.value } : p)))}
+            />
+            <button
+              type="button"
+              aria-label={'Remove label ' + pin.labelIndex}
+              onClick={() => save(pins.filter((p) => p !== pin))}
+            >
+              <X size={14} />
+            </button>
+          </div>
+        ))}
+      </div>
     </div>
   )
 }
@@ -217,10 +214,16 @@ export function KanjiEditor({
 }) {
   const [open, set] = useState(false)
   return (
-    <div className="stack">
+    <div className="stack kanji-fields">
       <div className="row spread">
-        <h2 className="compact-heading">Kanji tiles</h2>
-        <Btn className="compact" disabled={!config.targetWord} icon={Sparkles} onClick={() => set(true)}>
+        <strong>Distractors</strong>
+        <Btn
+          tone="plain"
+          className="compact find-media"
+          disabled={!config.targetWord}
+          icon={Sparkles}
+          onClick={() => set(true)}
+        >
           AI suggest
         </Btn>
       </div>
@@ -247,25 +250,28 @@ export function KanjiEditor({
           }
         />
       </Label>
-      <div className="two">
-        {Array.from(config.targetWord).map((k, i) => (
-          <Label label={k + ' · meaning'} key={i}>
-            <input
-              maxLength={80}
-              value={config.targetGlosses.find((t) => t.kanji === k)?.gloss || ''}
-              onChange={(e) =>
-                save({
-                  ...config,
-                  targetGlosses: [
-                    ...config.targetGlosses.filter((t) => t.kanji !== k),
-                    { kanji: k, gloss: e.target.value },
-                  ],
-                })
-              }
-            />
-          </Label>
-        ))}
-      </div>
+      <details>
+        <summary>Kanji meanings</summary>
+        <div className="two">
+          {Array.from(config.targetWord).map((k, i) => (
+            <Label label={k + ' · meaning'} key={i}>
+              <input
+                maxLength={80}
+                value={config.targetGlosses.find((t) => t.kanji === k)?.gloss || ''}
+                onChange={(e) =>
+                  save({
+                    ...config,
+                    targetGlosses: [
+                      ...config.targetGlosses.filter((t) => t.kanji !== k),
+                      { kanji: k, gloss: e.target.value },
+                    ],
+                  })
+                }
+              />
+            </Label>
+          ))}
+        </div>
+      </details>
       <Toggle
         label="Shuffle tiles"
         value={config.shuffleTiles}

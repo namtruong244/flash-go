@@ -1,0 +1,109 @@
+/* 04b · answer tray lives below the card. Picking a choice must expose
+   feedback, never submit a review grade. */
+.cloze-choices {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: 12px;
+}
+.cloze-choices > button {
+  min-height: clamp(76px, 12.3dvh, 118px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  position: relative;
+  font-size: clamp(23px, 2.85vw, 41px);
+  letter-spacing: -0.045em;
+  border-radius: 14px;
+  padding: 20px 50px;
+  overflow-wrap: anywhere;
+}
+.cloze-choices kbd {
+  position: absolute;
+  top: 17px;
+  left: 16px;
+  border: 0;
+  box-shadow: none;
+  background: var(--mint);
+  font:
+    600 14px Poppins,
+    sans-serif;
+  min-width: 29px;
+}
+.cloze-choices svg {
+  position: absolute;
+  right: 22px;
+}
+.cloze-choices button:not(:hover, :focus-visible) svg:last-child,
+.cloze-choices button:is(:hover, :focus-visible) svg:first-of-type {
+  display: none;
+}
+.cloze-choices button:enabled:is(:hover, :focus-visible) {
+  background: var(--ink);
+  color: var(--paper);
+}
+.cloze-choices button:is(:hover, :focus-visible) kbd {
+  background: var(--lime);
+  color: var(--ink);
+}
+.cloze-choices button:is(:hover, :focus-visible) svg {
+  color: var(--lime);
+}
+.review-copy .cloze-has-choices {
+  display: flex;
+  flex-direction: column;
+  align-items: start;
+  flex: 1;
+  width: 100%;
+  gap: 8px;
+}
+.review-copy .cloze-has-choices h2 {
+  font-size: clamp(32px, min(4.1vw, 6.2dvh), 59px);
+  line-height: 1.27;
+  text-wrap: pretty;
+  margin-top: clamp(15px, 3dvh, 30px);
+}
+.review.answered .cloze-has-choices h2 {
+  font-size: clamp(30px, min(3.5vw, 5.3dvh), 51px);
+  margin-top: 14px;
+}
+.review.answered .cloze-has-choices mark.correct {
+  background: var(--lime);
+}
+.cloze-has-choices > .row {
+  margin-top: auto;
+  font-size: 15px;
+}
+.cloze-has-choices [role='status'] p {
+  font-size: 19px;
+  font-weight: 600;
+  margin-top: 8px;
+  color: var(--ink);
+}
+@media (min-width: 1081px) and (min-height: 930px) {
+  .review.asking:has(.cloze-has-choices) {
+    margin-bottom: 53px;
+  }
+}
+@media (max-width: 850px) {
+  .cloze-choices {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-flow: row;
+  }
+  .cloze-choices > button {
+    padding: 12px 28px;
+    font-size: 22px;
+    min-height: 84px;
+  }
+  .cloze-choices kbd {
+    top: 4px;
+    left: 4px;
+    font-size: 12px;
+    min-width: 18px;
+  }
+  .cloze-choices svg {
+    right: 6px;
+    width: 15px;
+  }
+}

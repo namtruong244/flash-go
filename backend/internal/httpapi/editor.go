@@ -380,6 +380,22 @@ func listNotes(c *call) (any, error) {
 	if e != nil {
 		return nil, e
 	}
+	// Only resolve the current page, and only expose a finished image from a
+	// typed field. Looking at arbitrary field values could mistake text for IDs.
+	for _, summary := range p {
+		nt := c.s.get("noteType", str(summary, "noteTypeId"))
+		fields := obj(c.s.get("note", str(summary, "noteId"))["fields"])
+		for _, f := range rows(nt["fields"]) {
+			if str(f, "type") != "image" {
+				continue
+			}
+			m := c.s.get("media", str(fields, str(f, "fieldId")))
+			if str(m, "kind") == "image" && flag(m, "complete") && !flag(m, "gc") && str(m, "publicUrl") != "" {
+				summary["thumbnailUrl"] = str(m, "publicUrl")
+				break
+			}
+		}
+	}
 	return M{"notes": p, "totalMatching": len(nought), "nextCursor": next}, nil
 }
 func changeCards(c *call, n M) int {
@@ -572,6 +588,7 @@ func reorderFields(c *call) (any, error) {
 		byID[str(x, "fieldId")] = x
 	}
 	out := []M{}
+	requireEmpty := map[string]bool{}
 	for _, input := range inputs {
 		k := str(input, "fieldId")
 		f := byID[k]
@@ -579,8 +596,90 @@ func reorderFields(c *call) (any, error) {
 			return nil, bad("Field IDs must be unique and already exist.")
 		}
 		delete(byID, k)
+		// Keep IDs, ownership and usage counts server-managed. Older clients
+		// that submit just IDs for sorting must retain their field settings.
+		f = cp(f)
+		if _, ok := input["name"]; ok {
+			name := strings.TrimSpace(str(input, "name"))
+			if !textLimit(name, 60) || strings.ContainsAny(name, "{}") {
+				return nil, bad("Enter a valid field name.")
+			}
+			f["name"] = name
+		}
+		for _, existing := range out {
+			if strings.EqualFold(str(existing, "name"), str(f, "name")) {
+				return nil, conflict("That field name is already used.")
+			}
+		}
+		if _, ok := input["type"]; ok {
+			kind := str(input, "type")
+			if !enum(kind, "text", "rich_text", "image", "audio", "number", "list") {
+				return nil, bad("Invalid field type.")
+			}
+			if kind != str(f, "type") && enum(k, "front", "back", "image", "audio", "reverse", "reading", "hint", "example") {
+				return nil, conflict("Choose a new field instead of changing a built-in field type.")
+			}
+			// Media IDs are also encoded as strings. Merely checking the
+			// JSON type would let an image become its internal ID as text.
+			old := str(f, "type")
+			if old != kind && !(enum(old, "text", "rich_text") && enum(kind, "text", "rich_text")) {
+				requireEmpty[k] = true
+			}
+			f["type"] = kind
+		}
+		for _, prop := range []string{"required", "hideWhenEmpty"} {
+			if value, ok := input[prop]; ok {
+				if _, valid := value.(bool); !valid {
+					return nil, bad("Invalid field option.")
+				}
+				f[prop] = value
+			}
+		}
 		f["order"] = len(out)
 		out = append(out, f)
+	}
+	names := make([]string, 0, 2*len(out))
+	checkExisting := false
+	for _, f := range out {
+		k := str(f, "fieldId")
+		names = append(names, k, str(f, "name"))
+		for _, prev := range original {
+			if str(prev, "fieldId") == k && (str(prev, "type") != str(f, "type") || (!flag(prev, "required") && flag(f, "required"))) {
+				checkExisting = true
+			}
+		}
+		for _, tpl := range rows(nt["templates"]) {
+			if str(tpl, "typeAnswerFieldId") == k && !enum(str(f, "type"), "text", "rich_text") {
+				return nil, conflict("A typed answer must be a text field.")
+			}
+		}
+	}
+	for _, tpl := range rows(nt["templates"]) {
+		if flag(tpl, "useCustomHtml") {
+			for _, side := range []string{"frontHtml", "backHtml"} {
+				if _, err := template.Sanitize(str(tpl, side), names); err != nil {
+					return nil, conflict("Update references in custom templates before renaming this field.")
+				}
+			}
+		}
+	}
+	if checkExisting {
+		updated := cp(nt)
+		updated["fields"] = out
+		for _, n := range c.s.all("note") {
+			if str(n, "noteTypeId") != str(nt, "noteTypeId") {
+				continue
+			}
+			values := obj(n["fields"])
+			for k := range requireEmpty {
+				if v := values[k]; v != nil && v != "" {
+					return nil, conflict("Choose a new field instead of changing one with saved data.")
+				}
+			}
+			if validateFields(c, updated, values) != nil {
+				return nil, conflict("Existing notes have missing or incompatible field values.")
+			}
+		}
 	}
 	nt["fields"] = out
 	return withFieldUsage(c, nt), nil

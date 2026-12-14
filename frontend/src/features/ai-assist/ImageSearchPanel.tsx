@@ -1,4 +1,6 @@
 import { useState } from 'react'
+import { Check, Search, Sparkles } from 'lucide-react'
+import './assist.css'
 import { api, mediaUrl, params } from '../../api/client'
 import { Btn, Label, Modal, Problem, useAction } from '../../design-system'
 import { FilePicker, Range } from '../../design-system/controls'
@@ -39,6 +41,7 @@ export function ImageSearchPanel({ word, example, meaning, save, close, canChain
       )
       next(n)
       set([...(n > 1 ? photos : []), ...(data.results || [])])
+      if (n === 1) pick(data.results?.[0])
       has(data.hasMore)
     })
   }
@@ -53,109 +56,135 @@ export function ImageSearchPanel({ word, example, meaning, save, close, canChain
       save(m, chain)
     })
   }
+  function selectPhoto(photo: Photo) {
+    pick(photo)
+    scale(100)
+    moveX(50)
+    moveY(50)
+  }
   return (
-    <Modal title="Find images" wide onClose={close}>
-      <form
-        className="row"
-        onSubmit={(e) => {
-          e.preventDefault()
-          pick(undefined)
-          load()
-        }}
-      >
-        <input
-          className="grow"
-          required
-          aria-label="Image search"
-          value={q}
-          onChange={(e) => type(e.target.value)}
-        />
-        <Btn type="submit" disabled={a.busy}>
-          Search
-        </Btn>
-      </form>
-      <div className="row wrap">
-        {[word, meaning, example].filter(Boolean).map((v, i) => (
-          <button type="button" className="tag" key={i} onClick={() => type(v)}>
-            {v}
-          </button>
-        ))}
-      </div>
-      {selected ? (
-        <>
-          <div className="two">
-            <div>
-              <img
-                alt="Crop preview"
-                className="crop"
-                src={mediaUrl(selected.thumbUrl)}
-                style={{
-                  clipPath:
-                    'inset(' +
-                    [top, 1 - left - fraction, 1 - top - fraction, left]
-                      .map((n) => n * 100 + '%')
-                      .join(' ') +
-                    ')',
-                }}
-              />
-              <small>
-                {selected.photographer} · {selected.sourceName}
-              </small>
-            </div>
-            <div className="stack">
-              <Label label="Zoom">
-                <Range min={100} max={350} value={zoom} onChange={(e) => scale(+e.target.value)} />
-              </Label>
-              <Label label="Horizontal">
-                <Range value={x} onChange={(e) => moveX(+e.target.value)} />
-              </Label>
-              <Label label="Vertical">
-                <Range value={y} onChange={(e) => moveY(+e.target.value)} />
-              </Label>
-              <button type="button" onClick={() => pick(undefined)}>
-                ← Back to results
-              </button>
-            </div>
+    <Modal title="Find an image" wide onClose={close}>
+      <div className="stack assist image-assist">
+        <form
+          className="row"
+          onSubmit={(e) => {
+            e.preventDefault()
+            pick(undefined)
+            scale(100)
+            moveX(50)
+            moveY(50)
+            load()
+          }}
+        >
+          <div className="grow icon-input">
+            <input
+              className="grow"
+              type="search"
+              required
+              aria-label="Image search"
+              value={q}
+              onChange={(e) => type(e.target.value)}
+            />
+            <Search />
           </div>
-          <div className="row spread">
-            <Btn disabled={a.busy} onClick={() => apply()}>
-              Use image
-            </Btn>
-            {canChain && (
-              <Btn disabled={a.busy} tone="plain" onClick={() => apply(true)}>
-                Use & find audio
-              </Btn>
-            )}
+          <Btn type="submit" icon={Search} disabled={a.busy}>
+            Search
+          </Btn>
+        </form>
+        {selected && (
+          <div className="image-choice">
+            <img
+              className="selected-image"
+              src={mediaUrl(selected.fullUrl)}
+              alt={selected.photographer}
+            />
+            <section className="paper crop-preview">
+              <span className="eyebrow">Card front</span>
+              <div className="crop-window">
+                <img
+                  alt="Crop preview"
+                  className="crop"
+                  src={mediaUrl(selected.thumbUrl)}
+                  style={{ transform: 'scale(' + zoom / 100 + ')', transformOrigin: x + '% ' + y + '%' }}
+                />
+              </div>
+              <strong>{word || meaning}</strong>
+              <details>
+                <summary>Adjust crop</summary>
+                <Label label="Zoom">
+                  <Range min={100} max={350} value={zoom} onChange={(e) => scale(+e.target.value)} />
+                </Label>
+                <Label label="Horizontal">
+                  <Range value={x} onChange={(e) => moveX(+e.target.value)} />
+                </Label>
+                <Label label="Vertical">
+                  <Range value={y} onChange={(e) => moveY(+e.target.value)} />
+                </Label>
+              </details>
+            </section>
           </div>
-        </>
-      ) : (
-        <>
+        )}
+        {!!photos.length && (
           <div className="photos">
             {photos.map((p) => (
-              <button type="button" key={p.externalId} onClick={() => pick(p)}>
+              <button
+                key={p.externalId}
+                type="button"
+                onClick={() => selectPhoto(p)}
+                aria-pressed={selected === p}
+              >
                 <img src={mediaUrl(p.thumbUrl)} alt={p.photographer} />
+                {selected === p && <Check size={16} aria-hidden="true" />}
               </button>
             ))}
           </div>
+        )}
+        {page > 0 && !photos.length && <p>No matching photos.</p>}
+        <div className="row wrap context-row">
+          <Sparkles size={18} />
+          {selected && (
+            <small>
+              {selected.photographer} · {selected.sourceName}
+            </small>
+          )}
+          {[word, meaning, example].filter(Boolean).map((v, i) => (
+            <button type="button" key={i} className="tag" title={v} onClick={() => type(v)}>
+              {v}
+            </button>
+          ))}
           {more && (
             <button type="button" disabled={a.busy} onClick={() => load(page + 1)}>
               More photos
             </button>
           )}
-          {page > 0 && !photos.length && <small>No matching photos.</small>}
-        </>
-      )}
-      <Label label="Or upload an image">
-        <FilePicker
-          action="Upload image"
-          accept={accept.image}
-          onChange={(e) => {
-            const f = e.target.files?.[0]
-            if (f) void a.run(async () => save(await upload('image', f)))
-          }}
-        />
-      </Label>
-      <Problem error={a.error} />
+        </div>
+        <Problem error={a.error} />
+        <div className="row wrap assist-actions">
+          <FilePicker
+            action="Upload"
+            aria-label="Or upload an image"
+            accept={accept.image}
+            disabled={a.busy}
+            onChange={(e) => {
+              const f = e.target.files?.[0]
+              if (f) void a.run(async () => save(await upload('image', f)))
+            }}
+          />
+          <Btn
+            disabled={a.busy || !selected}
+            tone={canChain ? 'plain' : 'ink'}
+            icon={Check}
+            onClick={() => apply()}
+          >
+            Use image
+          </Btn>
+          {canChain && (
+            <Btn disabled={a.busy || !selected} onClick={() => apply(true)}>
+              Use &amp; find audio
+            </Btn>
+          )}
+        </div>
+      </div>
     </Modal>
   )
 }

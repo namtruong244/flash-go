@@ -151,7 +151,7 @@ func seedDemo(ctx context.Context, repo store.Repository, now time.Time, d *demo
 		c.r = c.r.WithContext(context.WithValue(ctx, chi.RouteCtxKey, route))
 		// Stable fixture review keys are scoped to this empty in-memory tenant.
 		event := []string{"84bc6959-1111-4de4-a9b7-02386101d540", "84bc6959-2222-4de4-a9b7-02386101d540", "84bc6959-3333-4de4-a9b7-02386101d540"}[i]
-		c.in = M{"cardId": card, "reviewEventId": event, "rating": []string{"good", "hard", "easy"}[i], "durationMs": 36000.0}
+		c.in = M{"cardId": card, "reviewEventId": event, "rating": "easy", "durationMs": 36000.0}
 		if _, e = submitReview(c); e != nil {
 			return e
 		}

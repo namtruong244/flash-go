@@ -45,10 +45,12 @@ func dayBoundary(wall time.Time, loc *time.Location) time.Time {
 }
 
 type Options struct {
-	ReviewLimit   int    `json:"reviewLimit"`
-	NewLimit      int    `json:"newLimit"`
-	Order         string `json:"order"`
-	AutoPlayAudio bool   `json:"autoPlayAudio"`
+	ReviewLimit     int    `json:"reviewLimit"`
+	NewLimit        int    `json:"newLimit"`
+	Order           string `json:"order"`
+	AutoPlayAudio   bool   `json:"autoPlayAudio"`
+	OverrideDaily   bool   `json:"-"`
+	ExcludeLearning bool   `json:"-"`
 }
 
 func (o Options) Validate() error {
@@ -68,8 +70,8 @@ func (o Options) Validate() error {
 func (p Preset) Remaining(introduced, reviewed int, autoPlay bool) Options {
 	return Options{
 		NewLimit:    max(0, p.NewCardsPerDay-max(0, introduced)),
-		ReviewLimit: max(0, p.MaxReviewsPerDay-max(0, reviewed)),
-		Order:       "reviews_first", AutoPlayAudio: autoPlay,
+		ReviewLimit: max(0, p.MaxReviewsPerDay-max(0, reviewed)-max(0, introduced)),
+		Order:       "mixed", AutoPlayAudio: autoPlay,
 	}
 }
 
@@ -81,18 +83,24 @@ type Candidate struct {
 	Suspended bool      `json:"suspended"`
 }
 
-// Queue expects candidates scoped to the learner and an active deck. It
-// exposes graduated reviews for the local calendar day, but never shortens
-// learning/relearning timers. A failed card will reappear once that timer expires.
+const LearnAhead = 20 * time.Minute
+
+// Intraday learning never consumes the daily review allowance. Day-learning
+// and regular reviews share it. The session's optional count overrides are
+// a Flash Go feature, distinct from normal daily deck limits.
 func Queue(cards []Candidate, options Options, now time.Time, zone string) ([]string, error) {
 	if err := options.Validate(); err != nil {
 		return nil, err
 	}
-	_, end, err := DayBounds(now, zone)
+	if zone == "" || zone == "Local" || len(zone) > 64 {
+		return nil, errors.New("expected an IANA time zone")
+	}
+	loc, err := time.LoadLocation(zone)
 	if err != nil {
 		return nil, err
 	}
-	var due, fresh []Candidate
+	end := StudyStart(now.In(loc)).AddDate(0, 0, 1)
+	var due, interday, fresh, ready, ahead []Candidate
 	seen := make(map[string]bool, len(cards))
 	for _, c := range cards {
 		if c.CardID == "" || c.Status != "active" || c.Suspended || seen[c.CardID] {
@@ -107,40 +115,64 @@ func Queue(cards []Candidate, options Options, now time.Time, zone string) ([]st
 				due = append(due, c)
 			}
 		case "learning", "relearning":
-			if !c.FSRS.Due.After(now) {
-				due = append(due, c)
+			if !c.FSRS.Due.Before(end) {
+				continue
+			}
+			if !c.FSRS.Intraday() {
+				interday = append(interday, c)
+			} else if !options.ExcludeLearning {
+				if !c.FSRS.Due.After(now) {
+					ready = append(ready, c)
+				} else if !c.FSRS.Due.After(now.Add(LearnAhead)) {
+					ahead = append(ahead, c)
+				}
 			}
 		}
 	}
-	// Explicit ID tie breaks keep ordering stable across database page sizes
-	// and Go map iteration orders, including siblings generated together.
-	slices.SortFunc(due, func(a, b Candidate) int {
+	byDue := func(a, b Candidate) int {
 		if v := a.FSRS.Due.Compare(b.FSRS.Due); v != 0 {
 			return v
 		}
 		return strings.Compare(a.CardID, b.CardID)
-	})
+	}
+	for _, set := range [][]Candidate{ready, ahead, interday, due} {
+		slices.SortFunc(set, byDue)
+	}
 	slices.SortFunc(fresh, func(a, b Candidate) int {
 		if v := a.CreatedAt.Compare(b.CreatedAt); v != 0 {
 			return v
 		}
 		return strings.Compare(a.CardID, b.CardID)
 	})
-	due = due[:min(len(due), options.ReviewLimit)]
-	fresh = fresh[:min(len(fresh), options.NewLimit)]
-	total := min(500, len(due)+len(fresh))
-	ids := make([]string, 0, total)
-	for i, j := 0, 0; len(ids) < total; {
-		// Mixed merges by relative progress through the two ordered lists,
-		// distributing new cards throughout even a review-heavy queue.
-		newFirst := options.Order == "new_first" || (options.Order == "mixed" && i*len(fresh) > j*len(due))
-		if i == len(due) || j < len(fresh) && newFirst {
-			ids = append(ids, fresh[j].CardID)
+	interday = interday[:min(len(interday), options.ReviewLimit)]
+	due = due[:min(len(due), options.ReviewLimit-len(interday))]
+	main := merge(due, interday, "mixed")
+	capNew := options.NewLimit
+	if !options.OverrideDaily {
+		capNew = min(capNew, options.ReviewLimit-len(main))
+	}
+	fresh = fresh[:min(len(fresh), capNew)]
+	result := slices.Concat(ready, merge(main, fresh, options.Order), ahead)
+	ids := make([]string, min(500, len(result)))
+	for i := range ids {
+		ids[i] = result[i].CardID
+	}
+	return ids, nil
+}
+
+// Mixed distributes both lists by the relative position of their next item.
+// In a tie, take the review first.
+func merge(a, b []Candidate, order string) []Candidate {
+	joined := make([]Candidate, 0, len(a)+len(b))
+	for i, j := 0, 0; i < len(a) || j < len(b); {
+		fromB := order == "new_first" || (order == "mixed" && (j+1)*(len(a)+1) < (i+1)*(len(b)+1))
+		if i == len(a) || (j < len(b) && fromB) {
+			joined = append(joined, b[j])
 			j++
 		} else {
-			ids = append(ids, due[i].CardID)
+			joined = append(joined, a[i])
 			i++
 		}
 	}
-	return ids, nil
+	return joined
 }

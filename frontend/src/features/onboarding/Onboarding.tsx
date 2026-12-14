@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ArrowUpRight, CircleCheck, Circle, Mail, CircleAlert, RefreshCw, Clock } from 'lucide-react'
+import { ArrowUpRight, CircleCheck, Circle, Mail, CircleAlert, RefreshCw } from 'lucide-react'
 import { api, queryClient, APIError } from '../../api/client'
 import type { Deck, User, Request } from '../../api/models'
 import { Logo, art, Btn, Label, Problem, useAction, Modal } from '../../design-system'
@@ -329,7 +329,6 @@ export function Onboarding() {
                   </option>
                 ))}
               </select>
-              <Clock aria-hidden="true" size={18} />
             </div>
           </div>
           <small>You can change your goal and reminders in Settings.</small>

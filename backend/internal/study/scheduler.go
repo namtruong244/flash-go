@@ -1,4 +1,4 @@
-// Package study implements deterministic FSRS-5 scheduling for every Flash Go
+// Package study implements Anki-style FSRS-6 scheduling for every Flash Go
 // client. No wall clock, database or network access is required by these functions.
 package study
 
@@ -7,9 +7,8 @@ import (
 	"fmt"
 	"math"
 	"regexp"
+	"slices"
 	"time"
-
-	fsrs "github.com/open-spaced-repetition/go-fsrs/v3"
 )
 
 // State is a complete, serializable scheduling snapshot. Keep it on the card
@@ -47,16 +46,13 @@ func New(now time.Time) State {
 }
 
 func DefaultPreset() Preset {
-	p := fsrs.DefaultParam()
-	return Preset{DesiredRetention: p.RequestRetention, NewCardsPerDay: 4, MaxReviewsPerDay: 100,
-		RelearningSteps: []string{"10m"}, MaximumIntervalDays: int(p.MaximumInterval), Weights: p.W[:]}
+	return Preset{DesiredRetention: .9, NewCardsPerDay: 4, MaxReviewsPerDay: 100, RelearningSteps: []string{"10m"}, MaximumIntervalDays: 36500, Weights: slices.Clone(defaultWeights)}
 }
 
 const day = 24 * time.Hour
 
 var stepFormat = regexp.MustCompile("^[1-9][0-9]{0,3}[mh]$")
-var ratings = map[string]fsrs.Rating{"again": fsrs.Again, "hard": fsrs.Hard, "good": fsrs.Good, "easy": fsrs.Easy}
-var states = map[string]fsrs.State{"new": fsrs.New, "learning": fsrs.Learning, "review": fsrs.Review, "relearning": fsrs.Relearning}
+var grades = [...]string{"again", "hard", "good", "easy"}
 
 func finite(x float64) bool {
 	return !math.IsNaN(x) && !math.IsInf(x, 0)
@@ -74,11 +70,11 @@ func (p Preset) Validate() error {
 		return errors.New("maximumIntervalDays must be within 30–36500")
 	case len(p.RelearningSteps) < 1 || len(p.RelearningSteps) > 5:
 		return errors.New("supply one to five relearning steps")
-	case p.Weights != nil && len(p.Weights) != 19:
-		return errors.New("FSRS-5 requires exactly 19 weights")
+	case p.Weights != nil && len(p.Weights) != 19 && len(p.Weights) != 21:
+		return errors.New("expected 21 FSRS-6 weights or a legacy 19-weight preset")
 	}
 	for _, w := range p.Weights {
-		if !finite(w) {
+		if !finite(w) || math.Abs(w) > math.MaxFloat32 {
 			return errors.New("weights must be finite")
 		}
 	}
@@ -92,7 +88,7 @@ func (p Preset) Validate() error {
 }
 
 func (s State) Validate() error {
-	if _, ok := states[s.State]; !ok || s.Due.IsZero() {
+	if !slices.Contains([]string{"new", "learning", "relearning", "review"}, s.State) || s.Due.IsZero() {
 		return errors.New("invalid FSRS state or due date")
 	}
 	if !finite(s.Stability) || s.Stability < 0 || !finite(s.Difficulty) || s.Difficulty < 0 || s.Difficulty > 10 ||
@@ -105,18 +101,103 @@ func (s State) Validate() error {
 	return nil
 }
 
-func (p Preset) parameters() fsrs.Parameters {
-	params := fsrs.DefaultParam()
-	params.RequestRetention = p.DesiredRetention
-	params.MaximumInterval = float64(p.MaximumIntervalDays)
-	params.EnableFuzz = false
-	copy(params.W[:], p.Weights)
-	return params
+// Scheduling is deliberately separated from FSRS memory inference. The
+// scheduler chooses the queue, step and constrained delay, not the model.
+type Choice struct {
+	Next     State
+	Interval Interval
 }
 
-// schedule drives both preview and actual submission with the same inputs.
-// Instantiate one scheduler per call: go-fsrs stores a mutable seed internally.
-func schedule(s State, p Preset, now time.Time) (fsrs.RecordLog, error) {
+func (s State) Intraday() bool {
+	return (s.State == "learning" || s.State == "relearning") && s.ScheduledDays == 0
+}
+
+// At the 04:00 local rollover a day-based review comes due. Use civil date
+// arithmetic for DST: a local day is not necessarily 24 elapsed hours.
+func StudyStart(now time.Time) time.Time {
+	y, m, d := now.Date()
+	if now.Hour() < 4 {
+		d--
+	}
+	return time.Date(y, m, d, 4, 0, 0, 0, now.Location())
+}
+func daysSince(last, now time.Time) int {
+	wall := func(t time.Time) time.Time {
+		y, m, d := StudyStart(t.In(now.Location())).Date()
+		return time.Date(y, m, d, 0, 0, 0, 0, time.UTC)
+	}
+	return max(0, int(wall(now).Sub(wall(last))/day))
+}
+
+func steps(p Preset) []time.Duration {
+	out := make([]time.Duration, len(p.RelearningSteps))
+	for i, s := range p.RelearningSteps {
+		out[i], _ = time.ParseDuration(s)
+	}
+	return out
+}
+
+// Again resets, Hard stays, Good advances and Easy skips learning. The
+// initial Hard delay depends on both the current and the following step.
+func stepFor(s State, p Preset, grade int) (string, int, time.Duration) {
+	kind, seq := "learning", []time.Duration{time.Minute, 10 * time.Minute}
+	if s.State == "review" || s.State == "relearning" {
+		if s.State == "review" && grade != 1 {
+			return "", 0, 0
+		}
+		kind, seq = "relearning", steps(p)
+	}
+	pos := min(s.Step, len(seq)-1)
+	// Old Flash Go never persisted the step on a new→Good transition.
+	if s.State == "learning" && s.Step == 0 && s.Due.Sub(*s.LastReview) == 10*time.Minute {
+		pos = 1
+	}
+	switch grade {
+	case 1:
+		pos = 0
+	case 2:
+		if pos == 0 {
+			delay := seq[0] * 3 / 2
+			if len(seq) > 1 {
+				delay = (seq[0] + seq[1]) / 2
+			}
+			if delay > day {
+				delay = time.Duration(math.Round(float64(delay)/float64(day))) * day
+			}
+			return kind, 0, delay
+		}
+	case 3:
+		pos++
+	case 4:
+		return "", 0, 0
+	}
+	if pos >= len(seq) {
+		return "", 0, 0
+	}
+	return kind, pos, seq[pos]
+}
+
+func placeStep(next *State, now time.Time, delay time.Duration, fuzz float64) Interval {
+	next.ScheduledDays = 0
+	rollover := StudyStart(now).AddDate(0, 0, 1)
+	if remaining := rollover.Sub(now); delay >= remaining {
+		next.ScheduledDays = 1 + int((delay-remaining)/day)
+		next.Due = rollover.AddDate(0, 0, next.ScheduledDays-1).UTC()
+		return Describe(time.Duration(next.ScheduledDays) * day)
+	}
+	// As with Anki's answer buttons, show the unfuzzed step, not the small
+	// positive spreading offset applied to the actual due timestamp.
+	offset := time.Duration(0)
+	if fuzz >= 0 {
+		offset = time.Duration(fuzz*float64(min(300, delay/time.Second/4))) * time.Second
+	}
+	next.Due = now.Add(delay + offset).UTC()
+	return Describe(delay)
+}
+
+// Choices is the single authority for all four previews and submitted grades.
+// Omit cardID only for deterministic, no-fuzz comparisons to Anki test mode.
+func Choices(s State, p Preset, now time.Time, cardID string) (map[string]Choice, error) {
 	if err := p.Validate(); err != nil {
 		return nil, err
 	}
@@ -126,90 +207,78 @@ func schedule(s State, p Preset, now time.Time) (fsrs.RecordLog, error) {
 	if now.IsZero() || (s.LastReview != nil && now.Before(*s.LastReview)) {
 		return nil, errors.New("review time precedes the previous rating")
 	}
-	card := fsrs.Card{
-		State: states[s.State], Due: s.Due, Stability: s.Stability, Difficulty: s.Difficulty,
-		ElapsedDays: uint64(s.ElapsedDays), ScheduledDays: uint64(s.ScheduledDays),
-		Reps: uint64(s.Reps), Lapses: uint64(s.Lapses),
-	}
+	elapsed := 0
 	if s.LastReview != nil {
-		card.LastReview = s.LastReview.UTC()
+		elapsed = daysSince(*s.LastReview, now)
 	}
-	return fsrs.NewFSRS(p.parameters()).Repeat(card, now.UTC()), nil
-}
-
-// transition preserves go-fsrs memory updates even on custom relearning steps.
-// Again restarts, Hard repeats, Good advances, and Easy graduates immediately.
-func transition(s State, p Preset, card fsrs.Card, rating fsrs.Rating) (State, error) {
-	next := State{
-		Due: card.Due.UTC(), Stability: card.Stability, Difficulty: card.Difficulty, ElapsedDays: int(card.ElapsedDays),
-		ScheduledDays: int(card.ScheduledDays), Reps: int(card.Reps), Lapses: int(card.Lapses), LastReview: &card.LastReview,
-	}
-	for name, v := range states {
-		if v == card.State {
-			next.State = name
-			break
+	w, stamp := p.model(), now.UTC()
+	fuzz := spread(cardID, s.Reps)
+	out := make(map[string]Choice, 4)
+	minimum := 1
+	for i, name := range grades {
+		grade := i + 1
+		mem := w.update(s, elapsed, grade)
+		next := State{State: "review", Stability: stored(mem.s, 10000), Difficulty: stored(mem.d, 1000), ElapsedDays: elapsed,
+			Reps: s.Reps + 1, Lapses: s.Lapses, LastReview: &stamp}
+		if s.State == "review" && grade == 1 {
+			next.Lapses++
 		}
-	}
-	if s.State == "relearning" || (s.State == "review" && rating == fsrs.Again) {
-		// The assigned preset might have changed since the previous review.
-		step := min(s.Step, len(p.RelearningSteps)-1)
-		switch rating {
-		case fsrs.Again:
-			step = 0
-		case fsrs.Good:
-			step++
-		case fsrs.Easy:
-			step = len(p.RelearningSteps)
+		days := w.interval(mem.s, float32(p.DesiredRetention))
+		var interval Interval
+		if kind, idx, delay := stepFor(s, p, grade); delay > 0 {
+			next.State, next.Step = kind, idx
+			interval = placeStep(&next, now, delay, fuzz)
+		} else {
+			if s.State == "review" {
+				minimum = max(minimum, reviewFloor(days, s.ScheduledDays, p.MaximumIntervalDays))
+			} else {
+				// Graduating delays round to days before spreading.
+				days = float32(math.Round(float64(days)))
+			}
+			next.ScheduledDays = reviewDays(days, minimum, p.MaximumIntervalDays, fuzz)
+			next.Due = StudyStart(now).AddDate(0, 0, next.ScheduledDays).UTC()
+			interval = Describe(time.Duration(next.ScheduledDays) * day)
+			if s.State == "review" {
+				minimum = next.ScheduledDays + 1
+			}
 		}
-		if step < len(p.RelearningSteps) {
-			d, _ := time.ParseDuration(p.RelearningSteps[step]) // validated by schedule
-			next.State = "relearning"
-			next.Step = step
-			next.ScheduledDays = int(d / day)
-			next.Due = card.LastReview.Add(d)
+		if s.State != "review" && grade == 3 {
+			// Even when Good advances a step, Easy is beyond the FSRS Good estimate.
+			minimum = reviewDays(w.interval(mem.s, float32(p.DesiredRetention)), 1, p.MaximumIntervalDays, fuzz) + 1
 		}
+		if !next.Due.After(now) {
+			return nil, errors.New("invalid next interval")
+		}
+		if err := next.Validate(); err != nil {
+			return nil, err
+		}
+		out[name] = Choice{next, interval}
 	}
-	// FSRS separates Hard/Good/Easy dates by at least one day. Honor a
-	// learner's maximum even when multiple estimates exceed that ceiling.
-	if next.ScheduledDays > p.MaximumIntervalDays {
-		next.ScheduledDays = p.MaximumIntervalDays
-		next.Due = card.LastReview.Add(time.Duration(next.ScheduledDays) * day)
-	}
-	if !next.Due.After(card.LastReview) {
-		return State{}, errors.New("invalid next interval")
-	}
-	if err := next.Validate(); err != nil {
-		return State{}, err
-	}
-	return next, nil
+	return out, nil
 }
 
 func Next(s State, p Preset, rating string, now time.Time) (State, error) {
-	grade, ok := ratings[rating]
-	if !ok {
-		return State{}, errors.New("rating must be again, hard, good or easy")
-	}
-	results, err := schedule(s, p, now)
+	choices, err := Choices(s, p, now, "")
 	if err != nil {
 		return State{}, err
 	}
-	return transition(s, p, results[grade].Card, grade)
+	c, ok := choices[rating]
+	if !ok {
+		return State{}, errors.New("rating must be again, hard, good or easy")
+	}
+	return c.Next, nil
 }
 
 func Previews(s State, p Preset, now time.Time) (map[string]Interval, error) {
-	results, err := schedule(s, p, now)
+	choices, err := Choices(s, p, now, "")
 	if err != nil {
 		return nil, err
 	}
-	out := make(map[string]Interval, 4)
-	for name, grade := range ratings {
-		next, err := transition(s, p, results[grade].Card, grade)
-		if err != nil {
-			return nil, err
-		}
-		out[name] = Describe(next.Due.Sub(now))
+	previews := make(map[string]Interval, 4)
+	for k, v := range choices {
+		previews[k] = v.Interval
 	}
-	return out, nil
+	return previews, nil
 }
 
 // Describe maps a delay to the 15 marks of field-review-interval.js (today
@@ -222,7 +291,7 @@ func Describe(delay time.Duration) Interval {
 	case delay == 0:
 		it.Label = "Now"
 	case delay < time.Hour || (delay < day && delay%time.Hour != 0):
-		it.Label = fmt.Sprintf("%d min", max(1, int(delay/time.Minute)))
+		it.Label = fmt.Sprintf("%d min", max(1, int(math.Round(delay.Minutes()))))
 	case delay < day:
 		it.Label = fmt.Sprintf("%d hr", delay/time.Hour)
 	case delay < 2*day:
@@ -233,27 +302,30 @@ func Describe(delay time.Duration) Interval {
 	return it
 }
 
-// Reschedule changes only the next interval, not memory or review history.
-// Invert the FSRS-5 forgetting curve at the new retention target relative to
-// last review (not to the time the user happens to edit their preset).
-func Reschedule(s State, p Preset) (State, error) {
+// Change only due dates, not memory or history. Explicit batch application
+// reuses the previous repetition's deterministic draw and local-day anchor.
+func RescheduleAt(s State, p Preset, loc *time.Location, cardID string) (State, error) {
 	if err := p.Validate(); err != nil {
 		return State{}, err
 	}
 	if err := s.Validate(); err != nil {
 		return State{}, err
 	}
+	if s.LastReview == nil {
+		return s, nil
+	}
+	last := s.LastReview.In(loc)
+	fuzz := spread(cardID, max(0, s.Reps-1))
 	switch s.State {
 	case "review":
-		params := p.parameters()
-		d := s.Stability / params.Factor * (math.Pow(params.RequestRetention, 1/params.Decay) - 1)
-		s.ScheduledDays = int(max(1, min(math.Round(d), params.MaximumInterval)))
-		s.Due = s.LastReview.UTC().Add(time.Duration(s.ScheduledDays) * day)
+		interval := p.model().interval(float32(s.Stability), float32(p.DesiredRetention))
+		s.ScheduledDays = reviewDays(interval, 1, p.MaximumIntervalDays, fuzz)
+		s.Due = StudyStart(last).AddDate(0, 0, s.ScheduledDays).UTC()
 	case "relearning":
 		s.Step = min(s.Step, len(p.RelearningSteps)-1)
-		d, _ := time.ParseDuration(p.RelearningSteps[s.Step])
-		s.ScheduledDays = int(d / day)
-		s.Due = s.LastReview.UTC().Add(d)
+		placeStep(&s, last, steps(p)[s.Step], fuzz)
 	}
 	return s, nil
 }
+
+func Reschedule(s State, p Preset) (State, error) { return RescheduleAt(s, p, time.UTC, "") }

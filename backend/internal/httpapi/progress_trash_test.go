@@ -33,12 +33,27 @@ func TestProgressUndoAndTrashKeepsReviewHistory(t *testing.T) {
 	if len(rows(trash["items"])) != 2 {
 		t.Fatal(trash)
 	}
+	for _, item := range rows(trash["items"]) {
+		if str(item, "deckName") != "Words" || num(item, "cardCount") != 1 {
+			t.Fatal(item)
+		}
+	}
 	h.call("POST", "/trash/deck/"+h.did+"/restore", nil, 200)
 	h.call("POST", "/trash/note/"+nid+"/restore", nil, 200)
 	if after := h.snapshot().get("card", card)["fsrs"]; !reflect.DeepEqual(before, after) {
 		t.Fatalf("FSRS changed across restore: %v => %v", before, after)
 	}
 	tl := h.call("GET", "/progress/cards/"+card+"/timeline", nil, 200)
+	if str(tl, "noteId") == "" || str(tl, "deckId") != h.did || str(tl, "secondaryText") != "answer" || str(tl, "templateName") == "" || str(tl, "due") != str(obj(before), "due") {
+		t.Fatal(tl)
+	}
+	history := h.call("GET", "/progress/history?limit=1", nil, 200)
+	if num(history, "total") != 1 || len(rows(history["reviews"])) != 1 {
+		t.Fatal(history)
+	}
+	if _, mutated := h.snapshot().get("review", secondID)["imageUrl"]; mutated {
+		t.Fatal("report metadata mutated historical event")
+	}
 	if len(rows(tl["reviews"])) != 1 || obj(tl["preset"])["name"] != "Everyday" {
 		t.Fatal(tl)
 	}

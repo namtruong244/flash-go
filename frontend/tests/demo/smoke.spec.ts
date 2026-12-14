@@ -20,7 +20,7 @@ test('fresh local demo opens with sample cards and no login or external requests
     page.getByRole('main').getByText('English in Motion', { exact: true }).first(),
   ).toBeVisible()
   await page.getByRole('link', { name: 'Progress' }).click()
-  await expect(page.getByRole('heading', { name: 'Progress', exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Your week', exact: true })).toBeVisible()
   await page.getByRole('link', { name: 'Settings' }).click()
   await expect(page.getByRole('heading', { name: 'Study preferences', exact: true })).toBeVisible()
   expect(remote).toEqual([])

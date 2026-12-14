@@ -1,0 +1,303 @@
+/* The form and live template occupy one shared paper canvas without nesting
+   interactive studio controls or media search forms inside the note form. */
+.draft {
+  display: grid;
+  grid-template-columns: minmax(0, 450fr) minmax(0, 846fr);
+  grid-template-rows: auto auto auto;
+  --panel-height: 676px;
+  --field-width: 34.72222%;
+}
+.draft > form {
+  grid-area: 1 / 1 / 4 / -1;
+  display: grid;
+  grid-template-rows: subgrid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+}
+.draft .editor-tools {
+  margin: 27px 0 20px;
+  gap: 14px;
+}
+.draft .editor-tools .btn[type='submit'] {
+  flex-direction: row-reverse;
+  min-width: 167px;
+  gap: 12px;
+  padding-inline: 23px;
+  font-size: 17px;
+}
+.editor-deck {
+  gap: 10px;
+  max-width: min(100%, 310px);
+}
+.draft .editor-tools select {
+  border: 0;
+  padding: 0 33px 0 0;
+  min-height: 40px;
+  background-color: transparent;
+  background-position: right center;
+  font-size: 24px;
+  letter-spacing: -0.03em;
+  font-weight: 700;
+  field-sizing: content;
+}
+.draft .editor-tools > .row:last-child {
+  gap: 34px;
+}
+.draft .current-type {
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  overflow-wrap: anywhere;
+  max-width: min(100%, 350px);
+}
+.draft .current-type:disabled {
+  opacity: 1;
+}
+.draft-index {
+  position: relative;
+  background: var(--paper);
+  border-radius: 16px 16px 0 0;
+  color: var(--ink);
+  height: 51px;
+  width: min(265px, 100%);
+  padding: 0 22px;
+  gap: 14px;
+  margin: 0;
+}
+.draft-index::after {
+  content: '';
+  position: absolute;
+  left: 100%;
+  bottom: 0;
+  height: 22px;
+  width: max(0px, 90vw - 289px);
+  max-width: 1007px;
+  background: #bcd1ba;
+  border-radius: 14px 14px 0 0;
+}
+.draft .authoring {
+  display: block;
+  min-height: var(--panel-height);
+  background: var(--paper);
+  border-radius: 0 20px 20px 20px;
+}
+.draft > .studio {
+  grid-area: 3 / 2 / 4 / 3;
+  z-index: 1;
+  min-width: 0;
+  min-height: var(--panel-height);
+  border-radius: 0 20px 20px 0;
+}
+.note-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: var(--field-width);
+  height: var(--panel-height);
+  padding: 24px 26px 16px;
+}
+.note-fields h2.compact-heading,
+.studio h2.compact-heading {
+  font-size: 24px;
+}
+.note-fields > .row .btn,
+.studio .preview-btn {
+  flex-direction: row-reverse;
+  gap: 10px;
+  min-height: 42px;
+  font-size: 15px;
+}
+.note-fields .field-scroll {
+  overflow: auto;
+  overscroll-behavior: contain;
+  flex: 1;
+  margin: 0 -8px;
+  padding: 2px 8px 15px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.field-scroll > * {
+  flex-shrink: 0;
+  min-width: 0;
+}
+.note-fields .manage-draft {
+  font-size: 15px;
+  gap: 8px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+.draft-field {
+  position: relative;
+  padding-left: 20px;
+}
+.draft-field > span[draggable] {
+  cursor: grab;
+  position: absolute;
+  left: -2px;
+  top: 5px;
+}
+.draft-field .field {
+  gap: 7px;
+}
+.draft-field .eyebrow {
+  color: var(--ink);
+  text-transform: none;
+  font-size: 16px;
+  letter-spacing: -0.01em;
+}
+.draft-field .field :is(input, textarea),
+.media-field .file-picker,
+.kanji-fields .field input {
+  min-height: 45px;
+  padding-block: 8px;
+  color: var(--ink);
+}
+.draft-field textarea {
+  height: auto;
+  field-sizing: content;
+}
+.draft-field .media-field {
+  display: grid;
+  gap: 5px;
+}
+.draft .find-media {
+  font-size: 13px;
+  font-weight: 600;
+  min-height: 27px;
+  background: var(--mint);
+  border: 0;
+  border-radius: 7px;
+  color: var(--ink);
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: center;
+  padding: 3px 10px;
+}
+.media-content {
+  gap: 8px;
+}
+.media-content .file-picker {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  gap: 6px;
+}
+.media-content .file-picker span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.media-content .audio-preview {
+  flex: 1 0 100px;
+  max-width: 130px;
+}
+.media-content .audio-preview .row,
+.media-content {
+  gap: 6px;
+}
+.media-content img {
+  width: 48px;
+  height: 33px;
+  object-fit: cover;
+  border-radius: 6px;
+}
+.pin-labels > .row {
+  gap: 6px;
+  margin-top: 8px;
+}
+.pin-labels .row > .row {
+  flex: 1 1 107px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  padding: 4px 7px;
+  gap: 4px;
+}
+.pin-labels .row [data-active='true'] {
+  background: var(--ink);
+  color: var(--lime);
+}
+.pin-labels .row input {
+  background: transparent;
+  min-height: 34px;
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  color: inherit;
+  caret-color: currentColor;
+}
+.cloze-fields,
+.kanji-fields {
+  gap: 9px;
+}
+.cloze-fields textarea {
+  min-height: 100px;
+  font-size: 19px;
+}
+.cloze-fields .dropzone {
+  gap: 8px;
+  padding: 9px;
+}
+.cloze-fields .dropzone .compact-heading {
+  font-size: 16px;
+}
+.cloze-fields .row {
+  gap: 8px;
+}
+.cloze-fields .dropzone .row .eyebrow {
+  font-size: 13px;
+}
+.kanji-fields .row + .field > .eyebrow {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  overflow: hidden;
+}
+.kanji-fields summary {
+  cursor: pointer;
+  font-size: 14px;
+}
+@media (max-width: 1150px) {
+  .draft .editor-tools select {
+    font-size: 20px;
+  }
+  .draft .current-type {
+    font-size: 18px;
+  }
+  .note-fields {
+    padding-inline: 18px;
+  }
+}
+@media (max-width: 1000px) {
+  .draft {
+    display: block;
+  }
+  .draft > form {
+    display: block;
+  }
+  .note-fields {
+    width: auto;
+    height: auto;
+  }
+  .draft .authoring {
+    min-height: 0;
+    border-radius: 0 18px 0 0;
+  }
+  .draft > .studio {
+    border-radius: 0 0 20px 20px;
+    min-height: 0;
+  }
+  .draft .editor-tools > .row:first-child {
+    gap: 10px;
+  }
+  .draft .editor-tools > .row:last-child {
+    margin-left: auto;
+  }
+  .draft .editor-tools .btn[type='submit'] {
+    min-width: 130px;
+  }
+}

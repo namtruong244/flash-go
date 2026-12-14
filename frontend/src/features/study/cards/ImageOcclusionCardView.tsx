@@ -1,3 +1,4 @@
+import { Listen, ReviewFace, detail, pronunciation } from './ReviewFace'
 import { useRef, type PointerEvent } from 'react'
 import type { Card, Pin } from '../../../api/models'
 import { mediaUrl } from '../../../api/client'
@@ -84,7 +85,7 @@ export function Pins({
         ))}
       </svg>
       {pins.map((p, i) => (
-        <span key={p.labelIndex}>
+        <span key={p.labelIndex} className={review?.target === p.labelIndex ? 'pin-target' : undefined}>
           <b
             data-pin={i}
             className="anchor"
@@ -105,17 +106,37 @@ export function Pins({
 export function ImageOcclusionCardView({ card, answer }: { card: Card; answer: boolean }) {
   const p = card.occlusionPayload!,
     label = p.labels.find((x) => x.labelIndex === p.labelIndex)
+  const example = detail(card, 'example')
   return (
-    <div className="face split">
-      <div>
-        <h2>Label {p.labelIndex}</h2>
-        <h3>{answer ? label?.text : 'What is hidden here?'}</h3>
-      </div>
-      <Pins
-        src={mediaUrl(p.imageUrl)}
-        pins={p.labels}
-        review={{ target: p.labelIndex, answer, hideOthers: p.hideOtherLabels }}
-      />
-    </div>
+    <ReviewFace
+      card={card}
+      variant="occlusion-face"
+      artwork={
+        <Pins
+          src={mediaUrl(p.imageUrl)}
+          pins={p.labels}
+          review={{ target: p.labelIndex, answer, hideOthers: p.hideOtherLabels }}
+        />
+      }
+    >
+      <span className="eyebrow">Name the highlighted part</span>
+      {!answer ? (
+        <>
+          <h2 className="sentence">{String(card.fields?.front || 'What is hidden here?')}</h2>
+          <p>Identify the part marked {String(p.labelIndex).padStart(2, '0')}.</p>
+        </>
+      ) : (
+        <>
+          <h3 className="word">{label?.text}</h3>
+          <div className="pronunciation">
+            <Listen compact />
+            {pronunciation(card)}
+          </div>
+          <hr />
+          {Boolean(card.fields?.back) && <p className="definition">{String(card.fields.back)}</p>}
+          {example && <p className="example">{example}</p>}
+        </>
+      )}
+    </ReviewFace>
   )
 }

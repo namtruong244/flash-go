@@ -51,6 +51,46 @@ func reviewsFor(c *call, did string) []M {
 	slices.SortStableFunc(out, func(a, b M) int { return strings.Compare(str(b, "reviewedAt"), str(a, "reviewedAt")) })
 	return out
 }
+
+// Keep report metadata in read projections. Never write image URLs or mutable
+// card text back to the review event stored at grading time.
+func reportImage(c *call, n M) string {
+	nt := c.s.get("noteType", str(n, "noteTypeId"))
+	fields := obj(n["fields"])
+	for _, field := range rows(nt["fields"]) {
+		if str(field, "type") != "image" {
+			continue
+		}
+		media := c.s.get("media", str(fields, str(field, "fieldId")))
+		if flag(media, "complete") && !flag(media, "gc") && str(media, "kind") == "image" && str(media, "publicUrl") != "" {
+			return str(media, "publicUrl")
+		}
+	}
+	return ""
+}
+
+func describeCard(c *call, m, card M) {
+	n := c.s.get("note", str(card, "noteId"))
+	nt := c.s.get("noteType", str(card, "noteTypeId"))
+	m["primaryText"], m["secondaryText"] = primaryTexts(n, nt)
+	m["imageUrl"] = reportImage(c, n)
+	m["templateName"] = str(nt, "name")
+	for _, tpl := range rows(nt["templates"]) {
+		if str(tpl, "templateId") != str(card, "templateId") {
+			continue
+		}
+		// Built-ins call their default template "Forward"; the note
+		// type is more useful here (Basic, Type Answer, Cloze, ...).
+		if name := str(tpl, "name"); name != "" && name != "Forward" {
+			m["templateName"] = name
+		}
+		if str(tpl, "templateId") == "reverse" && enum(str(nt, "kind"), "basic_reversed", "basic_optional_reversed") {
+			m["primaryText"], m["secondaryText"] = m["secondaryText"], m["primaryText"]
+		}
+		break
+	}
+}
+
 func difficult(c *call, did string) []M {
 	out := []M{}
 	for _, id := range difficultQueue(c, did, 500) {
@@ -59,10 +99,7 @@ func difficult(c *call, did string) []M {
 			continue
 		}
 		m := cp(x)
-		n := c.s.get("note", str(x, "noteId"))
-		a, b := primaryTexts(n, c.s.get("noteType", str(n, "noteTypeId")))
-		m["primaryText"] = a
-		m["secondaryText"] = b
+		describeCard(c, m, x)
 		out = append(out, m)
 	}
 	return out
@@ -132,7 +169,11 @@ func reviewHistory(c *call) (any, error) {
 		rr = slices.DeleteFunc(rr, func(m M) bool { return str(m, "localDate") != day })
 	}
 	list, next, e := page(rr, "reviewEventId", q.Get("cursor"), limit(c.r, 20, 50))
-	return M{"reviews": list, "nextCursor": next}, e
+	for i, r := range list {
+		list[i] = cp(r)
+		list[i]["imageUrl"] = reportImage(c, c.s.get("note", str(r, "noteId")))
+	}
+	return M{"reviews": list, "total": len(rr), "nextCursor": next}, e
 }
 func timeline(c *call) (any, error) {
 	key := param(c.r, "cardId")
@@ -147,7 +188,28 @@ func timeline(c *call) (any, error) {
 		}
 	}
 	d := c.s.get("deck", str(card, "deckId"))
-	return M{"cardId": key, "reviews": rs, "preset": c.s.get("preset", str(d, "fsrsPresetId"))}, nil
+	out := M{"cardId": key, "deckId": card["deckId"], "reviews": rs, "preset": presetView(c.s.get("preset", str(d, "fsrsPresetId")))}
+	describeCard(c, out, card)
+	if n := c.s.get("note", str(card, "noteId")); n != nil && str(n, "status") != "trashed" && str(d, "status") != "trashed" {
+		out["noteId"] = n["noteId"]
+		if !flag(card, "suspended") && active(d) && active(card) && len(rs) > 0 {
+			if due := when(obj(card["fsrs"]), "due"); !due.IsZero() {
+				out["due"] = stamp(due)
+			}
+		}
+	}
+	return out, nil
+}
+func presetView(p M) M {
+	if str(p, "presetId") != "everyday" {
+		return p
+	}
+	view := cp(p)
+	var current study.Preset
+	if into(p, &current) == nil {
+		view["weights"] = current.Effective(true).Weights
+	}
+	return view
 }
 func presetSave(c *call, update bool) (any, error) {
 	seed(c)
@@ -159,7 +221,7 @@ func presetSave(c *call, update bool) (any, error) {
 		if old == nil {
 			return nil, missing("Preset")
 		}
-		_ = into(old, &base)
+		_ = into(presetView(old), &base)
 		if name == "" {
 			name = str(old, "name")
 		}
@@ -170,7 +232,7 @@ func presetSave(c *call, update bool) (any, error) {
 			if old == nil {
 				return nil, missing("Preset")
 			}
-			_ = into(old, &base)
+			_ = into(presetView(old), &base)
 		}
 	}
 	if !textLimit(name, 60) {
@@ -187,6 +249,7 @@ func presetSave(c *call, update bool) (any, error) {
 	if e := base.Validate(); e != nil {
 		return nil, bad(e.Error())
 	}
+	base = base.Effective(k == "everyday")
 	out := asMap(base)
 	out["presetId"] = k
 	out["name"] = name
@@ -210,7 +273,7 @@ func presetSave(c *call, update bool) (any, error) {
 			if e := into(card["fsrs"], &f); e != nil {
 				return nil, e
 			}
-			n, e := study.Reschedule(f, base)
+			n, e := study.RescheduleAt(f, base, studyLocation(c), str(card, "cardId"))
 			if e != nil {
 				return nil, bad(e.Error())
 			}
@@ -224,6 +287,18 @@ func presetSave(c *call, update bool) (any, error) {
 }
 func trashList(c *call) (any, error) {
 	all := []M{}
+	// Count only cards that will actually return with each object. A separately
+	// trashed note must be restored separately, including inside a trashed deck.
+	noteCounts, deckCounts := map[string]int{}, map[string]int{}
+	for _, card := range c.s.all("card") {
+		switch str(card, "status") {
+		case "active":
+			deckCounts[str(card, "deckId")]++
+		case "trashed":
+			noteCounts[str(card, "noteId")]++
+		}
+	}
+
 	for _, typ := range []string{"deck", "note"} {
 		for _, m := range c.s.all(typ) {
 			if str(m, "status") != "trashed" || !when(m, "purgeAt").After(c.now) {
@@ -233,8 +308,20 @@ func trashList(c *call) (any, error) {
 			o["entityType"] = typ
 			o["id"] = str(m, typ+"Id")
 			o["name"] = str(m, "name")
+			did := str(m, "deckId")
+			deck := c.s.get("deck", did)
+			o["deckName"] = str(deck, "name")
 			if typ == "note" {
 				o["name"], _ = primaryTexts(m, c.s.get("noteType", str(m, "noteTypeId")))
+				o["cardCount"] = noteCounts[str(m, "noteId")]
+				o["imageUrl"] = reportImage(c, m)
+			} else {
+				o["cardCount"] = deckCounts[did]
+			}
+			if str(o, "imageUrl") == "" {
+				if media := c.s.get("media", str(deck, "coverMediaId")); flag(media, "complete") && !flag(media, "gc") && str(media, "kind") == "image" {
+					o["imageUrl"] = str(media, "publicUrl")
+				}
 			}
 			o["daysRemaining"] = int(math.Ceil(when(m, "purgeAt").Sub(c.now).Hours() / 24))
 			all = append(all, o)
@@ -304,7 +391,14 @@ func (s *Server) progressRoutes(r chi.Router) {
 		return M{"days": scheduleBars(c, id, n), "tomorrowByDeck": out}, nil
 	}))
 	r.Get("/progress/cards/{cardId}/timeline", s.handle(200, timeline))
-	r.Get("/fsrs-presets", s.handle(200, func(c *call) (any, error) { seed(c); return M{"presets": c.s.all("preset")}, nil }))
+	r.Get("/fsrs-presets", s.handle(200, func(c *call) (any, error) {
+		seed(c)
+		presets := c.s.all("preset")
+		for i, p := range presets {
+			presets[i] = presetView(p)
+		}
+		return M{"presets": presets}, nil
+	}))
 	r.Post("/fsrs-presets", s.handle(201, s.savePreset(false)))
 	r.Put("/fsrs-presets/{presetId}", s.handle(200, s.savePreset(true)))
 	r.Get("/trash", s.handle(200, trashList))

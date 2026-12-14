@@ -1,0 +1,1462 @@
+[
+  {
+    "retention": 0.9,
+    "relearning": [
+      10
+    ],
+    "weights": [],
+    "samples": [
+      {
+        "elapsed": 0,
+        "grade": "again",
+        "options": {
+          "again": {
+            "state": "learning",
+            "days": 0,
+            "seconds": 60,
+            "remaining": 2,
+            "stability": 0.21199999749660492,
+            "difficulty": 6.413300037384033
+          },
+          "hard": {
+            "state": "learning",
+            "days": 0,
+            "seconds": 330,
+            "remaining": 2,
+            "stability": 1.2930999994277954,
+            "difficulty": 5.112170696258545
+          },
+          "good": {
+            "state": "learning",
+            "days": 0,
+            "seconds": 600,
+            "remaining": 1,
+            "stability": 2.30649995803833,
+            "difficulty": 2.1181039810180664
+          },
+          "easy": {
+            "state": "review",
+            "days": 8,
+            "seconds": 0,
+            "remaining": 0,
+            "stability": 8.295599937438965,
+            "difficulty": 1.0
+          }
+        },
+        "storedS": 0.21199999749660492,
+        "storedD": 6.413000106811523,
+        "lapses": 0
+      },
+      {
+        "elapsed": 0,
+        "grade": "hard",
+        "options": {
+          "again": {
+            "state": "learning",
+            "days": 0,
+            "seconds": 60,
+            "remaining": 2,
+            "stability": 0.08335672318935394,
+            "difficulty": 8.806205749511719
+          },
+          "hard": {
+            "state": "learning",
+            "days": 0,
+            "seconds": 330,
+            "remaining": 2,
+            "stability": 0.21199999749660492,
+            "difficulty": 7.604010581970215
+          },
+          "good": {
+            "state": "learning",
+            "days": 0,
+            "seconds": 600,
+            "remaining": 1,
+            "stability": 0.24668918550014496,
+            "difficulty": 6.401815414428711
+          },
+          "easy": {
+            "state": "review",
+            "days": 2,
+            "seconds": 0,
+            "remaining": 0,
+            "stability": 0.42438000440597534,
+            "difficulty": 5.199620246887207
+          }
+        },
+        "storedS": 0.21199999749660492,
+        "storedD": 7.604000091552734,
+        "lapses": 0
+      },
+      {
+        "elapsed": 0,
+        "grade": "good",
+        "options": {
+          "again": {
+            "state": "learning",
+            "days": 0,
+            "seconds": 60,
+            "remaining": 2,
+            "stability": 0.08335672318935394,
+            "difficulty": 9.197678565979004
+          },
+          "hard": {
+            "state": "learning",
+            "days": 0,
+            "seconds": 330,
+            "remaining": 2,
+            "stability": 0.21199999749660492,
+            "difficulty": 8.394651412963867
+          },
+          "good": {
+            "state": "learning",
+            "days": 0,
+            "seconds": 600,
+            "remaining": 1,
+            "stability": 0.24668918550014496,
+            "difficulty": 7.5916242599487305
+          },
+          "easy": {
+            "state": "review",
+            "days": 2,
+            "seconds": 0,
+            "remaining": 0,
+            "stability": 0.42438000440597534,
+            "difficulty": 6.788597106933594
+          }
+        },
+        "storedS": 0.2467000037431717,
+        "storedD": 7.5920000076293945,
+        "lapses": 0
+      },
+      {
+        "elapsed": 0,
+        "grade": "hard",
+        "options": {
+          "again": {
+            "state": "learning",
+            "days": 0,
+            "seconds": 60,
+            "remaining": 2,
+            "stability": 0.09603777527809143,
+            "difficulty": 9.193735122680664
+          },
+          "hard": {
+            "state": "learning",
+            "days": 0,
+            "seconds": 600,
+            "remaining": 1,
+            "stability": 0.2467000037431717,
+            "difficulty": 8.386686325073242
+          },
+          "good": {
+            "state": "review",
+            "days": 1,
+            "seconds": 0,
+            "remaining": 0,
+            "stability": 0.2842180132865906,
+            "difficulty": 7.579636573791504
+          },
+          "easy": {
+            "state": "review",
+            "days": 2,
+            "seconds": 0,
+            "remaining": 0,
+            "stability": 0.48894089460372925,
+            "difficulty": 6.772587299346924
+          }
+        },
+        "storedS": 0.2467000037431717,
+        "storedD": 8.38700008392334,
+        "lapses": 0
+      },
+      {
+        "elapsed": 0,
+        "grade": "good",
+        "options": {
+          "again": {
+            "state": "learning",
+            "days": 0,
+            "seconds": 60,
+            "remaining": 2,
+            "stability": 0.09603777527809143,
+            "difficulty": 9.455045700073242
+          },
+          "hard": {
+            "state": "learning",
+            "days": 0,
+            "seconds": 600,
+            "remaining": 1,
+            "stability": 0.2467000037431717,
+            "difficulty": 8.914443969726562
+          },
+          "good": {
+            "state": "review",
+            "days": 1,
+            "seconds": 0,
+            "remaining": 0,
+            "stability": 0.2842180132865906,
+            "difficulty": 8.373841285705566
+          },
+          "easy": {
+            "state": "review",
+            "days": 2,
+            "seconds": 0,
+            "remaining": 0,
+            "stability": 0.48894089460372925,
+            "difficulty": 7.8332390785217285
+          }
+        },
+        "storedS": 0.2842000126838684,
+        "storedD": 8.37399959564209,
+        "lapses": 0
+      },
+      {
+        "elapsed": 1,
+        "grade": "again",
+        "options": {
+          "again": {
+            "state": "relearning",
+            "days": 0,
+            "seconds": 600,
+            "remaining": 1,
+            "stability": 0.12420342862606049,
+            "difficulty": 9.450773239135742
+          },
+          "hard": {
+            "state": "review",
+            "days": 1,
+            "seconds": 0,
+            "remaining": 0,
+            "stability": 0.9242148995399475,
+            "difficulty": 8.905813217163086
+          },
+          "good": {
+            "state": "review",
+            "days": 2,
+            "seconds": 0,
+            "remaining": 0,
+            "stability": 1.3484081029891968,
+            "difficulty": 8.360854148864746
+          },
+          "easy": {
+            "state": "review",
+            "days": 3,
+            "seconds": 0,
+            "remaining": 0,
+            "stability": 2.277355670928955,
+            "difficulty": 7.815894603729248
+          }
+        },
+        "storedS": 0.1242000013589859,
+        "storedD": 9.451000213623047,
+        "lapses": 1
+      },
+      {
+        "elapsed": 0,
+        "grade": "hard",
+        "options": {
+          "again": {
+            "state": "relearning",
+            "days": 0,
+            "seconds": 600,
+            "remaining": 1,
+            "stability": 0.05058316886425018,
+            "difficulty": 9.80477523803711
+          },
+          "hard": {
+            "state": "relearning",
+            "days": 0,
+            "seconds": 900,
+            "remaining": 1,
+            "stability": 0.1242000013589859,
+            "difficulty": 9.620776176452637
+          },
+          "good": {
+            "state": "review",
+            "days": 1,
+            "seconds": 0,
+            "remaining": 0,
+            "stability": 0.14969784021377563,
+            "difficulty": 9.436777114868164
+          },
+          "easy": {
+            "state": "review",
+            "days": 2,
+            "seconds": 0,
+            "remaining": 0,
+            "stability": 0.25752559304237366,
+            "difficulty": 9.252779006958008
+          }
+        },
+        "storedS": 0.1242000013589859,
+        "storedD": 9.621000289916992,
+        "lapses": 1
+      },
+      {
+        "elapsed": 0,
+        "grade": "good",
+        "options": {
+          "again": {
+            "state": "relearning",
+            "days": 0,
+            "seconds": 600,
+            "remaining": 1,
+            "stability": 0.05058316886425018,
+            "difficulty": 9.8606538772583
+          },
+          "hard": {
+            "state": "relearning",
+            "days": 0,
+            "seconds": 900,
+            "remaining": 1,
+            "stability": 0.1242000013589859,
+            "difficulty": 9.733631134033203
+          },
+          "good": {
+            "state": "review",
+            "days": 1,
+            "seconds": 0,
+            "remaining": 0,
+            "stability": 0.14969784021377563,
+            "difficulty": 9.606607437133789
+          },
+          "easy": {
+            "state": "review",
+            "days": 2,
+            "seconds": 0,
+            "remaining": 0,
+            "stability": 0.25752559304237366,
+            "difficulty": 9.479584693908691
+          }
+        },
+        "storedS": 0.14970000088214874,
+        "storedD": 9.607000350952148,
+        "lapses": 1
+      },
+      {
+        "elapsed": 10,
+        "grade": "easy",
+        "options": {
+          "again": {
+            "state": "relearning",
+            "days": 0,
+            "seconds": 600,
+            "remaining": 1,
+            "stability": 0.10577910393476486,
+            "difficulty": 9.856051445007324
+          },
+          "hard": {
+            "state": "review",
+            "days": 1,
+            "seconds": 0,
+            "remaining": 0,
+            "stability": 0.6658154726028442,
+            "difficulty": 9.724337577819824
+          },
+          "good": {
+            "state": "review",
+            "days": 2,
+            "seconds": 0,
+            "remaining": 0,
+            "stability": 1.007889986038208,
+            "difficulty": 9.592621803283691
+          },
+          "easy": {
+            "state": "review",
+            "days": 3,
+            "seconds": 0,
+            "remaining": 0,
+            "stability": 1.7570041418075562,
+            "difficulty": 9.460906028747559
+          }
+        },
+        "storedS": 1.7569999694824219,
+        "storedD": 9.461000442504883,
+        "lapses": 1
+      }
+    ]
+  },
+  {
+    "retention": 0.9,
+    "relearning": [
+      10
+    ],
+    "weights": [],
+    "samples": [
+      {
+        "elapsed": 0,
+        "grade": "easy",
+        "options": {
+          "again": {
+            "state": "learning",
+            "days": 0,
+            "seconds": 60,
+            "remaining": 2,
+            "stability": 0.21199999749660492,
+            "difficulty": 6.413300037384033
+          },
+          "hard": {
+            "state": "learning",
+            "days": 0,
+            "seconds": 330,
+            "remaining": 2,
+            "stability": 1.2930999994277954,
+            "difficulty": 5.112170696258545
+          },
+          "good": {
+            "state": "learning",
+            "days": 0,
+            "seconds": 600,
+            "remaining": 1,
+            "stability": 2.30649995803833,
+            "difficulty": 2.1181039810180664
+          },
+          "easy": {
+            "state": "review",
+            "days": 8,
+            "seconds": 0,
+            "remaining": 0,
+            "stability": 8.295599937438965,
+            "difficulty": 1.0
+          }
+        },
+        "storedS": 8.295599937438965,
+        "storedD": 1.0,
+        "lapses": 0
+      },
+      {
+        "elapsed": 8,
+        "grade": "hard",
+        "options": {
+          "again": {
+            "state": "relearning",
+            "days": 0,
+            "seconds": 600,
+            "remaining": 1,
+            "stability": 1.3886324167251587,
+            "difficulty": 7.026989459991455
+          },
+          "hard": {
+            "state": "review",
+            "days": 27,
+            "seconds": 0,
+            "remaining": 0,
+            "stability": 26.704193115234375,
+            "difficulty": 4.010608673095703
+          },
+          "good": {
+            "state": "review",
+            "days": 39,
+            "seconds": 0,
+            "remaining": 0,
+            "stability": 38.90516662597656,
+            "difficulty": 1.0
+          },
+          "easy": {
+            "state": "review",
+            "days": 66,
+            "seconds": 0,
+            "remaining": 0,
+            "stability": 65.62425994873047,
+            "difficulty": 1.0
+          }
+        },
+        "storedS": 26.704200744628906,
+        "storedD": 4.011000156402588,
+        "lapses": 0
+      },
+      {
+        "elapsed": 14,
+        "grade": "good",
+        "options": {
+          "again": {
+            "state": "relearning",
+            "days": 0,
+            "seconds": 600,
+            "remaining": 1,
+            "stability": 2.1040916442871094,
+            "difficulty": 8.016684532165527
+          },
+          "hard": {
+            "state": "review",
+            "days": 48,
+            "seconds": 0,
+            "remaining": 0,
+            "stability": 48.048187255859375,
+            "difficulty": 6.009450912475586
+          },
+          "good": {
+            "state": "review",
+            "days": 62,
+            "seconds": 0,
+            "remaining": 0,
+            "stability": 62.1947021484375,
+            "difficulty": 4.0022172927856445
+          },
+          "easy": {
+            "state": "review",
+            "days": 93,
+            "seconds": 0,
+            "remaining": 0,
+            "stability": 93.17436218261719,
+            "difficulty": 1.9949840307235718
+          }
+        },
+        "storedS": 62.194698333740234,
+        "storedD": 4.001999855041504,
+        "lapses": 0
+      },
+      {
+        "elapsed": 60,
+        "grade": "easy",
+        "options": {
+          "again": {
+            "state": "relearning",
+            "days": 0,
+            "seconds": 600,
+            "remaining": 1,
+            "stability": 3.1591763496398926,
+            "difficulty": 8.013726234436035
+          },
+          "hard": {
+            "state": "review",
+            "days": 131,
+            "seconds": 0,
+            "remaining": 0,
+            "stability": 131.25892639160156,
+            "difficulty": 6.003476142883301
+          },
+          "good": {
+            "state": "review",
+            "days": 177,
+            "seconds": 0,
+            "remaining": 0,
+            "stability": 177.0337677001953,
+            "difficulty": 3.9932262897491455
+          },
+          "easy": {
+            "state": "review",
+            "days": 277,
+            "seconds": 0,
+            "remaining": 0,
+            "stability": 277.27679443359375,
+            "difficulty": 1.9829761981964111
+          }
+        },
+        "storedS": 277.27679443359375,
+        "storedD": 1.9830000400543213,
+        "lapses": 0
+      },
+      {
+        "elapsed": 241,
+        "grade": "again",
+        "options": {
+          "again": {
+            "state": "relearning",
+            "days": 0,
+            "seconds": 600,
+            "remaining": 1,
+            "stability": 5.602396488189697,
+            "difficulty": 7.350094318389893
+          },
+          "hard": {
+            "state": "review",
+            "days": 564,
+            "seconds": 0,
+            "remaining": 0,
+            "stability": 563.9090576171875,
+            "difficulty": 4.663169860839844
+          },
+          "good": {
+            "state": "review",
+            "days": 754,
+            "seconds": 0,
+            "remaining": 0,
+            "stability": 753.885009765625,
+            "difficulty": 1.976245403289795
+          },
+          "easy": {
+            "state": "review",
+            "days": 1170,
+            "seconds": 0,
+            "remaining": 0,
+            "stability": 1169.9163818359375,
+            "difficulty": 1.0
+          }
+        },
+        "storedS": 5.602399826049805,
+        "storedD": 7.349999904632568,
+        "lapses": 1
+      },
+      {
+        "elapsed": 0,
+        "grade": "again",
+        "options": {
+          "again": {
+            "state": "relearning",
+            "days": 0,
+            "seconds": 600,
+            "remaining": 1,
+            "stability": 1.7758599519729614,
+            "difficulty": 9.114191055297852
+          },
+          "hard": {
+            "state": "relearning",
+            "days": 0,
+            "seconds": 900,
+            "remaining": 1,
+            "stability": 5.602399826049805,
+            "difficulty": 8.226034164428711
+          },
+          "good": {
+            "state": "review",
+            "days": 6,
+            "seconds": 0,
+            "remaining": 0,
+            "stability": 5.602399826049805,
+            "difficulty": 7.337878227233887
+          },
+          "easy": {
+            "state": "review",
+            "days": 9,
+            "seconds": 0,
+            "remaining": 0,
+            "stability": 9.041136741638184,
+            "difficulty": 6.4497222900390625
+          }
+        },
+        "storedS": 1.7759000062942505,
+        "storedD": 9.11400032043457,
+        "lapses": 1
+      },
+      {
+        "elapsed": 0,
+        "grade": "easy",
+        "options": {
+          "again": {
+            "state": "relearning",
+            "days": 0,
+            "seconds": 600,
+            "remaining": 1,
+            "stability": 0.6071338057518005,
+            "difficulty": 9.694005966186523
+          },
+          "hard": {
+            "state": "relearning",
+            "days": 0,
+            "seconds": 900,
+            "remaining": 1,
+            "stability": 1.7759000062942505,
+            "difficulty": 9.39706039428711
+          },
+          "good": {
+            "state": "review",
+            "days": 2,
+            "seconds": 0,
+            "remaining": 0,
+            "stability": 1.7967759370803833,
+            "difficulty": 9.100114822387695
+          },
+          "easy": {
+            "state": "review",
+            "days": 3,
+            "seconds": 0,
+            "remaining": 0,
+            "stability": 3.0909976959228516,
+            "difficulty": 8.803169250488281
+          }
+        },
+        "storedS": 3.0910000801086426,
+        "storedD": 8.803000450134277,
+        "lapses": 1
+      }
+    ]
+  },
+  {
+    "retention": 0.85,
+    "relearning": [
+      7,
+      15
+    ],
+    "weights": [],
+    "samples": [
+      {
+        "elapsed": 0,
+        "grade": "good",
+        "options": {
+          "again": {
+            "state": "learning",
+            "days": 0,
+            "seconds": 60,
+            "remaining": 2,
+            "stability": 0.21199999749660492,
+            "difficulty": 6.413300037384033
+          },
+          "hard": {
+            "state": "learning",
+            "days": 0,
+            "seconds": 330,
+            "remaining": 2,
+            "stability": 1.2930999994277954,
+            "difficulty": 5.112170696258545
+          },
+          "good": {
+            "state": "learning",
+            "days": 0,
+            "seconds": 600,
+            "remaining": 1,
+            "stability": 2.30649995803833,
+            "difficulty": 2.1181039810180664
+          },
+          "easy": {
+            "state": "review",
+            "days": 16,
+            "seconds": 0,
+            "remaining": 0,
+            "stability": 8.295599937438965,
+            "difficulty": 1.0
+          }
+        },
+        "storedS": 2.30649995803833,
+        "storedD": 2.118000030517578,
+        "lapses": 0
+      },
+      {
+        "elapsed": 0,
+        "grade": "good",
+        "options": {
+          "again": {
+            "state": "learning",
+            "days": 0,
+            "seconds": 60,
+            "remaining": 2,
+            "stability": 0.7750838994979858,
+            "difficulty": 7.394468307495117
+          },
+          "hard": {
+            "state": "learning",
+            "days": 0,
+            "seconds": 600,
+            "remaining": 1,
+            "stability": 2.30649995803833,
+            "difficulty": 4.752789497375488
+          },
+          "good": {
+            "state": "review",
+            "days": 4,
+            "seconds": 0,
+            "remaining": 0,
+            "stability": 2.30649995803833,
+            "difficulty": 2.1111104488372803
+          },
+          "easy": {
+            "state": "review",
+            "days": 8,
+            "seconds": 0,
+            "remaining": 0,
+            "stability": 3.946054220199585,
+            "difficulty": 1.0
+          }
+        },
+        "storedS": 2.30649995803833,
+        "storedD": 2.1110000610351562,
+        "lapses": 0
+      },
+      {
+        "elapsed": 4,
+        "grade": "again",
+        "options": {
+          "again": {
+            "state": "relearning",
+            "days": 0,
+            "seconds": 420,
+            "remaining": 2,
+            "stability": 0.6615529656410217,
+            "difficulty": 7.392167568206787
+          },
+          "hard": {
+            "state": "review",
+            "days": 20,
+            "seconds": 0,
+            "remaining": 0,
+            "stability": 10.65505599975586,
+            "difficulty": 4.748142719268799
+          },
+          "good": {
+            "state": "review",
+            "days": 31,
+            "seconds": 0,
+            "remaining": 0,
+            "stability": 16.18836784362793,
+            "difficulty": 2.1041173934936523
+          },
+          "easy": {
+            "state": "review",
+            "days": 54,
+            "seconds": 0,
+            "remaining": 0,
+            "stability": 28.30585289001465,
+            "difficulty": 1.0
+          }
+        },
+        "storedS": 0.6615999937057495,
+        "storedD": 7.392000198364258,
+        "lapses": 1
+      },
+      {
+        "elapsed": 0,
+        "grade": "good",
+        "options": {
+          "again": {
+            "state": "relearning",
+            "days": 0,
+            "seconds": 420,
+            "remaining": 2,
+            "stability": 0.24136702716350555,
+            "difficulty": 9.127997398376465
+          },
+          "hard": {
+            "state": "relearning",
+            "days": 0,
+            "seconds": 660,
+            "remaining": 2,
+            "stability": 0.6615999937057495,
+            "difficulty": 8.25391674041748
+          },
+          "good": {
+            "state": "relearning",
+            "days": 0,
+            "seconds": 900,
+            "remaining": 1,
+            "stability": 0.7143111824989319,
+            "difficulty": 7.379836559295654
+          },
+          "easy": {
+            "state": "review",
+            "days": 2,
+            "seconds": 0,
+            "remaining": 0,
+            "stability": 1.2288312911987305,
+            "difficulty": 6.505756378173828
+          }
+        },
+        "storedS": 0.7142999768257141,
+        "storedD": 7.380000114440918,
+        "lapses": 1
+      },
+      {
+        "elapsed": 0,
+        "grade": "good",
+        "options": {
+          "again": {
+            "state": "relearning",
+            "days": 0,
+            "seconds": 420,
+            "remaining": 2,
+            "stability": 0.25928235054016113,
+            "difficulty": 9.124052047729492
+          },
+          "hard": {
+            "state": "relearning",
+            "days": 0,
+            "seconds": 900,
+            "remaining": 1,
+            "stability": 0.7142999768257141,
+            "difficulty": 8.245949745178223
+          },
+          "good": {
+            "state": "review",
+            "days": 1,
+            "seconds": 0,
+            "remaining": 0,
+            "stability": 0.7673304080963135,
+            "difficulty": 7.3678483963012695
+          },
+          "easy": {
+            "state": "review",
+            "days": 3,
+            "seconds": 0,
+            "remaining": 0,
+            "stability": 1.3200404644012451,
+            "difficulty": 6.489747047424316
+          }
+        },
+        "storedS": 0.767300009727478,
+        "storedD": 7.368000030517578,
+        "lapses": 1
+      },
+      {
+        "elapsed": 21,
+        "grade": "good",
+        "options": {
+          "again": {
+            "state": "relearning",
+            "days": 0,
+            "seconds": 420,
+            "remaining": 2,
+            "stability": 0.41060149669647217,
+            "difficulty": 9.120107650756836
+          },
+          "hard": {
+            "state": "review",
+            "days": 10,
+            "seconds": 0,
+            "remaining": 0,
+            "stability": 5.05316686630249,
+            "difficulty": 8.237984657287598
+          },
+          "good": {
+            "state": "review",
+            "days": 15,
+            "seconds": 0,
+            "remaining": 0,
+            "stability": 7.893782615661621,
+            "difficulty": 7.355860233306885
+          },
+          "easy": {
+            "state": "review",
+            "days": 27,
+            "seconds": 0,
+            "remaining": 0,
+            "stability": 14.114489555358887,
+            "difficulty": 6.473736763000488
+          }
+        },
+        "storedS": 7.893799781799316,
+        "storedD": 7.355999946594238,
+        "lapses": 1
+      }
+    ]
+  },
+  {
+    "retention": 0.97,
+    "relearning": [
+      10
+    ],
+    "weights": [],
+    "samples": [
+      {
+        "elapsed": 0,
+        "grade": "hard",
+        "options": {
+          "again": {
+            "state": "learning",
+            "days": 0,
+            "seconds": 60,
+            "remaining": 2,
+            "stability": 0.21199999749660492,
+            "difficulty": 6.413300037384033
+          },
+          "hard": {
+            "state": "learning",
+            "days": 0,
+            "seconds": 330,
+            "remaining": 2,
+            "stability": 1.2930999994277954,
+            "difficulty": 5.112170696258545
+          },
+          "good": {
+            "state": "learning",
+            "days": 0,
+            "seconds": 600,
+            "remaining": 1,
+            "stability": 2.30649995803833,
+            "difficulty": 2.1181039810180664
+          },
+          "easy": {
+            "state": "review",
+            "days": 2,
+            "seconds": 0,
+            "remaining": 0,
+            "stability": 8.295599937438965,
+            "difficulty": 1.0
+          }
+        },
+        "storedS": 1.2930999994277954,
+        "storedD": 5.111999988555908,
+        "lapses": 0
+      },
+      {
+        "elapsed": 0,
+        "grade": "good",
+        "options": {
+          "again": {
+            "state": "learning",
+            "days": 0,
+            "seconds": 60,
+            "remaining": 2,
+            "stability": 0.4514029324054718,
+            "difficulty": 8.378575325012207
+          },
+          "hard": {
+            "state": "learning",
+            "days": 0,
+            "seconds": 330,
+            "remaining": 2,
+            "stability": 1.2930999994277954,
+            "difficulty": 6.7403459548950195
+          },
+          "good": {
+            "state": "learning",
+            "days": 0,
+            "seconds": 600,
+            "remaining": 1,
+            "stability": 1.335899829864502,
+            "difficulty": 5.102116584777832
+          },
+          "easy": {
+            "state": "review",
+            "days": 2,
+            "seconds": 0,
+            "remaining": 0,
+            "stability": 2.2981514930725098,
+            "difficulty": 3.4638864994049072
+          }
+        },
+        "storedS": 1.3358999490737915,
+        "storedD": 5.1020002365112305,
+        "lapses": 0
+      },
+      {
+        "elapsed": 0,
+        "grade": "good",
+        "options": {
+          "again": {
+            "state": "learning",
+            "days": 0,
+            "seconds": 60,
+            "remaining": 2,
+            "stability": 0.4653456509113312,
+            "difficulty": 8.375288963317871
+          },
+          "hard": {
+            "state": "learning",
+            "days": 0,
+            "seconds": 600,
+            "remaining": 1,
+            "stability": 1.3358999490737915,
+            "difficulty": 6.733707427978516
+          },
+          "good": {
+            "state": "review",
+            "days": 1,
+            "seconds": 0,
+            "remaining": 0,
+            "stability": 1.3771623373031616,
+            "difficulty": 5.092126369476318
+          },
+          "easy": {
+            "state": "review",
+            "days": 2,
+            "seconds": 0,
+            "remaining": 0,
+            "stability": 2.369135618209839,
+            "difficulty": 3.4505455493927
+          }
+        },
+        "storedS": 1.3772000074386597,
+        "storedD": 5.0920000076293945,
+        "lapses": 0
+      },
+      {
+        "elapsed": 14,
+        "grade": "again",
+        "options": {
+          "again": {
+            "state": "relearning",
+            "days": 0,
+            "seconds": 600,
+            "remaining": 1,
+            "stability": 0.5708922743797302,
+            "difficulty": 8.372001647949219
+          },
+          "hard": {
+            "state": "review",
+            "days": 2,
+            "seconds": 0,
+            "remaining": 0,
+            "stability": 9.782108306884766,
+            "difficulty": 6.727068901062012
+          },
+          "good": {
+            "state": "review",
+            "days": 3,
+            "seconds": 0,
+            "remaining": 0,
+            "stability": 15.352770805358887,
+            "difficulty": 5.082136154174805
+          },
+          "easy": {
+            "state": "review",
+            "days": 6,
+            "seconds": 0,
+            "remaining": 0,
+            "stability": 27.552045822143555,
+            "difficulty": 3.4372036457061768
+          }
+        },
+        "storedS": 0.570900022983551,
+        "storedD": 8.371999740600586,
+        "lapses": 1
+      },
+      {
+        "elapsed": 0,
+        "grade": "good",
+        "options": {
+          "again": {
+            "state": "relearning",
+            "days": 0,
+            "seconds": 600,
+            "remaining": 1,
+            "stability": 0.21030811965465546,
+            "difficulty": 9.450115203857422
+          },
+          "hard": {
+            "state": "relearning",
+            "days": 0,
+            "seconds": 900,
+            "remaining": 1,
+            "stability": 0.570900022983551,
+            "difficulty": 8.904485702514648
+          },
+          "good": {
+            "state": "review",
+            "days": 1,
+            "seconds": 0,
+            "remaining": 0,
+            "stability": 0.6223942041397095,
+            "difficulty": 8.358856201171875
+          },
+          "easy": {
+            "state": "review",
+            "days": 2,
+            "seconds": 0,
+            "remaining": 0,
+            "stability": 1.0707062482833862,
+            "difficulty": 7.813226222991943
+          }
+        },
+        "storedS": 0.6223999857902527,
+        "storedD": 8.359000205993652,
+        "lapses": 1
+      },
+      {
+        "elapsed": 1,
+        "grade": "good",
+        "options": {
+          "again": {
+            "state": "relearning",
+            "days": 0,
+            "seconds": 600,
+            "remaining": 1,
+            "stability": 0.22094856202602386,
+            "difficulty": 9.445842742919922
+          },
+          "hard": {
+            "state": "review",
+            "days": 1,
+            "seconds": 0,
+            "remaining": 0,
+            "stability": 1.4160274267196655,
+            "difficulty": 8.895855903625488
+          },
+          "good": {
+            "state": "review",
+            "days": 2,
+            "seconds": 0,
+            "remaining": 0,
+            "stability": 1.9420331716537476,
+            "difficulty": 8.345870018005371
+          },
+          "easy": {
+            "state": "review",
+            "days": 3,
+            "seconds": 0,
+            "remaining": 0,
+            "stability": 3.0939409732818604,
+            "difficulty": 7.7958831787109375
+          }
+        },
+        "storedS": 1.9420000314712524,
+        "storedD": 8.345999717712402,
+        "lapses": 1
+      }
+    ]
+  },
+  {
+    "retention": 0.9,
+    "relearning": [
+      10
+    ],
+    "weights": [
+      0.45,
+      1.18385,
+      3.173,
+      15.69105,
+      7.1949,
+      0.5345,
+      1.4604,
+      0.0046,
+      1.54575,
+      0.1192,
+      1.01925,
+      1.9395,
+      0.11,
+      0.29605,
+      2.2698,
+      0.2315,
+      2.9898,
+      0.51655,
+      0.6621
+    ],
+    "samples": [
+      {
+        "elapsed": 0,
+        "grade": "good",
+        "options": {
+          "again": {
+            "state": "learning",
+            "days": 0,
+            "seconds": 60,
+            "remaining": 2,
+            "stability": 0.44999998807907104,
+            "difficulty": 7.194900035858154
+          },
+          "hard": {
+            "state": "learning",
+            "days": 0,
+            "seconds": 330,
+            "remaining": 2,
+            "stability": 1.1838500499725342,
+            "difficulty": 6.48830509185791
+          },
+          "good": {
+            "state": "learning",
+            "days": 0,
+            "seconds": 600,
+            "remaining": 1,
+            "stability": 3.1730000972747803,
+            "difficulty": 5.282434463500977
+          },
+          "easy": {
+            "state": "review",
+            "days": 16,
+            "seconds": 0,
+            "remaining": 0,
+            "stability": 15.691049575805664,
+            "difficulty": 3.224501609802246
+          }
+        },
+        "storedS": 3.1730000972747803,
+        "storedD": 5.2820000648498535,
+        "lapses": 0
+      },
+      {
+        "elapsed": 0,
+        "grade": "good",
+        "options": {
+          "again": {
+            "state": "learning",
+            "days": 0,
+            "seconds": 60,
+            "remaining": 2,
+            "stability": 1.5897636413574219,
+            "difficulty": 6.796640872955322
+          },
+          "hard": {
+            "state": "learning",
+            "days": 0,
+            "seconds": 600,
+            "remaining": 1,
+            "stability": 3.1730000972747803,
+            "difficulty": 6.034587860107422
+          },
+          "good": {
+            "state": "review",
+            "days": 4,
+            "seconds": 0,
+            "remaining": 0,
+            "stability": 4.466858386993408,
+            "difficulty": 5.272535800933838
+          },
+          "easy": {
+            "state": "review",
+            "days": 7,
+            "seconds": 0,
+            "remaining": 0,
+            "stability": 7.4875030517578125,
+            "difficulty": 4.510483264923096
+          }
+        },
+        "storedS": 4.466899871826172,
+        "storedD": 5.2729997634887695,
+        "lapses": 0
+      },
+      {
+        "elapsed": 6,
+        "grade": "good",
+        "options": {
+          "again": {
+            "state": "relearning",
+            "days": 0,
+            "seconds": 600,
+            "remaining": 1,
+            "stability": 1.4114985466003418,
+            "difficulty": 6.790588855743408
+          },
+          "hard": {
+            "state": "review",
+            "days": 8,
+            "seconds": 0,
+            "remaining": 0,
+            "stability": 7.705690860748291,
+            "difficulty": 6.027082920074463
+          },
+          "good": {
+            "state": "review",
+            "days": 18,
+            "seconds": 0,
+            "remaining": 0,
+            "stability": 18.45735740661621,
+            "difficulty": 5.263576507568359
+          },
+          "easy": {
+            "state": "review",
+            "days": 46,
+            "seconds": 0,
+            "remaining": 0,
+            "stability": 46.295570373535156,
+            "difficulty": 4.500070571899414
+          }
+        },
+        "storedS": 18.457399368286133,
+        "storedD": 5.263999938964844,
+        "lapses": 0
+      },
+      {
+        "elapsed": 32,
+        "grade": "again",
+        "options": {
+          "again": {
+            "state": "relearning",
+            "days": 0,
+            "seconds": 600,
+            "remaining": 1,
+            "stability": 3.247347116470337,
+            "difficulty": 6.7845377922058105
+          },
+          "hard": {
+            "state": "review",
+            "days": 33,
+            "seconds": 0,
+            "remaining": 0,
+            "stability": 32.539493560791016,
+            "difficulty": 6.019578456878662
+          },
+          "good": {
+            "state": "review",
+            "days": 79,
+            "seconds": 0,
+            "remaining": 0,
+            "stability": 79.28717041015625,
+            "difficulty": 5.254618167877197
+          },
+          "easy": {
+            "state": "review",
+            "days": 200,
+            "seconds": 0,
+            "remaining": 0,
+            "stability": 200.32626342773438,
+            "difficulty": 4.489658355712891
+          }
+        },
+        "storedS": 3.247299909591675,
+        "storedD": 6.784999847412109,
+        "lapses": 1
+      },
+      {
+        "elapsed": 0,
+        "grade": "good",
+        "options": {
+          "again": {
+            "state": "relearning",
+            "days": 0,
+            "seconds": 600,
+            "remaining": 1,
+            "stability": 1.6269899606704712,
+            "difficulty": 7.807196617126465
+          },
+          "hard": {
+            "state": "relearning",
+            "days": 0,
+            "seconds": 900,
+            "remaining": 1,
+            "stability": 3.247299909591675,
+            "difficulty": 7.287909507751465
+          },
+          "good": {
+            "state": "review",
+            "days": 5,
+            "seconds": 0,
+            "remaining": 0,
+            "stability": 4.571455478668213,
+            "difficulty": 6.768621444702148
+          },
+          "easy": {
+            "state": "review",
+            "days": 8,
+            "seconds": 0,
+            "remaining": 0,
+            "stability": 7.662832260131836,
+            "difficulty": 6.24933385848999
+          }
+        },
+        "storedS": 4.571499824523926,
+        "storedD": 6.769000053405762,
+        "lapses": 1
+      },
+      {
+        "elapsed": 12,
+        "grade": "hard",
+        "options": {
+          "again": {
+            "state": "relearning",
+            "days": 0,
+            "seconds": 600,
+            "remaining": 1,
+            "stability": 1.6903589963912964,
+            "difficulty": 7.796439170837402
+          },
+          "hard": {
+            "state": "review",
+            "days": 9,
+            "seconds": 0,
+            "remaining": 0,
+            "stability": 8.827430725097656,
+            "difficulty": 7.274567127227783
+          },
+          "good": {
+            "state": "review",
+            "days": 23,
+            "seconds": 0,
+            "remaining": 0,
+            "stability": 22.955650329589844,
+            "difficulty": 6.752695560455322
+          },
+          "easy": {
+            "state": "review",
+            "days": 60,
+            "seconds": 0,
+            "remaining": 0,
+            "stability": 59.53643035888672,
+            "difficulty": 6.230823516845703
+          }
+        },
+        "storedS": 8.827400207519531,
+        "storedD": 7.275000095367432,
+        "lapses": 1
+      }
+    ]
+  }
+]

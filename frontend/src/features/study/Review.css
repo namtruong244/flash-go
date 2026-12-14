@@ -1,0 +1,1128 @@
+/* Field Notes 06–07. At 1440×960 the tab starts at 169; the study sheet
+   starts at 211 and is split 603:693. All heights are minima so larger
+   type, translations and long learner-provided content can wrap. */
+.session-info > strong,
+.session-info > small {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+}
+.session-info > strong {
+  font-size: 24px;
+}
+.session-info > small {
+  font-size: 15px;
+  white-space: pre-wrap;
+}
+.session-info .segments {
+  width: clamp(80px, 12.36vw, 178px);
+  height: 14px;
+}
+.session-info .segments i,
+.pause-body .segments i {
+  border-radius: 2px;
+}
+.review {
+  --sheet-height: clamp(330px, 100dvh - 446px, 514px);
+  --inset: clamp(26px, 3.05556vw, 44px);
+  --top: clamp(22px, 4dvh, 38px);
+  --tool-size: 42px;
+  --copy-gap: clamp(10px, 2.1dvh, 20px);
+}
+.review.asking {
+  margin-bottom: 40px;
+}
+.review.answered {
+  margin-bottom: 34px;
+}
+.review .folder > .eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: fit-content;
+  max-width: 100%;
+  min-width: min(188px, 100%);
+  min-height: 42px;
+  padding: 10px 33px 4px 22px;
+  border-radius: 16px 16px 0 0;
+  text-align: left;
+  font-size: 13px;
+  letter-spacing: 0.04em;
+  overflow-wrap: anywhere;
+}
+.review .folder:before {
+  inset: 30px 18px 26px;
+  background: #cfe0c9;
+}
+.review .folder:after {
+  inset: 18px 36px 26px;
+  background: #b6cbb4;
+}
+.review:is(.asking, .answered) .folder > .paper:has(.face) {
+  min-height: var(--sheet-height);
+  padding: 0;
+  align-items: stretch;
+  border-radius: 0 20px 20px 20px;
+}
+.review .face {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: stretch;
+  gap: 0;
+}
+.review .face.split {
+  grid-template-columns: minmax(0, 603fr) minmax(0, 693fr);
+}
+.review .face.split > img.prompt {
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  min-height: 0;
+  object-fit: cover;
+  border-radius: 0 20px 20px 0;
+  contain: size;
+}
+.review .review-copy {
+  min-width: 0;
+  padding: var(--top) var(--inset) 32px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+.review.answered .review-copy {
+  padding-bottom: 68px;
+}
+.review .review-copy .eyebrow {
+  padding-right: 150px;
+  letter-spacing: 0.055em;
+  line-height: 20px;
+}
+.review .review-copy hr {
+  width: 100%;
+  border-color: #d2dcd0;
+  margin: var(--copy-gap) 0;
+}
+.review .card-tools {
+  top: calc(var(--top) - 12px);
+  right: calc(var(--inset) - 8px);
+  gap: 0;
+  z-index: 1;
+}
+.review .folder:has(.face.split) .card-tools {
+  right: calc(53.47222% + var(--inset) - 8px);
+}
+.review .card-tools button {
+  display: grid;
+  place-items: center;
+  width: var(--tool-size);
+  height: var(--tool-size);
+  border-radius: 50%;
+}
+.review:has(.review-copy [aria-keyshortcuts='r']) .fallback-audio {
+  display: none;
+}
+.review .card-tools button:enabled:hover {
+  background: var(--mint);
+}
+.review .back {
+  left: var(--inset);
+  bottom: 22px;
+  color: var(--muted);
+  font-size: 14px;
+  min-height: 32px;
+}
+.review .pronunciation {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--muted);
+  font-size: 19px;
+  min-width: 0;
+  max-width: 100%;
+}
+.review .review-listen {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  justify-content: space-between;
+  min-width: 149px;
+  max-width: 100%;
+  padding: 12px 18px;
+  min-height: 50px;
+  background: #dfecd9;
+  border-radius: 11px;
+  font-size: 16px;
+  font-weight: 600;
+}
+.review .review-listen:hover {
+  background: #cee1c5;
+}
+.review .review-listen.round {
+  min-width: 0;
+  min-height: 42px;
+  padding: 0;
+  background: transparent;
+  font-size: 19px;
+  flex-direction: row-reverse;
+}
+.review .review-listen.round svg {
+  width: 42px;
+  height: 42px;
+  padding: 11px;
+  background: #e0ecd8;
+  border-radius: 50%;
+}
+.review .review-listen.round:hover svg {
+  background: #c7dfc3;
+}
+.review .face .word,
+.review .face .sentence {
+  font-weight: 500;
+  line-height: 1.15;
+  letter-spacing: -0.055em;
+  margin-inline-start: -0.05em;
+  text-wrap: pretty;
+}
+.review .face .word {
+  font-size: clamp(54px, min(9.17vw, 13.75dvh), 132px);
+}
+.review .face .word.long-word {
+  font-size: clamp(44px, min(5vw, 9dvh), 74px);
+}
+.review .face .sentence {
+  font-size: clamp(40px, min(4.73vw, 7.1dvh), 68px);
+  line-height: 1.18;
+}
+.review .face .definition {
+  color: var(--ink);
+  font-weight: 600;
+  font-size: clamp(21px, 1.81vw, 26px);
+  letter-spacing: -0.034em;
+  line-height: 1.3;
+}
+.review .face .example {
+  margin-top: 1em;
+  font-size: clamp(17px, 1.53vw, 22px);
+  line-height: 1.4;
+  letter-spacing: -0.028em;
+}
+.review.asking .basic-face .word {
+  font-size: clamp(54px, min(9.03vw, 13.55dvh), 130px);
+}
+.review.asking .basic-face .long-word {
+  font-size: clamp(44px, min(5vw, 9dvh), 74px);
+}
+.review.asking .basic-face h1 {
+  margin-top: clamp(24px, 6dvh, 58px);
+}
+.review.asking .basic-face .sentence {
+  margin-top: clamp(30px, 8.8dvh, 85px);
+}
+.review.asking .basic-face .review-listen {
+  margin-top: clamp(8px, 3dvh, 29px);
+}
+.review.asking .face .prompt-hint {
+  margin-top: clamp(16px, 5.4dvh, 52px);
+  font-size: 18px;
+}
+.review.answered .basic-face .word + .pronunciation,
+.review.answered .occlusion-face .word + .pronunciation {
+  margin-top: 12px;
+}
+.review.answered .basic-face .sentence {
+  margin-top: clamp(6px, 1.9dvh, 18px);
+  font-size: clamp(32px, min(3.69vw, 5.53dvh), 53px);
+}
+.review.answered .basic-face.reverse hr {
+  margin-block: 12px;
+}
+.review .basic-face .reverse-word {
+  gap: 16px 28px;
+}
+.review .reverse-word .word {
+  font-size: clamp(44px, min(6.54vw, 9.8dvh), 94px);
+}
+.review.answered .basic-face.optional .word {
+  font-size: clamp(50px, min(8.27vw, 12.4dvh), 119px);
+}
+.review.answered .optional .word + .pronunciation {
+  margin-top: 0;
+}
+.review.answered .optional hr {
+  margin-block: 12px;
+}
+.review.answered .optional .example {
+  margin-top: 12px;
+}
+.review .reverse-info {
+  align-self: stretch;
+  margin-top: var(--copy-gap);
+  padding: 9px 16px;
+  gap: 12px;
+  background: var(--mint);
+  border-radius: 10px;
+  font-weight: 600;
+}
+.review .reverse-info small {
+  margin-left: auto;
+  font-weight: 500;
+}
+.review .photo .word {
+  font-size: clamp(54px, min(10.21vw, 15.31dvh), 147px);
+}
+.review .photo .example {
+  font-size: 20px;
+}
+
+.review + .controls {
+  min-height: 127px;
+  padding: 24px 29px 24px 24px;
+}
+.review + .controls .btn {
+  min-width: 139px;
+}
+.review + .controls .btn.ink {
+  min-width: 240px;
+  min-height: 65px;
+}
+.review + .controls p {
+  font-size: 16px;
+  gap: 13px;
+}
+.review.answered ~ .ratings {
+  margin-top: 17px;
+}
+.review.answered ~ .ratings > button {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 108px;
+  gap: 2px;
+  padding: 12px 18px 10px;
+}
+.review.answered ~ .ratings > button > div {
+  width: 100%;
+  margin: 0;
+}
+.review.answered ~ .ratings > button > div + div {
+  flex-wrap: wrap;
+  gap: 9px;
+}
+.review.answered ~ .ratings kbd {
+  width: 29px;
+  height: 28px;
+  font-size: 13px;
+}
+.review.answered ~ .ratings .dots {
+  flex: 1 1 100%;
+  max-width: none;
+  min-height: 14px;
+}
+.review.answered ~ .ratings .dots i {
+  width: 6px;
+  height: 6px;
+}
+.review.answered ~ .ratings .dots .here {
+  width: 11px;
+  height: 11px;
+}
+/* Listen & type. The same glyph grid is used above and below the diff. */
+.review .typed-face h2 {
+  margin-top: clamp(22px, 4.8dvh, 46px);
+  font-size: clamp(32px, 3.82vw, 55px);
+  letter-spacing: -0.052em;
+}
+.review .typed-face .review-listen {
+  margin-top: clamp(16px, 3.7dvh, 36px);
+  min-width: 203px;
+}
+.review .typed-face .round {
+  margin-top: 24px;
+  min-width: 0;
+}
+.review .typed-input svg {
+  position: absolute;
+  right: 17px;
+  bottom: 17px;
+  color: var(--muted);
+  pointer-events: none;
+}
+.review .typed-input {
+  position: relative;
+  width: 100%;
+  margin-top: clamp(30px, 6.7dvh, 64px);
+}
+.review .typed-input input {
+  width: 100%;
+  padding: 10px 50px 10px 16px;
+  margin-top: 10px;
+  min-height: 55px;
+  font-size: 22px;
+  border-radius: 10px;
+}
+.review .typed-face .diff {
+  --glyph: clamp(31px, min(3.61vw, 5.42dvh), 52px);
+  width: 100%;
+  font:
+    500 var(--glyph)/1 Poppins,
+    sans-serif;
+  gap: 8px;
+  margin-top: 34px;
+}
+.review .typed-face .diff > div {
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+.review .typed-face .diff span {
+  display: grid;
+  place-items: center;
+  width: var(--glyph);
+  min-height: calc(var(--glyph) + 6px);
+  font-size: 1.095em;
+  margin: 0;
+  border: none;
+  border-radius: 7px;
+}
+.review .typed-face .diff .correct {
+  background: none;
+}
+.review .typed-face .diff > div:first-of-type .missing {
+  font-size: 0.58em;
+  border: 1px dashed var(--red);
+}
+.review .typed-face .diff > div:last-of-type :is(.missing, .wrong) {
+  background: var(--lime);
+  color: var(--ink);
+}
+.review .typed-face .definition {
+  font-size: 22px;
+  margin-top: 22px;
+}
+.review .typed-face .example {
+  font-size: 21px;
+  margin-top: 7px;
+}
+.review .face .example {
+  font-style: italic;
+}
+.review .cloze-plain {
+  width: 100%;
+}
+.review .cloze-plain h2 {
+  margin-top: clamp(16px, 5.25dvh, 50px);
+  font-size: clamp(38px, min(3.96vw, 5.94dvh), 57px);
+  line-height: 1.32;
+  letter-spacing: -0.047em;
+  text-wrap: pretty;
+}
+.review .cloze-plain mark {
+  white-space: pre-wrap;
+  box-decoration-break: clone;
+}
+.review.asking .cloze-plain mark {
+  display: inline-block;
+  position: relative;
+  color: transparent;
+  min-width: 2.85em;
+  letter-spacing: -0.09em;
+  line-height: 1.08;
+  font-size: 0.89em;
+}
+.review.asking .cloze-plain mark:after {
+  content: '';
+  position: absolute;
+  inset: auto 14% 18%;
+  border-bottom: 2px solid var(--ink);
+}
+.review .cloze-plain button:not(.round) {
+  margin-top: clamp(14px, 4.6dvh, 44px);
+  background: var(--paper);
+  border: 1px solid var(--line);
+  min-width: 167px;
+}
+.review.answered .cloze-plain h2 {
+  max-width: 8.8em;
+  text-wrap: balance;
+  margin-top: 22px;
+  font-size: clamp(34px, min(3.48vw, 5.21dvh), 50px);
+  line-height: 1.4;
+}
+.review.answered .cloze-plain .definition {
+  margin-top: var(--copy-gap);
+  font-size: 24px;
+}
+/* Use the image's intrinsic ratio for callouts. The editor and reviewer
+   share normalized anchors, so cropping a portrait photo would break pins. */
+.review .face.split.occlusion-face > .pins {
+  margin: auto;
+  width: fit-content;
+  max-width: 100%;
+}
+.review .face.split.occlusion-face > .pins > img {
+  display: block;
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: var(--sheet-height);
+  border-radius: 0 20px 20px 0;
+}
+.review .pins b:not(.anchor) {
+  font-size: 18px;
+  line-height: 1.3;
+  background: var(--ink);
+  color: var(--paper);
+  padding: 8px 14px;
+  border: 2px solid var(--paper);
+  min-width: 68px;
+  max-width: min(200px, 65%);
+  text-align: center;
+}
+.review .pins b.anchor {
+  width: 12px;
+  height: 12px;
+  background: var(--paper);
+}
+.review .pins .pin-target b:not(.anchor) {
+  min-width: 102px;
+  background: var(--lime);
+  border-color: var(--ink);
+  color: var(--ink);
+}
+.review .pins .pin-target .anchor {
+  background: var(--lime);
+}
+.review .occlusion-face .sentence {
+  font-size: clamp(38px, min(4.24vw, 6.36dvh), 61px);
+  line-height: 1.12;
+  margin-top: clamp(24px, 6.6dvh, 63px);
+}
+.review .occlusion-face .sentence + p {
+  margin-top: clamp(28px, 7.3dvh, 70px);
+}
+.review .occlusion-face .word {
+  font-size: clamp(52px, min(9.38vw, 14.06dvh), 135px);
+}
+/* Writing guides and the out-of-sheet physical-key tray. */
+.review .kanji-face h2 {
+  font-size: clamp(46px, min(5.42vw, 8.13dvh), 78px);
+  margin-top: 8px;
+}
+.review .kanji-face .pronunciation {
+  font-size: 25px;
+  color: var(--ink);
+  margin-top: 6px;
+}
+.review .kanji-face .correction {
+  color: var(--red);
+}
+.review .kanji-face .slots {
+  gap: 16px;
+  margin: clamp(20px, 3.5dvh, 34px) 0 0;
+  width: 100%;
+}
+.review .kanji-face .slots button {
+  flex: 0 1 calc((100% - 32px) / 3);
+  max-width: 159px;
+  aspect-ratio: 1;
+  padding: 0;
+  min-width: 0;
+  min-height: 0;
+  color: var(--ink);
+  font-size: clamp(44px, 7.09vw, 102px);
+  font-weight: 600;
+  line-height: 1;
+  border: 1px solid var(--line);
+  background: transparent;
+  opacity: 1;
+}
+.review .kanji-face .slots button:empty:before,
+.review .kanji-face .slots button:empty:after {
+  content: '';
+  position: absolute;
+  inset: 0 50% 0 0;
+  border-right: 1px dashed var(--line);
+}
+.review .kanji-face .slots button:empty:after {
+  inset: 0 0 50% 0;
+  border-bottom: 1px dashed var(--line);
+  border-right: none;
+}
+.review .kanji-face .slots button svg {
+  position: absolute;
+  right: 8px;
+  top: 9px;
+}
+.review .kanji-face .slots :is(.correct, .placed) {
+  background: #e1edd7;
+}
+.review .kanji-face .slots .wrong {
+  background: #f5c590;
+  border-color: #ba7443;
+}
+.review .kanji-face .slots button:not(:disabled):hover {
+  border-color: var(--ink);
+}
+.review .kanji-face .slots + p {
+  margin-top: 34px;
+  font-size: 16px;
+}
+.review.answered .kanji-face .review-copy {
+  padding-bottom: 32px;
+}
+.review .kanji-face .kanji-results {
+  margin-top: 12px;
+  line-height: 1.4;
+}
+.kanji-results small {
+  margin-top: 12px;
+  font-size: 17px;
+}
+.review:has(.kanji-face) .back {
+  left: auto;
+  right: calc(53.47% + var(--inset));
+  bottom: 6px;
+  font-size: 13px;
+}
+.review.asking:has(.kanji-face) {
+  margin-bottom: 30px;
+}
+#review-kanji .kanji-controls {
+  display: grid;
+  grid-template-columns: minmax(0, 1025fr) minmax(190px, 243fr);
+  gap: 16px 28px;
+}
+.kanji-controls .row {
+  font-size: 15px;
+  gap: 24px;
+}
+.kanji-controls h2 {
+  margin-right: auto;
+  font-size: 23px;
+}
+.kanji-tray {
+  align-self: start;
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 15px;
+}
+.kanji-tray > button {
+  width: 100%;
+  min-width: 0;
+  min-height: 107px;
+  padding: 4px 0;
+  font-size: clamp(38px, 4.31vw, 62px);
+  font-weight: 600;
+  border-radius: 13px;
+  background: var(--paper);
+  border: none;
+  box-shadow: 0 5px 0 #aec3b1;
+}
+.kanji-tray > button:enabled:hover {
+  background: var(--mint);
+}
+.kanji-tray > button:disabled {
+  background: #d7e3d7;
+  color: #526c59;
+  box-shadow: 0 5px 0 #cedcce;
+  opacity: 1;
+}
+.kanji-tray > button small {
+  top: 6px;
+  left: 10px;
+  right: auto;
+  bottom: auto;
+  font-size: 13px;
+}
+.kanji-tray > button svg {
+  position: absolute;
+  top: 9px;
+  right: 9px;
+  color: var(--ink);
+}
+.kanji-controls .kanji-tray {
+  grid-column: 1;
+}
+#review-kanji .btn.ink {
+  grid-column: 2;
+  grid-row: 2;
+  min-width: 0;
+  min-height: 111px;
+  padding: 16px 22px;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-content: center;
+  gap: 8px;
+  font-size: clamp(16px, 1.46vw, 21px);
+}
+#review-kanji .btn.ink span {
+  grid-column: 1/-1;
+  color: var(--lime);
+  font-size: 15px;
+  font-weight: 500;
+}
+.modal:has(.pause-body) {
+  min-height: min(456px, 90dvh);
+  padding: 32px 35px 48px;
+  gap: 8px;
+}
+.pause-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+.pause-body p:first-child {
+  font-size: 16px;
+}
+.pause-body .segments {
+  margin: 42px 0 36px;
+  gap: 4px;
+  height: 21px;
+}
+.pause-body > .row {
+  margin-top: auto;
+  padding-top: 32px;
+}
+.pause-body .btn.plain {
+  min-width: 183px;
+}
+.pause-body .btn.ink {
+  min-width: 234px;
+}
+
+.session-report .page-head {
+  margin-block: 40px 31px;
+}
+.session-report .page-head > div:first-child {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.session-report .page-head > .row .btn {
+  min-width: 208px;
+}
+.session-sheet {
+  display: grid;
+  grid-template-columns: minmax(0, 502fr) minmax(0, 794fr);
+  min-height: 653px;
+}
+.session-sheet > img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  contain: size;
+  border-radius: 18px 0 0 18px;
+}
+.session-data {
+  padding: 38px clamp(27px, 3.2vw, 46px) 32px;
+  min-width: 0;
+}
+.session-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-block: 29px 33px;
+  padding-bottom: 35px;
+  border-bottom: 1px solid var(--line);
+}
+.session-stats > div {
+  display: flex;
+  flex-direction: column-reverse;
+  justify-content: flex-end;
+  gap: 6px;
+}
+.session-stats dt {
+  color: var(--muted);
+  font-size: 16px;
+}
+.session-stats dd {
+  font-size: clamp(32px, 3.62vw, 52px);
+  line-height: 1.17;
+  letter-spacing: -0.05em;
+  overflow-wrap: anywhere;
+}
+.session-data [data-grade='again'] {
+  background-color: #d78b70;
+}
+.session-data [data-grade='hard'] {
+  background-color: #f5c590;
+}
+.session-data [data-grade='good'] {
+  background-color: #80b28b;
+}
+.session-data [data-grade='easy'] {
+  background-color: var(--ink);
+}
+.session-bar {
+  display: flex;
+  gap: 3px;
+  height: 38px;
+  margin: 30px 8px 23px 0;
+}
+.session-bar span {
+  border-radius: 5px;
+  flex-basis: 0;
+}
+.session-legend {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  padding-bottom: 43px;
+  border-bottom: 1px solid var(--line);
+}
+.session-legend li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-transform: capitalize;
+  font-size: 16px;
+}
+.session-legend i {
+  width: 12px;
+  height: 12px;
+  border-radius: 4px;
+  flex: none;
+}
+.session-revisit {
+  padding-block: 24px 20px;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 29px;
+}
+.session-revisit strong {
+  font-size: 18px;
+}
+.session-revisit small {
+  font-size: 15px;
+  margin-top: 4px;
+}
+.session-data > .btn {
+  min-width: 206px;
+}
+@media (min-width: 761px) and (max-height: 910px) {
+  .review {
+    --sheet-height: clamp(300px, 100dvh - 377px, 500px);
+    --top: 20px;
+    --copy-gap: 10px;
+  }
+  .review.asking,
+  .review.answered,
+  .review.asking:has(.kanji-face) {
+    margin-bottom: 16px;
+  }
+  .review.answered .review-copy {
+    padding-bottom: 50px;
+  }
+  .review .back {
+    bottom: 10px;
+  }
+  .review.asking .basic-face h1,
+  .review.asking .basic-face .sentence {
+    margin-top: 24px;
+  }
+  .review.asking .face .prompt-hint {
+    margin-top: 24px;
+  }
+  .review .face .example {
+    margin-top: 9px;
+    font-size: 18px;
+  }
+  .review.answered .basic-face .word + .pronunciation,
+  .review.answered .occlusion-face .word + .pronunciation {
+    margin-top: 3px;
+  }
+  .review.answered .optional .word {
+    font-size: 76px;
+  }
+  .review.answered .reverse-info {
+    margin-top: 8px;
+  }
+  .review .typed-face :is(.round, .diff, .definition) {
+    margin-top: 8px;
+  }
+  .review .typed-face .diff {
+    --glyph: clamp(30px, 4.7dvh, 42px);
+    gap: 4px;
+  }
+  .review .typed-face .definition {
+    font-size: 18px;
+  }
+  .review.answered .cloze-plain h2 {
+    margin-top: 10px;
+    font-size: clamp(32px, 4.6dvh, 42px);
+    line-height: 1.24;
+  }
+  .review .kanji-face h2 {
+    font-size: 46px;
+  }
+  .review .kanji-face .slots {
+    margin-top: 14px;
+  }
+  .review .kanji-face .slots button {
+    max-width: clamp(86px, 14dvh, 125px);
+    font-size: clamp(60px, 8dvh, 82px);
+  }
+  .review .kanji-face .slots + p,
+  .review .kanji-results small {
+    margin-top: 10px;
+  }
+  .review.answered ~ .ratings {
+    margin-top: 9px;
+  }
+  .review.answered ~ .ratings > button {
+    min-height: 87px;
+    padding-block: 8px;
+    gap: 0;
+  }
+  .review.answered ~ .ratings > button > div + div {
+    gap: 4px;
+  }
+  .review + .controls {
+    min-height: 94px;
+    padding-block: 14px;
+  }
+  .kanji-tray > button,
+  #review-kanji .btn.ink {
+    min-height: 85px;
+    padding-block: 4px;
+  }
+  .kanji-tray > button {
+    font-size: 46px;
+  }
+  .session-sheet {
+    min-height: 470px;
+  }
+  .session-report .page-head {
+    margin-block: 20px;
+  }
+  .session-stats,
+  .session-bar {
+    margin-block: 16px;
+  }
+  .session-stats,
+  .session-legend {
+    padding-bottom: 18px;
+  }
+  .session-revisit {
+    margin-bottom: 20px;
+    padding-block: 16px;
+  }
+}
+@media (min-width: 761px) and (max-width: 1080px) {
+  .session-info .segments {
+    width: 90px;
+  }
+  .session-info > small {
+    font-size: 13px;
+  }
+  .review {
+    --inset: 22px;
+  }
+  .review .review-copy .eyebrow {
+    padding-right: 85px;
+  }
+  .review .card-tools {
+    top: 5px;
+  }
+  .review .review-copy {
+    padding-top: 55px;
+  }
+  .review .face .definition {
+    font-size: 21px;
+  }
+  .review .face .sentence {
+    font-size: 36px;
+  }
+  .review .face .word,
+  .review.asking .basic-face .word {
+    font-size: 62px;
+  }
+  .review .kanji-face .slots button {
+    font-size: 48px;
+  }
+  #review-kanji .kanji-controls {
+    column-gap: 12px;
+  }
+  .kanji-tray {
+    gap: 6px;
+  }
+  .kanji-tray > button {
+    min-height: 77px;
+    font-size: 36px;
+  }
+  .session-legend {
+    grid-template-columns: 1fr 1fr;
+  }
+  .session-stats dd {
+    font-size: 26px;
+  }
+}
+@media (max-width: 760px) {
+  .review {
+    --inset: 20px;
+    --top: 28px;
+    --tool-size: 36px;
+    --sheet-height: 250px;
+  }
+  .session-info > strong {
+    font-size: 19px;
+  }
+  .session-info > small {
+    font-size: 14px;
+  }
+  .review .folder > .eyebrow {
+    padding: 10px 18px 4px;
+    max-width: 95%;
+    font-size: 12px;
+  }
+  .review .face.split,
+  .session-sheet {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .review .face.split > img.prompt,
+  .review .face.split.occlusion-face > .pins > img {
+    height: auto;
+    max-height: none;
+    border-radius: 0 0 18px 18px;
+    contain: none;
+  }
+  .review .folder:has(.face.split) .card-tools {
+    right: 12px;
+  }
+  .review .review-copy .eyebrow {
+    font-size: 11px;
+    display: block;
+    min-height: 22px;
+  }
+  .review .review-copy {
+    position: relative;
+  }
+  .review:has(.face.split) .back,
+  .review:has(.kanji-face) .back {
+    bottom: 8px;
+    left: 14px;
+    right: auto;
+    padding-inline: 10px;
+    background: var(--paper);
+    color: var(--ink);
+    border-radius: 9px;
+  }
+  .review.answered .face.split .review-copy {
+    padding-bottom: 24px;
+  }
+  .review.asking .basic-face h1,
+  .review.asking .basic-face .sentence,
+  .review .occlusion-face .sentence,
+  .review .typed-face h2 {
+    margin-top: 22px;
+  }
+  .review.asking .face .prompt-hint,
+  .review .occlusion-face .sentence + p,
+  .review .typed-input svg {
+    position: absolute;
+    right: 17px;
+    bottom: 17px;
+    color: var(--muted);
+    pointer-events: none;
+  }
+  .review .typed-input {
+    position: relative;
+    margin-top: 20px;
+  }
+  .review .face .example {
+    font-size: 17px;
+  }
+  .review .review-copy .diff .eyebrow,
+  .review .typed-input .eyebrow {
+    padding-right: 0;
+  }
+  .review .kanji-face .slots {
+    gap: 8px;
+  }
+  .review .kanji-face .slots button {
+    font-size: clamp(35px, 13vw, 72px);
+  }
+  .review .pins b:not(.anchor),
+  .review .pins .pin-target b:not(.anchor) {
+    min-width: auto;
+    font-size: 14px;
+    padding: 4px 7px;
+  }
+  .review.asking,
+  .review.answered {
+    margin-bottom: 18px;
+  }
+  .review + .controls {
+    min-height: 72px;
+    padding: 12px;
+  }
+  .review + .controls .btn,
+  .review + .controls .btn.ink {
+    min-width: 0;
+    min-height: 48px;
+    gap: 8px;
+  }
+  .review.answered ~ .ratings > button {
+    min-height: 94px;
+    padding: 8px 12px;
+  }
+  .review.answered ~ .ratings .dots {
+    gap: 1px;
+  }
+  .review.answered ~ .ratings > button > div {
+    gap: 5px;
+  }
+  #review-kanji .kanji-controls {
+    grid-template-columns: 1fr;
+  }
+  #review-kanji .btn.ink {
+    grid-column: 1;
+    grid-row: auto;
+    min-height: 70px;
+    padding: 8px 16px;
+  }
+  .kanji-controls .row {
+    gap: 12px;
+    font-size: 14px;
+  }
+  .kanji-controls h2 {
+    font-size: 19px;
+  }
+  .kanji-tray {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+  }
+  .kanji-tray > button {
+    font-size: 36px;
+    min-height: 70px;
+    padding-top: 10px;
+  }
+  .session-sheet > img {
+    height: 180px;
+    border-radius: 18px 18px 0 0;
+  }
+  .session-data {
+    padding: 22px;
+  }
+  .session-stats,
+  .session-legend {
+    grid-template-columns: 1fr 1fr;
+    gap: 18px;
+  }
+  .session-stats dd {
+    font-size: 27px;
+  }
+  .session-stats dt,
+  .session-legend li {
+    font-size: 14px;
+  }
+  .modal:has(.pause-body) {
+    padding: 24px;
+  }
+  .pause-body .btn {
+    flex: 1;
+  }
+  .pause-body .segments {
+    gap: 2px;
+  }
+}

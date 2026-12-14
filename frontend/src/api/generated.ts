@@ -412,7 +412,7 @@ export interface paths {
                         reviewLimit?: number;
                         newLimit?: number;
                         /**
-                         * @default reviews_first
+                         * @default mixed
                          * @enum {string}
                          */
                         order?: "reviews_first" | "new_first" | "mixed";
@@ -2589,6 +2589,8 @@ export interface components {
             bookmarked: boolean;
         };
         PreloadedSessionResponse: {
+            /** Format: date-time */
+            serverTime?: string;
             sessionId: string;
             /** @enum {string} */
             mode: "deck_review" | "difficult_practice";
@@ -2604,9 +2606,18 @@ export interface components {
             canUndo: boolean;
             cards: {
                 cardId?: string;
+                /**
+                 * Format: date-time
+                 * @description Effective intraday queue time, including the immediate-repeat adjustment.
+                 */
+                learningDue?: string | null;
+                /** @description Actual per-grade intraday delay for optimistic ordering; the acknowledgement is authoritative. */
+                requeueDelayMs?: {
+                    [key: string]: number;
+                };
                 /** @description The card's most recent review event or an empty string if never reviewed. */
                 cardEventId?: string;
-                /** @description On these grades, rotate this card to the tail instead of advancing the cursor. */
+                /** @description Grades leading to an intraday step eligible for the active session. */
                 requeueRatings?: ("again" | "hard" | "good" | "easy")[];
                 noteId?: string;
                 ordinal?: number;
@@ -2635,6 +2646,10 @@ export interface components {
             dotPosition?: number;
         };
         ReviewSubmitResponse: {
+            /** Format: date-time */
+            serverTime?: string;
+            /** @description Authoritative order of preloaded IDs; currentIndex points at the next card. */
+            orderedCardIds?: string[];
             deduplicated: boolean;
             reviewedCount: number;
             currentIndex: number;
@@ -2656,7 +2671,7 @@ export interface components {
                 againCardIds: string[];
                 recallRatio: number;
             } | null;
-            /** @description Refreshed preloaded card for a short retry, replacing the original at the queue tail (not a second copy). */
+            /** @description Refreshed face for an intraday step. Replace by event token and reconcile orderedCardIds; never append a duplicate. */
             requeueCard: Record<string, never> | null;
         };
         NoteSummary: {
@@ -2666,6 +2681,8 @@ export interface components {
             noteTypeName: string;
             primaryText: string;
             secondaryText: string;
+            /** Format: uri */
+            thumbnailUrl?: string;
             cardCount: number;
             nextReviewLabel: string;
             tags: string[];
@@ -2766,7 +2783,8 @@ export interface components {
             maxReviewsPerDay: number;
             relearningSteps: string[];
             maximumIntervalDays: number;
-            weights?: number[];
+            /** @description FSRS-6 default or custom vector (21); custom FSRS-5 parameters (19) retain their legacy decay. */
+            weights?: number[] | number[];
         };
         PresetListResponse: {
             presets: components["schemas"]["FsrsPreset"][];
@@ -2777,6 +2795,9 @@ export interface components {
         };
         TrashListResponse: {
             items: {
+                deckName?: string;
+                imageUrl?: string;
+                cardCount?: number;
                 /** @enum {string} */
                 entityType: "note" | "deck";
                 id: string;
@@ -2806,6 +2827,7 @@ export interface components {
             lastReview: string | null;
         };
         ReviewHistoryEntry: {
+            imageUrl?: string;
             /** Format: uuid */
             reviewEventId: string;
             sessionId: string;
@@ -2826,16 +2848,26 @@ export interface components {
             intervalLabel: string;
         };
         ReviewHistoryResponse: {
+            total?: number;
             reviews: components["schemas"]["ReviewHistoryEntry"][];
             nextCursor: string | null;
         };
         CardTimelineResponse: {
+            secondaryText?: string;
+            imageUrl?: string;
+            templateName?: string;
+            noteId?: string;
+            deckId?: string;
+            primaryText?: string;
+            due?: string;
             cardId: string;
             reviews: components["schemas"]["ReviewHistoryEntry"][];
             preset: components["schemas"]["FsrsPreset"];
         };
         DifficultCardsResponse: {
             cards: {
+                imageUrl?: string;
+                templateName?: string;
                 cardId: string;
                 noteId: string;
                 deckId: string;

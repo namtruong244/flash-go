@@ -1,0 +1,359 @@
+/* On the full desk, keep the fields in view behind the native modal.
+   Small windows retain the centered dialog, scroll and focus handling. */
+.modal:has(> .assist) {
+  background: #d5e3d3;
+  width: min(94vw, 846px);
+  padding: 24px 29px;
+  gap: 15px;
+}
+.modal:has(> .assist) > .row > h2 {
+  font-size: 26px;
+  font-weight: 700;
+}
+.assist {
+  gap: 16px;
+  flex: 1;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+  text-transform: none;
+  font-weight: 500;
+}
+.assist .btn,
+.assist .file-picker {
+  min-height: 46px;
+  padding-block: 8px;
+  gap: 16px;
+}
+.assist .file-picker {
+  background: var(--paper);
+  width: fit-content;
+}
+.assist .assist-actions {
+  margin-top: auto;
+  border-top: 1px solid #b6ccba;
+  padding-top: 20px;
+  gap: 12px;
+}
+.assist .assist-actions > .file-picker:first-child,
+.audio-assist .assist-actions .file-picker,
+.kanji-assist .assist-actions > div:first-child {
+  margin-right: auto;
+}
+.assist .choice {
+  width: 100%;
+  padding: 12px 18px;
+  border-radius: 10px;
+  background: var(--paper);
+  min-height: 58px;
+  border: 1px solid transparent;
+  overflow-wrap: anywhere;
+}
+.assist .choice[aria-pressed='true'] {
+  background: #edf5dc;
+  border-color: #759575;
+}
+.assist .icon-input input,
+.audio-assist select {
+  background-color: var(--paper);
+  min-height: 52px;
+}
+.image-choice {
+  display: grid;
+  grid-template-columns: minmax(0, 490fr) minmax(0, 279fr);
+  gap: 16px;
+}
+.image-choice .selected-image {
+  width: 100%;
+  height: 243px;
+  border-radius: 12px;
+  object-fit: cover;
+}
+.image-choice .crop-preview {
+  padding: 14px;
+  min-width: 0;
+}
+.crop-preview .crop-window {
+  overflow: hidden;
+  border-radius: 9px;
+  margin-block: 6px;
+}
+.image-choice .crop {
+  width: 100%;
+  height: 122px;
+  object-fit: contain;
+}
+.crop-preview strong {
+  display: block;
+  font-size: 23px;
+  letter-spacing: -0.035em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.crop-preview summary {
+  font-size: 14px;
+  cursor: pointer;
+}
+.crop-preview .field {
+  gap: 0;
+  margin-top: 8px;
+}
+.image-assist .photos {
+  display: flex;
+  overflow: auto;
+  gap: 10px;
+  flex-shrink: 0;
+}
+.image-assist .photos button {
+  position: relative;
+  flex-shrink: 0;
+  width: calc((100% - 40px) / 5);
+  padding: 3px;
+}
+.image-assist .photos button[aria-pressed='true'] {
+  box-shadow: inset 0 0 0 2px var(--ink);
+  border-radius: 11px;
+}
+.image-assist .photos button svg {
+  position: absolute;
+  right: 6px;
+  top: 6px;
+  background: var(--lime);
+  padding: 4px;
+  border-radius: 50%;
+  width: 26px;
+  height: 26px;
+}
+.context-row {
+  gap: 8px;
+  font-size: 14px;
+}
+.context-row .tag {
+  display: block;
+  white-space: nowrap;
+  max-width: 135px;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  text-transform: none;
+}
+.wave-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2.3fr);
+  gap: 20px;
+  background: var(--ink);
+  padding: 20px 24px;
+  border-radius: 15px;
+  color: var(--paper);
+}
+.wave-panel > .stack:first-child {
+  border-right: 1px solid #325449;
+  padding-right: 14px;
+}
+.wave-panel strong {
+  font-size: clamp(24px, 3vw, 44px);
+  letter-spacing: -0.04em;
+}
+.wave-panel .eyebrow {
+  color: var(--lime);
+}
+.wave-panel .wave {
+  --ink: var(--lime);
+  background: transparent;
+  padding: 0;
+  height: 90px;
+}
+.wave-panel > .stack {
+  gap: 10px;
+}
+.wave-panel .btn {
+  background: var(--lime);
+  color: var(--ink);
+}
+.wave-panel .btn svg {
+  color: var(--ink);
+}
+.wave-panel .toggle input[role='switch']:checked {
+  box-shadow: 0 0 0 1px var(--lime);
+}
+.wave-panel .row:has(.toggle) {
+  gap: 10px;
+}
+.kanji-assist p {
+  font-size: 16px;
+}
+.match-controls select {
+  background-color: var(--paper);
+  min-height: 42px;
+  padding-block: 7px;
+}
+.match-controls .btn {
+  margin-left: auto;
+}
+.kanji-branches {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr));
+  gap: 12px;
+}
+.source-glyph {
+  background: var(--ink);
+  border-radius: 12px;
+  color: var(--lime);
+  padding: 6px 25px;
+  gap: 26px;
+  min-height: 114px;
+}
+.source-glyph strong,
+.source-glyph small {
+  color: var(--paper);
+}
+.source-glyph strong {
+  font-size: 60px;
+}
+.candidate-list {
+  position: relative;
+  margin-top: 36px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.candidate-list:not(:empty)::before {
+  content: '';
+  position: absolute;
+  bottom: 100%;
+  left: 25%;
+  width: 50%;
+  height: 18px;
+  border: 2px solid #719279;
+  border-bottom: 0;
+  border-radius: 6px 6px 0 0;
+}
+.candidate-list:not(:empty)::after {
+  content: '';
+  position: absolute;
+  bottom: calc(100% + 18px);
+  left: 50%;
+  height: 18px;
+  border-left: 2px solid #719279;
+}
+.candidate-list button {
+  position: relative;
+  padding: 20px 6px 8px;
+  min-height: 148px;
+  border: 1px solid #8caa93;
+  border-radius: 11px;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.candidate-list svg {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+}
+.candidate-list strong {
+  display: block;
+  font-size: 48px;
+  line-height: 1.2;
+}
+.candidate-list [aria-pressed='true'] {
+  background: var(--lime);
+  border-color: var(--ink);
+}
+.kanji-assist .tray {
+  gap: 5px;
+}
+.kanji-assist .tray b {
+  font-size: 25px;
+  background: var(--paper);
+  border-radius: 7px;
+  width: 37px;
+  height: 45px;
+  text-align: center;
+  line-height: 45px;
+}
+.cloze-assist .sentence-context {
+  background: var(--ink);
+  color: var(--paper);
+  font-size: clamp(20px, 2vw, 29px);
+  padding: 30px 22px;
+  border-radius: 13px;
+}
+.cloze-results {
+  display: grid;
+  gap: 8px;
+}
+.cloze-results .choice strong,
+.cloze-assist .row > .eyebrow:first-child {
+  width: 30%;
+}
+.cloze-results .choice strong {
+  font-size: 22px;
+  flex-shrink: 0;
+}
+.cloze-results .choice p {
+  font-size: 15px;
+  color: var(--ink);
+}
+@media (min-width: 1100px) and (min-height: 900px) {
+  .draft .authoring {
+    anchor-name: --note-paper;
+  }
+  .draft .modal:has(> .assist) {
+    margin: 0;
+    position-anchor: --note-paper;
+    inset: 228px max(5vw, calc((100vw - 1296px) / 2)) auto auto;
+    top: anchor(top);
+    right: anchor(right);
+    width: min(58.75vw, 846px);
+    height: 676px;
+    max-height: calc(100dvh - 230px);
+    border-radius: 0 20px 20px 0;
+    box-shadow: none;
+  }
+  .draft .modal:has(> .assist)::backdrop {
+    background: transparent;
+  }
+  body:has(.draft) .toast:has(button + button) {
+    top: 99px;
+    bottom: auto;
+    left: auto;
+    right: max(calc(5vw + 285px), calc((100vw - 1296px) / 2 + 285px));
+    transform: none;
+    min-height: 52px;
+    padding: 12px 16px;
+    gap: 12px;
+    font-size: 14px;
+  }
+  .draft:has(.modal[open] > .kanji-assist) .kanji-fields .find-media,
+  .draft:has(.modal[open] > .cloze-assist) .cloze-fields .btn.ink,
+  .draft:has(.modal[open] > .image-assist) .media-field:has(input[accept^='image']) .find-media,
+  .draft:has(.modal[open] > .audio-assist) .media-field:has(input[accept^='audio']) .find-media {
+    background: var(--ink);
+    color: var(--paper);
+  }
+}
+@media (max-width: 720px) {
+  .modal:has(> .assist) {
+    padding: 16px;
+  }
+  .assist form.row {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .assist .icon-input {
+    flex: 1 1 160px;
+  }
+  .image-choice,
+  .wave-panel,
+  .kanji-branches {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .image-assist .photos button {
+    width: calc((100% - 20px) / 3);
+  }
+  .wave-panel {
+    padding: 12px;
+  }
+  .wave-panel > .stack:first-child {
+    border: 0;
+  }
+}

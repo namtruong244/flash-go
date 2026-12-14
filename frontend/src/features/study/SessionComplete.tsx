@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
+import { ArrowRight, ChartColumn, ChevronRight } from 'lucide-react'
 import type { Rating } from '../../api/models'
-import { Head } from '../../design-system'
+import { art, Head } from '../../design-system'
 import { elapsed } from './StudyDashboard'
 export type Summary = {
   totalCards: number
@@ -10,52 +11,70 @@ export type Summary = {
   ratingCounts: Record<Rating, number>
   againCardIds?: string[]
 }
+const grades = ['again', 'hard', 'good', 'easy'] as const
 export function SessionComplete({ summary: s }: { summary: Summary }) {
+  const revisit = s.againCardIds?.length ?? s.ratingCounts.again
   return (
-    <>
+    <div className="session-report">
       <Head
         label={'Session complete   /   ' + s.deckName}
         title={s.totalCards === 1 ? 'That’s 1 card.' : 'That’s all ' + s.totalCards + ' cards.'}
       >
-        <Link to="/" className="btn plain">
-          Back to Study →
+        <Link to="/" className="btn ink" aria-label="Back to Study →">
+          Back to Study <ArrowRight size={20} />
         </Link>
       </Head>
-      <section className="paper pad stack">
-        <span className="eyebrow">Your session</span>
-        <div className="stats">
-          <div>
-            <h2>{s.totalCards}</h2>Cards reviewed
-          </div>
-          <div>
-            <h2>{elapsed(s.studyTimeMs)}</h2>Study time
-          </div>
-          <div>
-            <h2>
-              {s.reviewedCount - s.ratingCounts.again} / {s.reviewedCount}
-            </h2>
-            Recalled / attempts
-          </div>
-        </div>
-        <hr />
-        <h3>How you rated the cards</h3>
-        <div className="ratings">
-          {(['again', 'hard', 'good', 'easy'] as const).map((r) => (
-            <div key={r} className={r}>
-              {r} <strong>{s.ratingCounts[r]}</strong>
+      <section className="paper session-sheet">
+        <img alt="" src={art(11)} />
+        <div className="session-data">
+          <span className="eyebrow">Your session</span>
+          <dl className="session-stats">
+            <div>
+              <dt>Cards reviewed</dt>
+              <dd>{s.totalCards}</dd>
             </div>
-          ))}
+            <div>
+              <dt>Study time</dt>
+              <dd>{elapsed(s.studyTimeMs)}</dd>
+            </div>
+            <div>
+              <dt>Recalled / attempts</dt>
+              <dd>
+                {s.reviewedCount - s.ratingCounts.again} / {s.reviewedCount}
+              </dd>
+            </div>
+          </dl>
+          <h2 className="compact-heading">How you rated the cards</h2>
+          <div className="session-bar" aria-hidden="true">
+            {grades.map(
+              (r) =>
+                s.ratingCounts[r] > 0 && (
+                  <span key={r} data-grade={r} style={{ flexGrow: s.ratingCounts[r] }} />
+                ),
+            )}
+          </div>
+          <ul className="session-legend">
+            {grades.map((r) => (
+              <li key={r}>
+                <i data-grade={r} />
+                {r} {s.ratingCounts[r]}
+              </li>
+            ))}
+          </ul>
+          <Link className="session-revisit row spread" to="/progress/difficult">
+            <div>
+              <strong>
+                {revisit} {revisit === 1 ? 'card' : 'cards'} to revisit
+              </strong>
+              <small>See the words you rated Again.</small>
+            </div>
+            <ChevronRight size={20} />
+          </Link>
+          <Link className="btn ink" to="/progress">
+            View progress <ChartColumn size={20} />
+          </Link>
         </div>
       </section>
-      <div className="row spread section-title">
-        <Link to="/progress/difficult">
-          {s.againCardIds?.length ?? s.ratingCounts.again}{' '}
-          {s.againCardIds?.length === 1 ? 'card' : 'cards'} to revisit →
-        </Link>
-        <Link className="btn ink" to="/progress">
-          View progress →
-        </Link>
-      </div>
-    </>
+    </div>
   )
 }

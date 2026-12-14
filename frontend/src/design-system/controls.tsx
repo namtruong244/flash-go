@@ -29,11 +29,12 @@ type FileProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'type' | 'value' | 
   kind?: keyof typeof fileIcons
   action: string
   filename?: string
+  fileDetails?: string
 }
 
 // The native input covers the entire target; no scripted click, focus proxy or
 // duplicate file state. The outer Label (or aria-label) names the actual input.
-export function FilePicker({ kind = 'upload', action, filename, ...input }: FileProps) {
+export function FilePicker({ kind = 'upload', action, filename, fileDetails, ...input }: FileProps) {
   const Icon = fileIcons[kind]
   return (
     <span className={'file-picker' + (kind === 'import' ? ' file-drop' : '')}>
@@ -41,6 +42,7 @@ export function FilePicker({ kind = 'upload', action, filename, ...input }: File
       <Icon aria-hidden="true" size={kind === 'import' ? 30 : 18} />
       <span aria-hidden="true">
         {filename && <strong>{filename}</strong>}
+        {filename && fileDetails && <span>{fileDetails} · </span>}
         {filename ? 'Replace file' : action}
       </span>
     </span>

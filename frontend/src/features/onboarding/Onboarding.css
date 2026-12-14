@@ -34,6 +34,7 @@
   margin-top: 6px;
 }
 .account .plan-reminder {
+  position: relative;
   display: flex;
   align-items: center;
   min-height: 53px;
@@ -41,9 +42,6 @@
   border: 1px solid var(--field-line);
   border-radius: 9px;
   padding-right: 18px;
-}
-.account .plan-reminder > svg {
-  color: var(--muted);
 }
 .account .plan-reminder input[type='time'],
 .account .plan-reminder select {
@@ -57,8 +55,13 @@
   padding-right: 10px;
 }
 
+/* Keep the system time picker reachable beside both editable controls. */
 .account .plan-reminder input[type='time']::-webkit-calendar-picker-indicator {
-  display: none;
+  position: absolute;
+  right: 17px;
+}
+.account .plan-reminder select {
+  padding-right: 28px;
 }
 .account .verification {
   position: relative;

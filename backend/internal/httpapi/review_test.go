@@ -161,12 +161,16 @@ func TestReviewLifecycle(t *testing.T) {
 		t.Fatal("completed before the failed card returned")
 	}
 	result = h.call("POST", path+"/reviews", ratingBody(first, "21381978-4444-4000-9141-03703b11c360", "good"), 200)
+	if flag(result, "completed") || num(obj(h.snapshot().get("card", first)["fsrs"]), "step") != 1 {
+		t.Fatal("Good did not advance the learner")
+	}
+	result = h.call("POST", path+"/reviews", ratingBody(first, "21381978-5555-4000-9141-03703b11c360", "good"), 200)
 	summary := obj(result["sessionSummary"])
-	if !flag(result, "completed") || num(summary, "recallRatio") != 2.0/3 || num(summary, "totalCards") != 2 || num(summary, "reviewedCount") != 3 || num(summary, "studyTimeMs") != 3500 || len(stringsOf(summary["againCardIds"])) != 1 {
+	if !flag(result, "completed") || num(summary, "recallRatio") != 3.0/4 || num(summary, "totalCards") != 2 || num(summary, "reviewedCount") != 4 || num(summary, "studyTimeMs") != 4600 || len(stringsOf(summary["againCardIds"])) != 1 {
 		t.Fatal(result)
 	}
 	today = h.call("GET", "/study/today", nil, 200)
-	if str(today, "state") != "caught_up" || num(obj(today["todayStats"]), "reviewed") != 3 {
+	if str(today, "state") != "caught_up" || num(obj(today["todayStats"]), "reviewed") != 4 {
 		t.Fatal(today)
 	}
 	hard := h.call("POST", "/study/sessions", M{"mode": "difficult_practice"}, 201)
