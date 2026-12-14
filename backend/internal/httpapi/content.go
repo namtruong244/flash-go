@@ -331,10 +331,10 @@ func discovery() media.Discovery {
 	return media.Discovery{PexelsKey: os.Getenv("PEXELS_API_KEY"), AccountID: os.Getenv("R2_ACCOUNT_ID"), WorkersToken: os.Getenv("WORKERS_AI_TOKEN"), EnableTTS: os.Getenv("TTS_ENABLED") == "true"}
 }
 func mediaSearch(c *call, kind string) (any, error) {
-	if c.demo != nil {
-		return c.demo.search(kind), nil
-	}
 	q := c.r.URL.Query()
+	if c.demo != nil {
+		return c.demo.search(kind, q), nil
+	}
 	d := discovery()
 	var out M
 	var e error

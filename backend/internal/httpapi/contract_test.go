@@ -483,7 +483,7 @@ func (mock *contractProviders) RoundTrip(req *http.Request) (*http.Response, err
 	case "api.pexels.com":
 		return respond("application/json", `{"photos":[{"id":1,"photographer":"Sam","src":{"medium":"https://images.pexels.com/photos/1/photo.jpeg","large":"https://images.pexels.com/photos/1/photo.jpeg"}}]}`)
 	case "api.dictionaryapi.dev":
-		return respond("application/json", `[{"phonetics":[{"audio":"https://api.dictionaryapi.dev/media/pronunciations/en/hello-uk.mp3","text":"/hello/"}]}]`)
+		return respond("application/json", `[{"word":"hello","phonetics":[{"audio":"https://api.dictionaryapi.dev/media/pronunciations/en/hello-uk.mp3","text":"/hello/"}]}]`)
 	case "generativelanguage.googleapis.com":
 		mock.geminiCalls++
 		if req.Header.Get("X-Goog-Api-Key") != syntheticKey || req.Header.Get("Authorization") != "" {

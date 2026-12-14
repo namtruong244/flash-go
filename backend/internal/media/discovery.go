@@ -150,9 +150,10 @@ func (d Discovery) Audio(ctx context.Context, q, lang, scope string) (map[string
 		if strings.ContainsAny(q, "/\\") || q == "." || q == ".." {
 			return nil, ErrInvalid
 		}
-		endpoint := "https://api.dictionaryapi.dev/api/v2/entries/en/" + url.PathEscape(q)
+		endpoint := "https://api.dictionaryapi.dev/api/v2/entries/en/" + url.PathEscape(strings.ToLower(q))
 		data, _, err := d.request(ctx, endpoint, "GET", "", "", 1<<20)
 		var entries []struct {
+			Word      string
 			Phonetic  string
 			Phonetics []struct {
 				Text, Audio string
@@ -163,6 +164,9 @@ func (d Discovery) Audio(ctx context.Context, q, lang, scope string) (map[string
 		if err == nil && json.Unmarshal(data, &entries) == nil {
 			used := map[string]bool{}
 			for _, entry := range entries {
+				if !strings.EqualFold(strings.TrimSpace(entry.Word), q) {
+					continue
+				}
 				for _, phonetic := range entry.Phonetics {
 					raw := phonetic.Audio
 					if strings.HasPrefix(raw, "//") {

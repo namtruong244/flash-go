@@ -334,11 +334,23 @@ func demoTone() []byte {
 
 func (d *demoStore) imageURL() string { return d.origin + "/assets/generated-1.jpg" }
 func (d *demoStore) audioURL() string { return d.origin + "/v1/demo/audio" }
-func (d *demoStore) search(kind string) M {
+
+// Demo is offline by design. Only named sample queries expose the demo
+// assets; unknown words must never appear to have a matching pronunciation.
+func (d *demoStore) search(kind string, query url.Values) M {
+	q := strings.ToLower(strings.Join(strings.Fields(query.Get("q")), " "))
+	results := []M{}
 	if kind == "image" {
-		return M{"results": []M{{"externalId": "sample-hummingbird", "thumbUrl": d.imageURL(), "fullUrl": d.imageURL(), "photographer": "Field Notes sample", "sourceName": "Demo fixture"}}, "hasMore": false}
+		if (q == "bird" || q == "hummingbird") && (query.Get("page") == "" || query.Get("page") == "1") {
+			results = append(results, M{"externalId": "sample-hummingbird", "thumbUrl": d.imageURL(), "fullUrl": d.imageURL(), "photographer": "Field Notes sample", "sourceName": "Demo fixture"})
+		}
+		return M{"results": results, "hasMore": false}
 	}
-	return M{"results": []M{{"candidateId": "sample-tone", "label": "Demo audio (test tone)", "accent": "us", "ipa": "", "durationMs": 750, "previewUrl": d.audioURL(), "source": "tts"}}}
+	lang, scope := query.Get("lang"), query.Get("scope")
+	if (q == "bird" || q == "perch") && (lang == "" || lang == "en") && (scope == "" || scope == "word") {
+		results = append(results, M{"candidateId": "sample-tone", "label": "Demo test tone (not pronunciation)", "accent": "other", "ipa": "", "durationMs": 750, "previewUrl": d.audioURL()})
+	}
+	return M{"results": results}
 }
 func demoSuggestions(c *call, task string) (any, error) {
 	chosen := str(c.in, "providerOverride")

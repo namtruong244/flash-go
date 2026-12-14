@@ -117,7 +117,9 @@ export function AudioSearchPanel({ word, example, save, close }: SearchProps) {
   function reset() {
     setSearched(undefined)
     fill([])
-    select(undefined)
+    setPlaying(false)
+    playOnLoad(false)
+    pick(undefined)
     a.setError('')
   }
   const preview = candidate ? audioURL(candidate.previewUrl) : src
@@ -164,7 +166,10 @@ export function AudioSearchPanel({ word, example, save, close }: SearchProps) {
             ref={searchInput}
             aria-label="Audio search"
             value={q}
-            onChange={(e) => input(e.target.value)}
+            onChange={(e) => {
+              input(e.target.value)
+              reset()
+            }}
             disabled={disabled}
             required
           />
@@ -255,7 +260,11 @@ export function AudioSearchPanel({ word, example, save, close }: SearchProps) {
         </div>
       </div>
       {a.active !== 'search' && !a.error && searched !== undefined && !list.length && (
-        <p role="status">No audio found. Try recording or uploading a clip.</p>
+        <p role="status">
+          {import.meta.env.DEV && import.meta.env.VITE_DEMO_MODE === '1'
+            ? 'No audio found in demo. Try “bird” for a test tone, or record or upload a clip. Live search is off.'
+            : 'No audio found. Try recording or uploading a clip.'}
+        </p>
       )}
       <div className="audio-results" aria-busy={a.active === 'search' || undefined}>
         {a.active === 'search' &&
@@ -341,7 +350,11 @@ export function AudioSearchPanel({ word, example, save, close }: SearchProps) {
             }, 'attach')
           }
         >
-          {candidate ? 'Use ' + accentLabel + ' audio' : 'Use audio'}
+          {candidate?.candidateId === 'sample-tone'
+            ? 'Use sample audio'
+            : candidate && ['US', 'UK', 'JP'].includes(accentLabel)
+              ? 'Use ' + accentLabel + ' audio'
+              : 'Use audio'}
         </Btn>
       </footer>
     </section>
@@ -349,6 +362,7 @@ export function AudioSearchPanel({ word, example, save, close }: SearchProps) {
 }
 
 function pronunciationLabel(c: AudioChoice, lang: string) {
+  if (c.candidateId === 'sample-tone') return c.label
   const accent = c.accent.toLowerCase()
   if (lang === 'en' && ['us', 'uk'].includes(accent)) return accent.toUpperCase() + ' English'
   if (lang === 'ja') return 'Japanese'

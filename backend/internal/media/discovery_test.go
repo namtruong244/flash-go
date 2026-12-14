@@ -103,7 +103,7 @@ func TestPronunciationAndSpeech(t *testing.T) {
 			if r.URL.String() == voice {
 				return reply(200, "audio/mpeg", audio)
 			}
-			return reply(200, "application/json", []byte(`[{"phonetics":[{"audio":"`+voice+`","text":"/hello/"}]}]`))
+			return reply(200, "application/json", []byte(`[{"word":"wrong","phonetics":[{"audio":"`+voice+`","text":"/wrong/"}]},{"word":"hello","phonetics":[{"audio":"`+voice+`","text":"/hello/"}]}]`))
 		case "api.cloudflare.com":
 			if r.Header.Get("Authorization") != "Bearer test" || r.Method != "POST" {
 				t.Error("TTS request setup")

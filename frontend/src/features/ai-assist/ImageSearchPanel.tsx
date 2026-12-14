@@ -22,7 +22,7 @@ export type SearchProps = {
   canChain: boolean
 }
 export function ImageSearchPanel({ word, example, meaning, save, close, canChain }: SearchProps) {
-  const [q, type] = useState(word || meaning || example),
+  const [q, type] = useState(word.trim() || meaning.trim() || example.trim()),
     [photos, set] = useState<Photo[]>([]),
     [selected, pick] = useState<Photo>(),
     [page, next] = useState(0),
@@ -34,11 +34,21 @@ export function ImageSearchPanel({ word, example, meaning, save, close, canChain
   const fraction = 100 / zoom,
     left = (x / 100) * (1 - fraction),
     top = (y / 100) * (1 - fraction)
+  function changeQuery(value: string) {
+    type(value)
+    set([])
+    pick(undefined)
+    next(0)
+    has(false)
+    a.setError('')
+  }
   function load(n = 1) {
+    const query = q.trim()
+    if (!query) return
     void a.run(
       async () => {
         const data = await api<{ results: Photo[]; hasMore: boolean }>(
-          '/media/search/images' + params({ q, page: n }),
+          '/media/search/images' + params({ q: query, page: n }),
         )
         next(n)
         set([...(n > 1 ? photos : []), ...(data.results || [])])
@@ -88,11 +98,17 @@ export function ImageSearchPanel({ word, example, meaning, save, close, canChain
               required
               aria-label="Image search"
               value={q}
-              onChange={(e) => type(e.target.value)}
+              disabled={a.busy}
+              onChange={(e) => changeQuery(e.target.value)}
             />
             <Search />
           </div>
-          <Btn type="submit" icon={Search} disabled={a.busy} pending={a.active === 'search'}>
+          <Btn
+            type="submit"
+            icon={Search}
+            disabled={a.busy || !q.trim()}
+            pending={a.active === 'search'}
+          >
             Search
           </Btn>
         </form>
@@ -160,7 +176,11 @@ export function ImageSearchPanel({ word, example, meaning, save, close, canChain
           </div>
         )}
         {page > 0 && !photos.length && a.active !== 'search' && !a.error && (
-          <p role="status">No matching photos.</p>
+          <p role="status">
+            {import.meta.env.DEV && import.meta.env.VITE_DEMO_MODE === '1'
+              ? 'No matching demo photos. Try “bird” or upload an image. Live search is off.'
+              : 'No matching photos.'}
+          </p>
         )}
         <div className="row wrap context-row">
           <Sparkles size={18} />
@@ -170,7 +190,14 @@ export function ImageSearchPanel({ word, example, meaning, save, close, canChain
             </small>
           )}
           {[word, meaning, example].filter(Boolean).map((v, i) => (
-            <button type="button" key={i} className="tag" title={v} onClick={() => type(v)}>
+            <button
+              type="button"
+              key={i}
+              className="tag"
+              title={v}
+              disabled={a.busy}
+              onClick={() => changeQuery(v)}
+            >
               {v}
             </button>
           ))}

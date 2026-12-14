@@ -142,6 +142,24 @@ func TestDemoSeedRecordsAndMediaRoundTrip(t *testing.T) {
 	if zip := str(request("POST", "/v1/account/backup", nil, 200), "downloadUrl"); !strings.HasPrefix(zip, "data:application/zip;base64,") {
 		t.Fatal("expected local ZIP")
 	}
+	for _, tt := range []struct {
+		path string
+		want int
+	}{
+		{"images?q=%20BIRD%20", 1}, {"images?q=spaceship", 0}, {"images?q=bird&page=2", 0},
+		{"audio?q=bird&lang=en&scope=word", 1}, {"audio?q=spaceship&lang=en", 0},
+		{"audio?q=bird&lang=ja", 0}, {"audio?q=bird&lang=en&scope=sentence", 0},
+	} {
+		result := request("GET", "/v1/media/search/"+tt.path, nil, 200)
+		if got, ok := result["results"].([]any); !ok || len(got) != tt.want {
+			t.Fatalf("search %s returned %v, wanted %d results", tt.path, result, tt.want)
+		} else if tt.want == 1 && strings.HasPrefix(tt.path, "audio") {
+			tone := got[0].(map[string]any)
+			if tone["accent"] != "other" || tone["label"] != "Demo test tone (not pronunciation)" {
+				t.Fatal("sample was labelled as real pronunciation", tone)
+			}
+		}
+	}
 	img := request("POST", "/v1/media/search/images/import", M{"sourceUrl": s.demo.imageURL(), "filename": "image.jpg"}, 201)
 	if str(img, "mimeType") != "image/jpeg" || str(img, "filename") != "image.jpg" {
 		t.Fatal(img)
