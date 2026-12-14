@@ -56,3 +56,13 @@ The contract suite runs an isolated API and checks protected routes, core respon
 - Free tier allowances may change and are often shared with other workloads. Confirm current provider terms and configure a budget alert. No cloud provision or zero monthly bill is guaranteed.
 - DynamoDB reads use a revision-fenced tenant partition. Index keys are projected, but not all hot reads are index-backed. Benchmark latency and capacity before relying on the production targets.
 - DynamoDB imports and note bulk updates use resumable batches. Retry with the same options, payload and idempotency key within seven days after an interruption. Each note and its cards change together. A deck transition is visible immediately, while a durable marker lets maintenance finish the sparse index update if interrupted.
+
+### Flash Go app icons
+
+The web app uses the supplied three-card lightning artwork in `frontend/public/icons/`.
+The header uses the transparent mark resized to 126 px for its 42 px slot; the browser
+gets the supplied multi-size favicon, and home-screen shortcuts use the Apple touch
+icon or the web manifest's regular and maskable images. The manifest paths are relative
+so the same assets can be served from a subdirectory. This repo has no native Xcode or
+Android app target, so native launcher/store assets are not bundled into the web app.
+The old logo in `design/` remains unchanged as part of the original Pencil reference.

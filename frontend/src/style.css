@@ -248,28 +248,12 @@ nav,
   display: block;
   width: 42px;
   height: 42px;
-  overflow: hidden;
-  position: relative;
-  border-radius: 10px;
+  flex: 0 0 42px;
 }
 .brand img {
-  width: 90px;
-  max-width: none;
-  position: absolute;
-  left: -24px;
-  top: -24px;
-  clip-path: polygon(
-    24% 31%,
-    42% 29%,
-    45% 26%,
-    50% 28%,
-    56% 26%,
-    58% 29%,
-    74% 32%,
-    66% 74%,
-    50% 71%,
-    34% 74%
-  );
+  display: block;
+  width: 100%;
+  height: 100%;
 }
 nav {
   position: absolute;

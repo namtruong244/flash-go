@@ -113,7 +113,12 @@ export function Logo() {
   return (
     <Link to="/" className="brand" aria-label="Flash Go home">
       <span>
-        <img src="/assets/flash-go-0ea6474f.png" alt="" />
+        <img
+          src={import.meta.env.BASE_URL + 'icons/flash-go-brand-126.png'}
+          alt=""
+          width={42}
+          height={42}
+        />
       </span>
       Flash Go
     </Link>
