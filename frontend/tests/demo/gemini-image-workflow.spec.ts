@@ -19,7 +19,7 @@ const imageContents = (element: Locator) =>
     return { width: img.naturalWidth, height: img.naturalHeight, digest: Array.from(digest) }
   })
 
-test('copy a Gemini-first prompt and keep crop preview identical to the actual study image', async ({
+test('show the full cropped image in the editor, Preview card and study', async ({
   page,
   context,
   request,
@@ -79,6 +79,20 @@ test('copy a Gemini-first prompt and keep crop preview identical to the actual s
   const thumb = editor.locator('.media-content img')
   await expect(thumb).toHaveCSS('object-fit', 'contain')
   expect(await imageContents(thumb)).toEqual(actualCrop)
+  const inline = page.locator('.layout-sides [data-field="image"] img').first()
+  await expect(inline).toHaveCSS('object-fit', 'contain')
+  expect(await imageContents(inline)).toEqual(actualCrop)
+  await page.getByRole('button', { name: 'Preview both sides' }).click()
+  const cardPreview = page.getByRole('dialog', { name: 'Preview card' })
+  const previewImage = cardPreview.getByRole('img', { name: 'Image', exact: true })
+  for (const viewport of [{ width: 1440, height: 960 }, { width: 390, height: 844 }]) {
+    await page.setViewportSize(viewport)
+    await expect(previewImage).toBeVisible()
+    await expect(previewImage).toHaveCSS('object-fit', 'contain')
+    expect(await imageContents(previewImage)).toEqual(actualCrop)
+  }
+  await cardPreview.getByRole('button', { name: 'Close', exact: true }).click()
+  await page.setViewportSize({ width: 1440, height: 960 })
   const saved = page.waitForResponse(
     (r) => r.url().endsWith('/v1/notes') && r.request().method() === 'POST',
   )

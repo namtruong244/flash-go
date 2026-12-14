@@ -114,7 +114,7 @@
 .studio .layout-sides img:not(.pins img) {
   width: 100%;
   height: 150px;
-  object-fit: cover;
+  object-fit: contain;
   border-radius: 10px;
 }
 .studio .photo-slot {
@@ -218,7 +218,8 @@
   border-radius: 14px;
   width: 100%;
   height: 311px;
-  object-fit: cover;
+  /* The file is already cropped; a wider preview must not crop it again. */
+  object-fit: contain;
 }
 .studio .full-preview .layout-block.plain {
   font-size: clamp(30px, 5.2vw, 76px);
