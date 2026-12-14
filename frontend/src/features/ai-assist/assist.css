@@ -35,7 +35,6 @@
   gap: 12px;
 }
 .assist .assist-actions > .file-picker:first-child,
-.audio-assist .assist-actions .file-picker,
 .kanji-assist .assist-actions > div:first-child {
   margin-right: auto;
 }
@@ -52,8 +51,7 @@
   background: #edf5dc;
   border-color: #759575;
 }
-.assist .icon-input input,
-.audio-assist select {
+.assist .icon-input input {
   background-color: var(--paper);
   min-height: 52px;
 }
@@ -135,48 +133,6 @@
   text-overflow: ellipsis;
   overflow: hidden;
   text-transform: none;
-}
-.wave-panel {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 2.3fr);
-  gap: 20px;
-  background: var(--ink);
-  padding: 20px 24px;
-  border-radius: 15px;
-  color: var(--paper);
-}
-.wave-panel > .stack:first-child {
-  border-right: 1px solid #325449;
-  padding-right: 14px;
-}
-.wave-panel strong {
-  font-size: clamp(24px, 3vw, 44px);
-  letter-spacing: -0.04em;
-}
-.wave-panel .eyebrow {
-  color: var(--lime);
-}
-.wave-panel .wave {
-  --ink: var(--lime);
-  background: transparent;
-  padding: 0;
-  height: 90px;
-}
-.wave-panel > .stack {
-  gap: 10px;
-}
-.wave-panel .btn {
-  background: var(--lime);
-  color: var(--ink);
-}
-.wave-panel .btn svg {
-  color: var(--ink);
-}
-.wave-panel .toggle input[role='switch']:checked {
-  box-shadow: 0 0 0 1px var(--lime);
-}
-.wave-panel .row:has(.toggle) {
-  gap: 10px;
 }
 .kanji-assist p {
   font-size: 16px;
@@ -325,8 +281,7 @@
   }
   .draft:has(.modal[open] > .kanji-assist) .kanji-fields .find-media,
   .draft:has(.modal[open] > .cloze-assist) .cloze-fields .btn.ink,
-  .draft:has(.modal[open] > .image-assist) .media-field:has(input[accept^='image']) .find-media,
-  .draft:has(.modal[open] > .audio-assist) .media-field:has(input[accept^='audio']) .find-media {
+  .draft:has(.modal[open] > .image-assist) .media-field:has(input[accept^='image']) .find-media {
     background: var(--ink);
     color: var(--paper);
   }
@@ -343,17 +298,10 @@
     flex: 1 1 160px;
   }
   .image-choice,
-  .wave-panel,
   .kanji-branches {
     grid-template-columns: minmax(0, 1fr);
   }
   .image-assist .photos button {
     width: calc((100% - 20px) / 3);
-  }
-  .wave-panel {
-    padding: 12px;
-  }
-  .wave-panel > .stack:first-child {
-    border: 0;
   }
 }

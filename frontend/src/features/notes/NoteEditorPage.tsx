@@ -1,5 +1,5 @@
 import { AudioPreview } from '../../design-system/AudioPreview'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import {
   Check,
@@ -12,6 +12,12 @@ import {
   Sparkles,
   X,
   GripVertical,
+  Image as ImageIcon,
+  Lightbulb,
+  Quote,
+  Text,
+  Type,
+  Volume2,
 } from 'lucide-react'
 import { api, mediaUrl, params as query, refresh, useApi, useDecks, useTypes } from '../../api/client'
 import type { Deck, Field, Gap, Kanji, Media, Note, NoteType, Pin, Values } from '../../api/models'
@@ -153,9 +159,13 @@ function Editor({
   const [chainStart, remember] = useState<{ fieldId: string; old: unknown }>()
   const [media, attach] = useState<Media[]>(note?.media || []),
     [search, show] = useState<Field>()
+  const audioTrigger = useRef<HTMLButtonElement>(null)
+  const audioOpen = search?.type === 'audio'
   const kind = type.kind,
     word = String(values.front || ''),
-    meaning = String(values.back || '')
+    meaning = String(values.back || ''),
+    exampleField = type.fields.find((f) => /^(example( sentence)?|sentence)$/i.test(f.name.trim())),
+    example = String(values.example || (exampleField && values[exampleField.fieldId]) || '')
   const urls = Object.fromEntries(media.map((m) => [m.mediaId, mediaUrl(m.publicUrl)]))
   function update(id: string, value: unknown) {
     mark(true)
@@ -166,6 +176,7 @@ function Editor({
     attach((v) => [...v, m])
     update(f.fieldId, m.mediaId)
     show(chain ? type.fields.find((f) => f.type === 'audio') : undefined)
+    if (f.type === 'audio') audioTrigger.current?.focus()
     if (chain) remember({ fieldId: f.fieldId, old })
     if (chainStart && f.type === 'audio') {
       const saved = chainStart
@@ -226,7 +237,7 @@ function Editor({
     })
   }
   return (
-    <div className="draft">
+    <div className={audioOpen ? 'draft draft-audio-open' : 'draft'}>
       <form
         id="note"
         onSubmit={(e) => {
@@ -279,7 +290,7 @@ function Editor({
         </div>
         <h1 className="draft-index eyebrow row">
           <FilePenLine size={19} />
-          {title}
+          {audioOpen && !type.isBuiltIn ? 'Custom note' : title}
         </h1>
         <div className="authoring">
           <section className="note-fields">
@@ -301,6 +312,19 @@ function Editor({
                   const v = values[f.fieldId],
                     text = String(v ?? ''),
                     label = f.name + (f.required ? ' *' : '')
+                  const FieldIcon =
+                    f.type === 'image'
+                      ? ImageIcon
+                      : f.type === 'audio'
+                        ? Volume2
+                        : f.fieldId === 'front'
+                          ? Type
+                          : f === exampleField || f.fieldId === 'example'
+                            ? Quote
+                            : /cue|hint/i.test(f.name)
+                              ? Lightbulb
+                              : Text
+                  const decoration = audioOpen ? <FieldIcon size={17} aria-hidden="true" /> : undefined
                   if (kind === 'cloze' && f.fieldId === 'front')
                     return (
                       <ClozeEditor
@@ -331,8 +355,24 @@ function Editor({
                     return (
                       <div className="media-field" key={f.fieldId}>
                         <div className="row spread">
-                          <span className="eyebrow">{label}</span>
-                          <button className="find-media" type="button" onClick={() => show(f)}>
+                          <span className="eyebrow">
+                            {decoration}
+                            {label}
+                          </span>
+                          <button
+                            className="find-media"
+                            type="button"
+                            aria-expanded={k === 'audio' ? search?.fieldId === f.fieldId : undefined}
+                            aria-controls={
+                              k === 'audio' && search?.fieldId === f.fieldId
+                                ? 'note-audio-search'
+                                : undefined
+                            }
+                            onClick={(e) => {
+                              if (k === 'audio') audioTrigger.current = e.currentTarget
+                              show(f)
+                            }}
+                          >
                             <Sparkles size={16} /> Find {k === 'image' ? 'images' : 'audio'}
                           </button>
                         </div>
@@ -342,8 +382,16 @@ function Editor({
                             <AudioPreview compact src={urls[m.mediaId]} />
                           )}
                           <FilePicker
-                            kind={k}
-                            action={m ? m.filename : k === 'image' ? 'Choose image' : 'Attach audio'}
+                            kind={audioOpen && !m && k === 'audio' ? 'upload' : k}
+                            action={
+                              m
+                                ? m.filename
+                                : k === 'image'
+                                  ? 'Choose image'
+                                  : audioOpen
+                                    ? 'Choose a recording'
+                                    : 'Attach audio'
+                            }
                             aria-label={f.name}
                             disabled={a.busy}
                             accept={accept[k]}
@@ -367,7 +415,7 @@ function Editor({
                     )
                   }
                   return (
-                    <Label key={f.fieldId} label={label}>
+                    <Label key={f.fieldId} label={label} decoration={decoration}>
                       {f.type === 'rich_text' ? (
                         <textarea
                           rows={1}
@@ -501,14 +549,16 @@ function Editor({
           const Panel = search.type === 'image' ? ImageSearchPanel : AudioSearchPanel
           return (
             <Panel
+              key={search.fieldId}
               word={word}
               meaning={meaning}
-              example={String(values.example || '')}
+              example={example}
               save={(m, chain) => apply(search, m, chain)}
               canChain={type.fields.some((f) => f.type === 'audio')}
               close={() => {
                 show(undefined)
                 remember(undefined)
+                if (search.type === 'audio') audioTrigger.current?.focus()
               }}
             />
           )

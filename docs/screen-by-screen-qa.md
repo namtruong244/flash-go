@@ -83,7 +83,7 @@ Xem [nguyên nhân lệch thiết kế](design-gap-review.md) và [luồng học
 | `v3GhJ` Cloze Multiple Choice | Luồng thật | `/review/{id}` · Mở phiên Cloze và kiểm tra đủ 4 lựa chọn | Bốn nút xếp 2×2 trong thẻ, không phải 4 nút trên một hàng dưới thẻ. diving: web 558.8×50 vs Pencil 315×118 px. |
 | `SzcUP` Cloze Choice Feedback | Luồng thật | `/review/{id}` · Chọn sai dives, kiểm tra dived, lý do và bốn nút FSRS | Vẫn hiện lưới 4 đáp án đã khóa và lý do ngay trong thẻ. Số đo gồm cả tiêu đề FSRS. FSRS · Next review: web 1296×152.6 vs Pencil 1296×174 px. |
 | `bi2Af` English Image Search | Fixture | `/notes/new` · Tìm ảnh tiếng Anh, chọn mẫu, điều chỉnh zoom | Hộp thoại tách biệt thay vì panel bên phải; nguồn demo trả một ảnh mẫu. |
-| `rY3Pd` English Audio Search | Fixture | `/notes/new` · Tìm audio, hiện sóng và bật lặp | Hộp thoại dọc thay bố cục bên cạnh. Chỉ có âm thử US, không xác nhận giọng thật. |
+| `rY3Pd` English Audio Search | Fixture | `/notes/new` · Panel phải trong trình soạn, 2 dòng US/UK, tua, lặp, tốc độ, tắt tiếng và gắn bản đã chọn | Sóng vẽ từ hai WAV thử, không xác minh nhà cung cấp phát âm. [Cách chụp lại](#ảnh-cập-nhật-màn-04b). |
 | `RmBdC` English Media Applied | Fixture | `/notes/new` · Áp dụng đồng thời ảnh và audio, kiểm tra Undo | Thông báo ở đáy thay vì góc trên bên phải; dùng ảnh và âm thử. Applied media: web 397.3×56.6 vs Pencil 335×48 px. |
 
 ## 05 · Field Management
@@ -146,3 +146,15 @@ Xem [nguyên nhân lệch thiết kế](design-gap-review.md) và [luồng học
 | `t4m95` Trash | Luồng thật | `/settings/trash` · 3 ghi chú đã xoá với hạn khôi phục và nút Restore.; Restore thành công: còn 2 mục sau khi tải lại từ API. | Từng mục chỉ có loại và số ngày còn lại, thiếu tên bộ và số thẻ theo thiết kế. |
 | `hXhB3` New FSRS Preset | Luồng thật | `/settings/scheduling` · Tạo preset từ Everyday; nhập Japanese study, chọn Everyday Japanese.; Bấm Create preset; API xác nhận bộ Everyday Japanese nhận đúng preset mới. | Hộp thoại hiển thị lại toàn bộ tham số FSRS thay bảng ngắn gồm 2 ô; không có nút Cancel riêng, dùng X hoặc Esc. |
 | `W5pAv` Profile Menu | Luồng thật | `/` · Mở avatar trên trang Study; thấy Account, Study preferences, Keyboard shortcuts và Sign out.; Esc đóng menu và trả focus về avatar. | Tên và ảnh đại diện theo dữ liệu demo. Nền trang Study dùng bố cục và minh hoạ khác frame. |
+
+
+### Ảnh cập nhật màn 04b
+
+`rY3Pd` dùng panel bên phải, không che hoặc khóa các ô của note. Trên màn hẹp panel xếp dưới các ô. Ảnh tại 1440×960 dùng trình soạn và API demo cục bộ; hai bản phát US/UK là WAV tổng hợp riêng cho test, không phải bản ghi giọng người. Vì vậy hình sóng và thời điểm phát có thể khác design; header demo và các chỉ báo trạng thái thực vẫn hiện.
+
+```sh
+node tools/design-parity/render.mjs /tmp/flash-go-04b-design rY3Pd
+(cd frontend && FLASH_GO_AUDIO_AUDIT=/tmp/flash-go-04b-web.png pnpm test:demo audio-search.spec.ts)
+```
+
+Ảnh trái dựng từ `.pen` theo [hướng dẫn tham chiếu](design-reference.md). Bộ test cũng xác nhận Escape trả focus về nút mở, dữ liệu note còn nguyên, và có thể dùng bản UK ở viewport 390 px.

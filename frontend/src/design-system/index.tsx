@@ -186,10 +186,21 @@ export function Modal({
     </dialog>
   )
 }
-export function Label({ label, children }: { label: string; children: ReactNode }) {
+export function Label({
+  label,
+  children,
+  decoration,
+}: {
+  label: string
+  children: ReactNode
+  decoration?: ReactNode
+}) {
   return (
     <label className="field">
-      <span className="eyebrow">{label}</span>
+      <span className="eyebrow">
+        {decoration}
+        {label}
+      </span>
       {children}
     </label>
   )

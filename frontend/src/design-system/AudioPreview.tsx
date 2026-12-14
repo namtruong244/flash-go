@@ -1,51 +1,89 @@
-import { useEffect, useRef, useState } from 'react'
-import { Pause, Play } from 'lucide-react'
-import { Btn, Problem, Toggle } from './index'
+import { useEffect, useRef, useState, type CSSProperties, type Ref } from 'react'
+import { Pause, Play, Repeat, Volume2, VolumeX } from 'lucide-react'
+import { Problem } from './index'
 import { Range } from './controls'
 
-// Only the search panel needs a second, decoded copy for drawing peaks.
-// Compact previews keep the original media URL and do not start another fetch.
-export function AudioPreview({ src, compact = false }: { src: string; compact?: boolean }) {
-  return <Player key={src} src={src} compact={compact} />
-}
-
-function Player({ src, compact }: { src: string; compact: boolean }) {
-  const player = useRef<HTMLAudioElement>(null),
-    [peaks, set] = useState<number[]>([]),
-    [loop, repeat] = useState(false),
-    [slow, slower] = useState(false),
-    [playing, play] = useState(false),
-    [time, seek] = useState(0),
-    [problem, error] = useState('')
+export function AudioWave({
+  src,
+  time = 0,
+  mini = false,
+}: {
+  src: string
+  time?: number
+  mini?: boolean
+}) {
+  const [peaks, set] = useState<number[]>([])
   useEffect(() => {
-    if (compact) return
     const ctrl = new AbortController()
     let ac: AudioContext | undefined
     async function decode() {
+      set([])
       const res = await fetch(src, { signal: ctrl.signal })
       if (!res.ok) return
       const buf = await res.arrayBuffer()
       if (ctrl.signal.aborted || buf.byteLength > 5242880) return
       ac = new AudioContext()
       const audio = await ac.decodeAudioData(buf)
-      const samples = audio.getChannelData(0),
-        size = Math.ceil(samples.length / 92)
-      const p = Array.from({ length: 92 }, (_, i) => {
+      const samples = audio.getChannelData(0)
+      const count = mini ? 50 : 92
+      const size = Math.ceil(samples.length / count)
+      const p = Array.from({ length: count }, (_, i) => {
         let n = 0
-        for (let j = i * size; j < Math.min((i + 1) * size, samples.length); j++)
+        for (let j = i * size; j < Math.min((i + 1) * size, samples.length); j++) {
           n = Math.max(n, Math.abs(samples[j]))
+        }
         return n
       })
-      if (!ctrl.signal.aborted) set(p)
+      // Normalise the display for quiet recordings without changing the actual volume.
+      const max = Math.max(0.01, ...p)
+      if (!ctrl.signal.aborted) set(p.map((n) => n / max))
     }
     void decode().catch(() => {
-      /* Source may forbid CORS; native playback is still available. */
+      // A source can disallow CORS without preventing native playback.
     })
     return () => {
       ctrl.abort()
       void ac?.close()
     }
-  }, [src, compact])
+  }, [src, mini])
+
+  return (
+    <div
+      className={'audio-wave' + (mini ? ' audio-wave-mini' : '')}
+      aria-hidden="true"
+      data-decoded={peaks.length > 0}
+    >
+      {peaks.map((p, i) => (
+        <i key={i} data-played={i < time * peaks.length} style={{ height: Math.max(5, p * 92) + '%' }} />
+      ))}
+    </div>
+  )
+}
+
+type PlayerProps = {
+  src: string
+  compact?: boolean
+  autoPlay?: boolean
+  onPlaying?: (playing: boolean) => void
+  playButton?: Ref<HTMLButtonElement>
+  title?: string
+  label?: string
+  ipa?: string
+}
+
+export function AudioPreview(props: PlayerProps) {
+  return <Player key={props.src} {...props} />
+}
+
+function Player({ src, compact, autoPlay, onPlaying, playButton, title, label, ipa }: PlayerProps) {
+  const player = useRef<HTMLAudioElement>(null),
+    [loop, repeat] = useState(false),
+    [speed, setSpeed] = useState(1),
+    [muted, setMuted] = useState(false),
+    [playing, play] = useState(false),
+    [elapsed, seek] = useState(0),
+    [duration, setDuration] = useState(0),
+    [problem, error] = useState('')
   function togglePlayback() {
     const el = player.current
     if (!el) return
@@ -56,6 +94,7 @@ function Player({ src, compact }: { src: string; compact: boolean }) {
         if (e.name !== 'AbortError') error('This preview is unavailable.')
       })
   }
+  const time = duration ? Math.min(1, elapsed / duration) : 0
   const seekBar = (
     <Range
       min={0}
@@ -66,62 +105,100 @@ function Player({ src, compact }: { src: string; compact: boolean }) {
       aria-valuetext={Math.round(time * 100) + '%'}
       onChange={(e) => {
         const p = player.current!
-        if (Number.isFinite(p.duration)) p.currentTime = +e.target.value * p.duration
+        if (Number.isFinite(p.duration)) {
+          p.currentTime = +e.target.value * p.duration
+          seek(p.currentTime)
+        }
       }}
     />
   )
   const Icon = playing ? Pause : Play
+  const VolumeIcon = muted ? VolumeX : Volume2
   return (
-    <div className={compact ? 'audio-preview' : 'stack'}>
+    <div className={compact ? 'audio-preview' : 'audio-deck'}>
       <audio
         ref={player}
         loop={loop}
+        muted={muted}
+        autoPlay={autoPlay}
         src={src}
         preload="metadata"
-        onTimeUpdate={(e) => seek(e.currentTarget.currentTime / (e.currentTarget.duration || 1))}
-        onPlay={() => play(true)}
-        onPause={() => play(false)}
+        onLoadedMetadata={(e) =>
+          setDuration(Number.isFinite(e.currentTarget.duration) ? e.currentTarget.duration : 0)
+        }
+        onTimeUpdate={(e) => seek(e.currentTarget.currentTime)}
+        onPlay={() => {
+          play(true)
+          onPlaying?.(true)
+        }}
+        onPause={() => {
+          play(false)
+          onPlaying?.(false)
+        }}
+        onError={() => {
+          play(false)
+          onPlaying?.(false)
+          error('This preview is unavailable.')
+        }}
       />
-      {compact ? (
-        <div className="row">
-          <button
-            type="button"
-            className="circle"
-            aria-label={playing ? 'Pause audio' : 'Play audio'}
-            onClick={togglePlayback}
-          >
-            <Icon aria-hidden="true" size={19} />
-          </button>
-          {seekBar}
-        </div>
-      ) : (
+      <div className={compact ? 'row' : 'audio-transport'}>
+        <button
+          ref={playButton}
+          type="button"
+          className="circle"
+          aria-label={compact ? (playing ? 'Pause audio' : 'Play audio') : playing ? 'Pause' : 'Play'}
+          onClick={togglePlayback}
+        >
+          <Icon aria-hidden="true" size={20} />
+        </button>
+        {compact ? (
+          seekBar
+        ) : (
+          <span>
+            {elapsed.toFixed(1)} / {duration ? duration.toFixed(1) : '–'} s
+          </span>
+        )}
+      </div>
+      {!compact && (
         <>
-          <div className="wave" aria-label="Audio waveform">
-            {peaks.map((p, i) => (
-              <i
-                key={i}
-                style={{
-                  height: Math.max(3, p * 54),
-                  background: i < time * peaks.length ? 'var(--ink)' : '#92b092',
-                }}
-              />
-            ))}
+          <div className="audio-word">
+            <span className="eyebrow">{label}</span>
+            <strong>{title}</strong>
+            {ipa && <span>{ipa}</span>}
           </div>
-
-          {seekBar}
-          <div className="row spread">
-            <Btn className="compact" icon={Icon} onClick={togglePlayback}>
-              {playing ? 'Pause' : 'Play'}
-            </Btn>
-            <Toggle label="Loop" value={loop} onChange={repeat} />
-            <Toggle
-              label="0.75×"
-              value={slow}
-              onChange={(v) => {
-                slower(v)
-                player.current!.playbackRate = v ? 0.75 : 1
+          <div className="audio-seek" style={{ '--playhead': time * 100 + '%' } as CSSProperties}>
+            <AudioWave src={src} time={time} />
+            {seekBar}
+            <span className="audio-playhead" aria-hidden="true" />
+          </div>
+          <div className="audio-options">
+            <button
+              className="audio-loop"
+              type="button"
+              aria-pressed={loop}
+              onClick={() => repeat(!loop)}
+            >
+              <Repeat size={19} aria-hidden="true" /> Loop
+            </button>
+            <select
+              aria-label="Playback speed"
+              value={speed}
+              onChange={(e) => {
+                const next = Number(e.target.value)
+                setSpeed(next)
+                if (player.current) player.current.playbackRate = next
               }}
-            />
+            >
+              <option value={0.75}>0.75×</option>
+              <option value={1}>1×</option>
+            </select>
+            <button
+              type="button"
+              aria-label={muted ? 'Unmute audio' : 'Mute audio'}
+              onClick={() => setMuted(!muted)}
+            >
+              <VolumeIcon size={20} aria-hidden="true" />
+            </button>
           </div>
         </>
       )}
