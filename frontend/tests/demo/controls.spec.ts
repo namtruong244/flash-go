@@ -78,6 +78,64 @@ test('yRwrN, g5Cavf: row selection, keyboard file chooser and replacement', asyn
 test('RmBdC: compact audio previews play and seek by keyboard without submitting a note', async ({
   page,
 }) => {
+  // Record browser state on a failed assertion without altering player behavior.
+  const network: string[] = []
+  page.on('response', async (response) => {
+    if (!new URL(response.url()).pathname.startsWith('/v1/demo/media/')) return
+    network.push(
+      `${response.status()} ${await response.request().headerValue('range')} ${await response.headerValue('content-range')}`,
+    )
+  })
+  const playbackEvents: string[] = []
+  page.on('console', (entry) => {
+    if (entry.text().startsWith('Audio QA: ')) playbackEvents.push(entry.text().slice(10))
+  })
+  await page.addInitScript(() => {
+    const describe = (el: HTMLMediaElement, name: string) =>
+      console.debug(
+        'Audio QA: ' +
+          JSON.stringify({
+            name,
+            paused: el.paused,
+            ended: el.ended,
+            seeking: el.seeking,
+            currentTime: el.currentTime,
+            duration: el.duration,
+            readyState: el.readyState,
+            error: el.error && { code: el.error.code, message: el.error.message },
+          }),
+      )
+    for (const name of [
+      'loadedmetadata',
+      'play',
+      'playing',
+      'pause',
+      'ended',
+      'seeking',
+      'seeked',
+      'error',
+    ]) {
+      document.addEventListener(
+        name,
+        (event) => {
+          if (event.target instanceof HTMLAudioElement && event.target.closest('#note'))
+            describe(event.target, name)
+        },
+        true,
+      )
+    }
+    const play = HTMLMediaElement.prototype.play
+    HTMLMediaElement.prototype.play = function () {
+      const result = play.call(this)
+      if (this instanceof HTMLAudioElement && this.closest('#note')) {
+        describe(this, 'play()')
+        void result.catch((error: Error) =>
+          describe(this, 'play rejection: ' + error.name + ': ' + error.message),
+        )
+      }
+      return result
+    }
+  })
   await page.goto('/notes/new?type=basic')
   const form = page.locator('#note')
   await form.getByLabel('Front *', { exact: true }).fill('bird')
@@ -99,7 +157,13 @@ test('RmBdC: compact audio previews play and seek by keyboard without submitting
   await seek.press('Home')
   await expect.poll(() => audio.evaluate((node) => (node as HTMLAudioElement).currentTime)).toBe(0)
   await expect(page).toHaveURL(/\/notes\/new/)
-  await expect(form.getByRole('alert')).toHaveText([])
+  try {
+    await expect(form.getByRole('alert')).toHaveText([])
+  } catch (e) {
+    console.error('Audio QA events:\n' + playbackEvents.join('\n'))
+    console.error('Audio QA demo HTTP: ' + JSON.stringify(network))
+    throw e
+  }
 })
 
 test('compact audio stays quiet during a failed preload and reports explicit playback failure', async ({
