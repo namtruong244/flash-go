@@ -459,6 +459,43 @@ func (s *Server) suggest(c *call, task string) (any, error) {
 	}
 	return m, nil
 }
+func (s *Server) imagePrompt(c *call) (any, error) {
+	if len(c.in) < 2 || len(c.in) > 3 {
+		return nil, bad("Provide the word plus its meaning or an example.")
+	}
+	for k, v := range c.in {
+		if _, ok := v.(string); !ok || !enum(k, "word", "meaning", "example") {
+			return nil, bad("Provide the word plus its meaning or an example.")
+		}
+	}
+	input, err := (ai.ImagePromptInput{Word: str(c.in, "word"), Meaning: str(c.in, "meaning"), Example: str(c.in, "example")}).Normalize()
+	if err != nil {
+		return nil, bad("Provide the word plus its meaning or an example, within the field limits.")
+	}
+	if c.demo != nil {
+		context := input.Meaning
+		if context == "" {
+			context = input.Example
+		}
+		return M{"scene": "Illustrate “" + input.Word + "” using this context: " + context, "providerUsed": "demo"}, nil
+	}
+	cipher := str(profile(c), "encryptedGeminiKey")
+	if cipher == "" {
+		return nil, unavailable("Add your Gemini API key in settings, or use the local prompt.")
+	}
+	key, err := crypto.Decrypt(s.key, c.identity.UserID, cipher)
+	if err != nil {
+		return nil, unavailable("Gemini API key could not be read.")
+	}
+	scene, err := (ai.Client{GeminiKey: key}).ImageScene(c.r.Context(), input)
+	if errors.Is(err, ai.ErrQuota) {
+		return nil, problem{"ai_quota", 429, "Gemini quota reached. Use the local prompt or try again later."}
+	}
+	if err != nil {
+		return nil, unavailable("Gemini could not draft the prompt. You can still use the local prompt.")
+	}
+	return M{"scene": scene, "providerUsed": "gemini_byok"}, nil
+}
 func (s *Server) contentRoutes(r chi.Router) {
 	r.Post("/imports/preview", s.handle(200, func(c *call) (any, error) { return csvPreview(c) }))
 	r.Post("/imports/commit", s.handle(201, s.commitImport))
@@ -471,5 +508,6 @@ func (s *Server) contentRoutes(r chi.Router) {
 	r.Post("/media/search/images/import", s.handle(201, func(c *call) (any, error) { return mediaImport(c, "image") }))
 	r.Post("/media/search/audio/import", s.handle(201, func(c *call) (any, error) { return mediaImport(c, "audio") }))
 	r.Post("/ai/kanji-distractors", s.handle(200, func(c *call) (any, error) { return s.suggest(c, "kanji-distractors") }))
+	r.Post("/ai/image-prompt", s.handle(200, s.imagePrompt))
 	r.Post("/ai/cloze-choices", s.handle(200, func(c *call) (any, error) { return s.suggest(c, "cloze-choices") }))
 }

@@ -437,6 +437,8 @@ func TestOpenAPIJourney(t *testing.T) {
 	f.request("POST", "/media/search/audio/import", object{"sourceUrl": "https://example.invalid/bird.mp3", "filename": "bird.mp3", "accent": "us"}, 503)
 	f.request("POST", "/ai/kanji-distractors", object{"word": "自転車", "reading": "じてんしゃ", "meaning": "bicycle", "count": 5, "similarity": "mixed"}, 503)
 	f.request("POST", "/ai/cloze-choices", object{"passage": "An owl is a bird.", "gapIndex": 1, "answer": "bird"}, 503)
+	f.request("POST", "/ai/image-prompt", object{"word": "bat", "meaning": "baseball bat"}, 503)
+	f.request("POST", "/ai/image-prompt", object{"word": "bat", "meaning": "", "example": ""}, 400)
 }
 
 // These clients use http.DefaultTransport. Do not parallelize this test or
@@ -490,6 +492,18 @@ func (mock *contractProviders) RoundTrip(req *http.Request) (*http.Response, err
 			return nil, fmt.Errorf("incorrect Gemini credentials")
 		}
 		choices := `{"suggestions":[{"text":"dives","rationale":"Use the past tense."}],"excludedNote":"Dove is also valid."}`
+		body, err := io.ReadAll(req.Body)
+		if err != nil {
+			return nil, err
+		}
+		if bytes.Contains(body, []byte("short, concrete scene")) {
+			if req.URL.Path != "/v1beta/models/gemini-3.5-flash-lite:generateContent" ||
+				!bytes.Contains(body, []byte("baseball bat")) || bytes.Contains(body, []byte("image/png")) {
+				return nil, fmt.Errorf("image prompt must call the specified text model with sense data")
+			}
+			choices = `{"scene":"A wooden baseball bat beside a baseball."}`
+		}
+
 		data, err := json.Marshal(object{"candidates": []object{{"content": object{"parts": []object{{"text": choices}}}}}})
 		if err != nil {
 			return nil, err
@@ -572,12 +586,16 @@ func TestOpenAPIProviders(t *testing.T) {
 	if profile["geminiKeyConfigured"] != true || profile["geminiKeyHint"] == syntheticKey || profile["geminiApiKey"] != nil || profile["encryptedGeminiKey"] != nil {
 		t.Fatal("provider key configuration or redaction failed")
 	}
+	if scene := f.request("POST", "/ai/image-prompt", object{"word": "bat", "meaning": "baseball bat"}, 200); scene["providerUsed"] != "gemini_byok" || scene["scene"] != "A wooden baseball bat beside a baseball." {
+		t.Fatal("incorrect scene", scene)
+	}
+	geminiBefore := mock.geminiCalls
 	before := mock.workersCalls
-	if result := f.request("POST", "/ai/cloze-choices", cloze, 200); result["providerUsed"] != "gemini_byok" || mock.workersCalls != before+1 || mock.geminiCalls != 1 {
+	if result := f.request("POST", "/ai/cloze-choices", cloze, 200); result["providerUsed"] != "gemini_byok" || mock.workersCalls != before+1 || mock.geminiCalls != geminiBefore+1 {
 		t.Fatal("quota should fall back from Workers AI to configured Gemini once")
 	}
 	cloze["providerOverride"] = "workers_ai"
-	if result := f.request("POST", "/ai/cloze-choices", cloze, 429); result["code"] != "ai_quota" || mock.workersCalls != before+2 || mock.geminiCalls != 1 {
+	if result := f.request("POST", "/ai/cloze-choices", cloze, 429); result["code"] != "ai_quota" || mock.workersCalls != before+2 || mock.geminiCalls != geminiBefore+1 {
 		t.Fatal("explicit override silently switched provider")
 	}
 }

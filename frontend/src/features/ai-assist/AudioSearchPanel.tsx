@@ -262,7 +262,7 @@ export function AudioSearchPanel({ word, example, save, close }: SearchProps) {
       {a.active !== 'search' && !a.error && searched !== undefined && !list.length && (
         <p role="status">
           {import.meta.env.DEV && import.meta.env.VITE_DEMO_MODE === '1'
-            ? 'No audio found in demo. Try “bird” for a test tone, or record or upload a clip. Live search is off.'
+            ? 'No audio found. Demo only: try “bird” for a test tone, or record or upload a clip. Live search is off.'
             : 'No audio found. Try recording or uploading a clip.'}
         </p>
       )}

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Check, Search, Sparkles } from 'lucide-react'
 import './assist.css'
 import { api, mediaUrl, params } from '../../api/client'
@@ -6,6 +6,8 @@ import { Btn, Label, Modal, Problem, useAction } from '../../design-system'
 import { FilePicker, Range } from '../../design-system/controls'
 import { accept, upload } from '../../lib/upload'
 import type { Media } from '../../api/models'
+import { GeminiImageTools } from './GeminiImageTools'
+import { cropGeminiImage } from './geminiImage'
 type Photo = {
   externalId: string
   thumbUrl: string
@@ -25,12 +27,26 @@ export function ImageSearchPanel({ word, example, meaning, save, close, canChain
   const [q, type] = useState(word.trim() || meaning.trim() || example.trim()),
     [photos, set] = useState<Photo[]>([]),
     [selected, pick] = useState<Photo>(),
+    [file, setFile] = useState<File>(),
+    [localPreview, setLocalPreview] = useState(''),
     [page, next] = useState(0),
     [more, has] = useState(false),
     [zoom, scale] = useState(100),
     [x, moveX] = useState(50),
     [y, moveY] = useState(50),
     a = useAction()
+  useEffect(() => {
+    if (!file) {
+      setLocalPreview('')
+      return
+    }
+    const url = URL.createObjectURL(file)
+    setLocalPreview(url)
+    return () => URL.revokeObjectURL(url)
+  }, [file])
+  const local = Boolean(file && localPreview)
+  const preview = local ? localPreview : selected ? mediaUrl(selected.fullUrl) : ''
+  const thumb = local ? localPreview : selected ? mediaUrl(selected.thumbUrl) : ''
   const fraction = 100 / zoom,
     left = (x / 100) * (1 - fraction),
     top = (y / 100) * (1 - fraction)
@@ -38,6 +54,7 @@ export function ImageSearchPanel({ word, example, meaning, save, close, canChain
     type(value)
     set([])
     pick(undefined)
+    setFile(undefined)
     next(0)
     has(false)
     a.setError('')
@@ -52,21 +69,26 @@ export function ImageSearchPanel({ word, example, meaning, save, close, canChain
         )
         next(n)
         set([...(n > 1 ? photos : []), ...(data.results || [])])
-        if (n === 1) pick(data.results?.[0])
+        if (n === 1) {
+          pick(data.results?.[0])
+          setFile(undefined)
+        }
         has(data.hasMore)
       },
       n === 1 ? 'search' : 'more',
     )
   }
   function apply(chain = false) {
-    if (!selected) return
+    if (!selected && !file) return
     void a.run(
       async () => {
-        const m = await api<Media>('/media/search/images/import', 'POST', {
-          sourceUrl: selected.fullUrl,
-          filename: 'field-photo.jpg',
-          cropMeta: { x: left, y: top, width: fraction, height: fraction },
-        })
+        const m = file
+          ? await upload('image', await cropGeminiImage(file, left, top, fraction))
+          : await api<Media>('/media/search/images/import', 'POST', {
+              sourceUrl: selected!.fullUrl,
+              filename: 'field-photo.jpg',
+              cropMeta: { x: left, y: top, width: fraction, height: fraction },
+            })
         save(m, chain)
       },
       chain ? 'chain' : 'attach',
@@ -74,6 +96,7 @@ export function ImageSearchPanel({ word, example, meaning, save, close, canChain
   }
   function selectPhoto(photo: Photo) {
     pick(photo)
+    setFile(undefined)
     scale(100)
     moveX(50)
     moveY(50)
@@ -127,12 +150,12 @@ export function ImageSearchPanel({ word, example, meaning, save, close, canChain
             <div className="assist-placeholder" />
           </div>
         )}
-        {selected && (
+        {!!preview && (
           <div className="image-choice">
             <img
               className="selected-image"
-              src={mediaUrl(selected.fullUrl)}
-              alt={selected.photographer}
+              src={preview}
+              alt={local ? 'Imported Gemini image' : selected?.photographer || 'Selected image'}
             />
             <section className="paper crop-preview">
               <span className="eyebrow">Card front</span>
@@ -140,7 +163,7 @@ export function ImageSearchPanel({ word, example, meaning, save, close, canChain
                 <img
                   alt="Crop preview"
                   className="crop"
-                  src={mediaUrl(selected.thumbUrl)}
+                  src={thumb}
                   style={{ transform: 'scale(' + zoom / 100 + ')', transformOrigin: x + '% ' + y + '%' }}
                 />
               </div>
@@ -213,6 +236,19 @@ export function ImageSearchPanel({ word, example, meaning, save, close, canChain
           )}
         </div>
         <Problem error={a.error} />
+        <GeminiImageTools
+          word={word}
+          meaning={meaning}
+          example={example}
+          disabled={a.busy}
+          onImport={(f) => {
+            pick(undefined)
+            setFile(f)
+            scale(100)
+            moveX(50)
+            moveY(50)
+          }}
+        />
         <div className="row wrap assist-actions">
           <FilePicker
             action="Upload"
@@ -227,7 +263,7 @@ export function ImageSearchPanel({ word, example, meaning, save, close, canChain
             }}
           />
           <Btn
-            disabled={a.busy || !selected}
+            disabled={a.busy || !preview}
             pending={a.active === 'attach'}
             tone={canChain ? 'plain' : 'ink'}
             icon={Check}
@@ -237,7 +273,7 @@ export function ImageSearchPanel({ word, example, meaning, save, close, canChain
           </Btn>
           {canChain && (
             <Btn
-              disabled={a.busy || !selected}
+              disabled={a.busy || !preview}
               pending={a.active === 'chain'}
               onClick={() => apply(true)}
             >

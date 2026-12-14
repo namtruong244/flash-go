@@ -305,3 +305,31 @@
     width: calc((100% - 20px) / 3);
   }
 }
+
+.gemini-image-tools {
+  min-width: 0;
+  border: 1px solid #b6ccba;
+  border-radius: 12px;
+  padding: 10px 14px;
+}
+.gemini-image-tools > summary {
+  width: fit-content;
+  cursor: pointer;
+  font-weight: 700;
+}
+.gemini-image-tools > .stack {
+  margin-top: 12px;
+  gap: 12px;
+}
+.gemini-image-tools textarea,
+.gemini-image-tools input {
+  min-width: 0;
+  width: 100%;
+  background: var(--paper);
+}
+.gemini-image-tools p {
+  margin: 0;
+}
+.gemini-image-tools p:empty {
+  display: none;
+}

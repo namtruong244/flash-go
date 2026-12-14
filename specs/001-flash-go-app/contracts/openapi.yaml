@@ -1066,6 +1066,37 @@ paths:
                         rationale: { type: string }
                   excludedNote: { type: string }
 
+  /ai/image-prompt:
+    post:
+      tags: [AI Assist]
+      summary: Draft a flashcard image scene using the Gemini text model; does not generate an image
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [word]
+              anyOf:
+                - required: [meaning]
+                - required: [example]
+              properties:
+                word: { type: string, minLength: 1, maxLength: 160 }
+                meaning: { type: string, maxLength: 300 }
+                example: { type: string, maxLength: 500 }
+      responses:
+        '200':
+          description: Suggested scene to review and copy into Gemini web
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [scene, providerUsed]
+                properties:
+                  scene: { type: string, minLength: 1, maxLength: 700 }
+                  providerUsed: { type: string, enum: [gemini_byok, demo] }
+
   # --- Progress & Analytics ---
   /progress/summary:
     get:

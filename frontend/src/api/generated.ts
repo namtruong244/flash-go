@@ -2070,6 +2070,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/ai/image-prompt": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Draft a flashcard image scene using the Gemini text model; does not generate an image */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        word: string;
+                        meaning?: string;
+                        example?: string;
+                    } | unknown | unknown;
+                };
+            };
+            responses: {
+                /** @description Suggested scene to review and copy into Gemini web */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            scene: string;
+                            /** @enum {string} */
+                            providerUsed: "gemini_byok" | "demo";
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/progress/summary": {
         parameters: {
             query?: never;
