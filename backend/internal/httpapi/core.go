@@ -397,11 +397,21 @@ func detailDeck(c *call) (any, error) {
 	recent := []M{}
 	for _, n := range c.s.all("note") {
 		if str(n, "deckId") == did && str(n, "status") != "trashed" {
-			recent = append(recent, noteSummary(c, n))
+			recent = append(recent, n)
 		}
 	}
-	slices.SortStableFunc(recent, func(a, b M) int { return strings.Compare(str(b, "updatedAt"), str(a, "updatedAt")) })
-	res["recentlyEdited"] = recent[:min(len(recent), 3)]
+	slices.SortStableFunc(recent, func(a, b M) int {
+		return when(b, "updatedAt").Compare(when(a, "updatedAt"))
+	})
+	summaries := make([]M, 0, min(len(recent), 3))
+	for _, n := range recent[:min(len(recent), 3)] {
+		summary := noteSummary(c, n)
+		if url := noteImageURL(c, n); url != "" {
+			summary["thumbnailUrl"] = url
+		}
+		summaries = append(summaries, summary)
+	}
+	res["recentlyEdited"] = summaries
 	res["next7Days"] = scheduleBars(c, did, 7)
 	return res, nil
 }

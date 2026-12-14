@@ -99,11 +99,17 @@
 .deck-hero + .details .line + .line {
   margin-top: -12px;
 }
-.deck-hero + .details .line img {
-  width: 76px;
+.deck-hero + .details .line .recent-thumb {
+  width: 100%;
   height: 57px;
-  object-fit: cover;
+  object-fit: contain;
   border-radius: 8px;
+  background: var(--mint);
+}
+.deck-hero + .details .line .empty-thumb {
+  display: grid;
+  place-items: center;
+  color: var(--muted);
 }
 .deck-hero + .details h3,
 .deck-hero + .details strong,
@@ -323,13 +329,13 @@
     grid-template-columns: 56px minmax(0, 1fr) 18px;
     gap: 4px 12px;
   }
-  .deck-hero + .details .line img {
+  .deck-hero + .details .line .recent-thumb {
     grid-row: 1/3;
   }
   .deck-hero + .details .line .grow {
     grid-row: 2;
   }
-  .deck-hero + .details .line svg {
+  .deck-hero + .details .line > svg {
     grid-row: 1/3;
     grid-column: 3;
   }

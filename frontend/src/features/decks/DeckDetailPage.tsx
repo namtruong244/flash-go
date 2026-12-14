@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { Plus, SlidersHorizontal, Play, Ellipsis, Pencil, Upload, NotebookPen } from 'lucide-react'
-import { useApi } from '../../api/client'
+import { Plus, SlidersHorizontal, Play, Ellipsis, Pencil, Upload, NotebookPen, Image } from 'lucide-react'
+import { mediaUrl, useApi } from '../../api/client'
 import type { DeckDetail } from '../../api/models'
 import { Btn, Chart, Head, Loading, Problem, cover, art } from '../../design-system'
 import { useStudy, due } from '../study/StudyDashboard'
@@ -106,14 +106,23 @@ export function DeckDetailPage() {
               {!d.recentlyEdited?.length ? (
                 <p>No recent notes.</p>
               ) : (
-                d.recentlyEdited.map((n) => (
-                  <Link className="row line" to={'/notes/' + n.noteId} key={n.noteId}>
-                    <img alt="" src={cover(d)} />
-                    <strong>{n.primaryText}</strong>
-                    <div className="grow muted">{n.secondaryText}</div>
-                    <Pencil size={17} />
-                  </Link>
-                ))
+                d.recentlyEdited.map((n) => {
+                  const image = mediaUrl(n.thumbnailUrl)
+                  return (
+                    <Link className="row line" to={'/notes/' + n.noteId} key={n.noteId}>
+                      {image ? (
+                        <img className="recent-thumb" alt="" src={image} />
+                      ) : (
+                        <span className="recent-thumb empty-thumb" aria-hidden="true">
+                          <Image size={20} />
+                        </span>
+                      )}
+                      <strong>{n.primaryText || n.noteTypeName}</strong>
+                      <div className="grow muted">{n.secondaryText}</div>
+                      <Pencil size={17} />
+                    </Link>
+                  )
+                })
               )}
             </section>
             <section className="paper stack pad">

@@ -113,6 +113,23 @@ func primaryTexts(n M, nt M) (string, string) {
 	}
 	return out[0], out[1]
 }
+
+// Resolve the first finished image from a typed field of the current note.
+func noteImageURL(c *call, n M) string {
+	nt := c.s.get("noteType", str(n, "noteTypeId"))
+	fields := obj(n["fields"])
+	for _, field := range rows(nt["fields"]) {
+		if str(field, "type") != "image" {
+			continue
+		}
+		media := c.s.get("media", str(fields, str(field, "fieldId")))
+		if flag(media, "complete") && !flag(media, "gc") && str(media, "kind") == "image" && str(media, "publicUrl") != "" {
+			return str(media, "publicUrl")
+		}
+	}
+	return ""
+}
+
 func noteSummary(c *call, n M) M {
 	nt := c.s.get("noteType", str(n, "noteTypeId"))
 	a, b := primaryTexts(n, nt)
@@ -380,20 +397,10 @@ func listNotes(c *call) (any, error) {
 	if e != nil {
 		return nil, e
 	}
-	// Only resolve the current page, and only expose a finished image from a
-	// typed field. Looking at arbitrary field values could mistake text for IDs.
+	// Resolve media only for the rows sent to the client.
 	for _, summary := range p {
-		nt := c.s.get("noteType", str(summary, "noteTypeId"))
-		fields := obj(c.s.get("note", str(summary, "noteId"))["fields"])
-		for _, f := range rows(nt["fields"]) {
-			if str(f, "type") != "image" {
-				continue
-			}
-			m := c.s.get("media", str(fields, str(f, "fieldId")))
-			if str(m, "kind") == "image" && flag(m, "complete") && !flag(m, "gc") && str(m, "publicUrl") != "" {
-				summary["thumbnailUrl"] = str(m, "publicUrl")
-				break
-			}
+		if url := noteImageURL(c, c.s.get("note", str(summary, "noteId"))); url != "" {
+			summary["thumbnailUrl"] = url
 		}
 	}
 	return M{"notes": p, "totalMatching": len(nought), "nextCursor": next}, nil

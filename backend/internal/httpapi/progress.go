@@ -54,26 +54,11 @@ func reviewsFor(c *call, did string) []M {
 
 // Keep report metadata in read projections. Never write image URLs or mutable
 // card text back to the review event stored at grading time.
-func reportImage(c *call, n M) string {
-	nt := c.s.get("noteType", str(n, "noteTypeId"))
-	fields := obj(n["fields"])
-	for _, field := range rows(nt["fields"]) {
-		if str(field, "type") != "image" {
-			continue
-		}
-		media := c.s.get("media", str(fields, str(field, "fieldId")))
-		if flag(media, "complete") && !flag(media, "gc") && str(media, "kind") == "image" && str(media, "publicUrl") != "" {
-			return str(media, "publicUrl")
-		}
-	}
-	return ""
-}
-
 func describeCard(c *call, m, card M) {
 	n := c.s.get("note", str(card, "noteId"))
 	nt := c.s.get("noteType", str(card, "noteTypeId"))
 	m["primaryText"], m["secondaryText"] = primaryTexts(n, nt)
-	m["imageUrl"] = reportImage(c, n)
+	m["imageUrl"] = noteImageURL(c, n)
 	m["templateName"] = str(nt, "name")
 	for _, tpl := range rows(nt["templates"]) {
 		if str(tpl, "templateId") != str(card, "templateId") {
@@ -171,7 +156,7 @@ func reviewHistory(c *call) (any, error) {
 	list, next, e := page(rr, "reviewEventId", q.Get("cursor"), limit(c.r, 20, 50))
 	for i, r := range list {
 		list[i] = cp(r)
-		list[i]["imageUrl"] = reportImage(c, c.s.get("note", str(r, "noteId")))
+		list[i]["imageUrl"] = noteImageURL(c, c.s.get("note", str(r, "noteId")))
 	}
 	return M{"reviews": list, "total": len(rr), "nextCursor": next}, e
 }
@@ -314,7 +299,7 @@ func trashList(c *call) (any, error) {
 			if typ == "note" {
 				o["name"], _ = primaryTexts(m, c.s.get("noteType", str(m, "noteTypeId")))
 				o["cardCount"] = noteCounts[str(m, "noteId")]
-				o["imageUrl"] = reportImage(c, m)
+				o["imageUrl"] = noteImageURL(c, m)
 			} else {
 				o["cardCount"] = deckCounts[did]
 			}
