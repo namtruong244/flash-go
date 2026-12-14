@@ -54,8 +54,19 @@ for (const preference of ['no-preference', 'reduce'] as const) {
     }
     await page.goto('/')
     await check(page.locator('.study-panel'), 'fg-arrive')
+    const nav = page.getByRole('navigation')
+    const marker = (n: string) =>
+      nav
+        .getByRole('link', { name: n, exact: true })
+        .evaluate((el) => getComputedStyle(el, '::after').animationName)
+    expect(await marker('Study')).toBe(preference === 'reduce' ? 'none' : 'fg-nav-mark')
     await page.getByRole('navigation').getByRole('link', { name: 'Decks' }).click()
     await check(page.locator('.deck-card').first(), 'fg-lift')
+    expect(await marker('Decks')).toBe(preference === 'reduce' ? 'none' : 'fg-nav-mark')
+    await expect(page.locator('.deck-card').first()).toHaveCSS(
+      'animation-duration',
+      preference === 'reduce' ? '0s' : '0.28s',
+    )
     const create = page.getByRole('button', { name: 'Create deck', exact: true })
     await create.press('Enter')
     await check(page.getByRole('dialog'), 'fg-layer-in')
@@ -72,6 +83,7 @@ for (const preference of ['no-preference', 'reduce'] as const) {
 
 async function hoverProbe(page: Page, target: Locator) {
   await page.mouse.move(1, 1)
+  await target.scrollIntoViewIfNeeded()
   const before = await target.evaluate((el) => {
     const style = getComputedStyle(el)
     return {
@@ -340,8 +352,20 @@ test('repeat flips, duplicate grade and queued review while the first save waits
   try {
     await page.keyboard.press('Space')
     await expect(ratings).toHaveCount(4)
-    await expect(copy).toHaveAttribute('data-entrance', 'fg-lift')
-    await expect(copy).toHaveCSS('animation-duration', '0.08s')
+    await expect(copy).toHaveAttribute('data-entrance', 'fg-reveal')
+    await expect(copy).toHaveCSS('animation-duration', '0.25s')
+    const frame = await copy.evaluate((el) => {
+      const anim = el
+        .getAnimations()
+        .find((a) => 'animationName' in a && a.animationName === 'fg-reveal')
+      if (!anim || !anim.effect || !('getKeyframes' in anim.effect)) return null
+      return (anim.effect as KeyframeEffect).getKeyframes()[0]
+    })
+    expect(frame).toMatchObject({
+      opacity: '0.12',
+      translate: '0px 18px',
+    })
+    expect(frame && 'clipPath' in frame ? String(frame.clipPath) : '').toContain('22%')
     await expect(page.locator('.ratings')).toHaveAttribute('data-entrance', 'fg-arrive')
     // Two synthetic keydowns in a single event-loop turn exercise the
     // in-flight duplicate guard before React can commit the new card.

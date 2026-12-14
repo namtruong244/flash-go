@@ -99,10 +99,14 @@ test('UX: seeded Progress retains usable reports beside short and long charts', 
     for (const days of [7, 90]) {
       await page.getByLabel('Date range').selectOption(days + 'd')
       await expect(dashboard.locator('.chart > div')).toHaveCount(days)
-      const chart = (await dashboard.locator('.section-title').boundingBox())!
-      const panel = (await reports.boundingBox())!
-      expect(chart.x + chart.width).toBeLessThan(panel.x)
-      expect(Math.abs(chart.y - panel.y)).toBeLessThan(1)
+      // Both columns can be moving together during the entrance. Compare
+      // their geometry in the same rendering frame, not two protocol calls.
+      const { chart, panel } = await dashboard.evaluate((element) => ({
+        chart: element.querySelector('.section-title')!.getBoundingClientRect().toJSON(),
+        panel: element.querySelector('.reports')!.getBoundingClientRect().toJSON(),
+      }))
+      expect(chart.right).toBeLessThan(panel.left)
+      expect(Math.abs(chart.top - panel.top)).toBeLessThan(1)
       await expect(reports.getByRole('link').last()).toBeInViewport({ ratio: 0.95 })
       await fitsWidth(page)
     }

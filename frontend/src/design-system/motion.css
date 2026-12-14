@@ -3,47 +3,88 @@
 @media (prefers-reduced-motion: no-preference) {
   @keyframes fg-arrive {
     from {
-      opacity: 0.55;
+      opacity: 0.22;
+      translate: 0 16px;
     }
   }
 
   @keyframes fg-lift {
     from {
-      opacity: 0.55;
-      translate: 0 5px;
+      opacity: 0.12;
+      translate: 0 24px;
+      scale: 0.975;
     }
   }
 
   @keyframes fg-drop {
     from {
-      opacity: 0.55;
-      translate: 0 -4px;
+      opacity: 0.28;
+      translate: 0 -12px;
     }
+  }
+
+  @keyframes fg-reveal {
+    from {
+      opacity: 0.12;
+      translate: 0 18px;
+      clip-path: inset(0 0 22% 0);
+    }
+    to {
+      opacity: 1;
+      translate: 0 0;
+      clip-path: inset(0);
+    }
+  }
+
+  @keyframes fg-nav-mark {
+    from {
+      opacity: 0.34;
+      scale: 0.2 1;
+    }
+  }
+
+  /* Animate the selected mark, not the hit target or the nav layout. */
+  .nav nav > a {
+    position: relative;
+    border-bottom-color: transparent;
+  }
+
+  .nav nav > :is(.active, [aria-current='page'])::after {
+    content: '';
+    position: absolute;
+    inset-inline: 0;
+    bottom: -3px;
+    height: 3px;
+    background: var(--ink);
+    transform-origin: left;
+    animation: fg-nav-mark 240ms cubic-bezier(0.18, 0.75, 0.25, 1);
+    pointer-events: none;
   }
 
   /* Keep the layer opaque: text on the previous screen must never bleed
      through a dialog, menu or toast. Leave measured and docked panels still. */
   @keyframes fg-layer-in {
     from {
-      translate: 0 var(--fg-layer-offset, 5px);
+      translate: 0 var(--fg-layer-offset, 14px);
+      scale: 0.965;
     }
   }
 
   .profile .popover {
-    --fg-layer-offset: -4px;
+    --fg-layer-offset: -12px;
+    transform-origin: top right;
   }
 
   .profile .popover,
   .toast[role='status'],
   dialog.modal[open]:not(:has(> .fields-board, > .assist)) {
-    animation: fg-layer-in 140ms ease-out;
+    animation: fg-layer-in 240ms cubic-bezier(0.18, 0.75, 0.25, 1);
   }
 
   /* Keep headings, inputs, and the dialog's sortable fields in place. */
   main.account,
   #app-content
     > :where(
-      .page-head,
       .study-panel,
       .stats,
       .deck-hero,
@@ -57,39 +98,66 @@
       .session-report,
       .session-info
     ),
-  .progress-view > :where(.page-head, .progress-dashboard, section, article),
+  .progress-view > :where(.progress-dashboard, section, article),
   .settings > aside,
   .settings > [data-panel] > :where(form, .shortcut-list, .trash-list, .preset-columns, .preset-tools),
   .draft .audio-search,
   .studio .code-screen {
-    animation: fg-arrive 160ms ease-out;
+    animation: fg-arrive 280ms cubic-bezier(0.18, 0.75, 0.25, 1);
   }
 
   /* Bound the number of animated layers even for very large libraries. */
   .deck-grid > .deck-card:nth-child(-n + 6),
   .type-grid > .type-card:nth-child(-n + 6) > img,
   .two > .mini {
-    animation: fg-lift 160ms cubic-bezier(0.2, 0.75, 0.3, 1);
+    animation: fg-lift 280ms cubic-bezier(0.18, 0.75, 0.25, 1) backwards;
   }
 
-  dialog.modal[open]::backdrop,
+  .deck-grid > .deck-card:nth-child(2) {
+    animation-delay: 28ms;
+  }
+  .deck-grid > .deck-card:nth-child(3) {
+    animation-delay: 56ms;
+  }
+  .deck-grid > .deck-card:nth-child(n + 4) {
+    animation-delay: 84ms;
+  }
+
+  @keyframes fg-backdrop-in {
+    from {
+      opacity: 0;
+    }
+  }
+
+  dialog.modal[open]::backdrop {
+    animation: fg-backdrop-in 220ms ease-out;
+  }
+
+  /* Page actions remain at their final hit-test position while the body enters. */
+  #app-content .page-head {
+    animation: fg-backdrop-in 210ms ease-out;
+  }
+
   .error[role='alert'] {
-    animation: fg-arrive 140ms ease-out;
+    animation: fg-arrive 200ms ease-out;
   }
 
   /* A distinct name retriggers on each side change without remounting a card,
      hiding the illustration or moving the grading controls. */
-  .review.asking :is(.review-copy, .blocks, .shadow-preview, .cloze-plain, .cloze-has-choices) {
-    animation: fg-drop 80ms ease-out;
+  .review.asking :is(.review-copy, .shadow-preview:not(.review-copy *), .blocks:not(.review-copy *)) {
+    animation: fg-drop 170ms ease-out;
   }
 
-  .review.answered :is(.review-copy, .blocks, .shadow-preview, .cloze-plain, .cloze-has-choices) {
-    animation: fg-lift 80ms ease-out;
+  .review.answered :is(.review-copy, .shadow-preview:not(.review-copy *), .blocks:not(.review-copy *)) {
+    animation: fg-reveal 250ms cubic-bezier(0.18, 0.75, 0.25, 1);
   }
 
-  .review.asking :is(.typed-face, .kanji-face) .review-copy,
+  .review.asking :is(.typed-face, .kanji-face) .review-copy {
+    animation: fg-backdrop-in 180ms ease-out;
+  }
+
   .review.answered ~ .ratings {
-    animation: fg-arrive 80ms ease-out;
+    animation: fg-arrive 210ms ease-out;
   }
 
   .session-info .segments i {

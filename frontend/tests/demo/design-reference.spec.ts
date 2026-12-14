@@ -2,6 +2,23 @@ import { expect, test, type Locator } from '@playwright/test'
 
 async function geometry(el: Locator) {
   await expect(el).toBeVisible()
+  // Motion tests cover the transitions separately. Measure against Pencil
+  // after any finite entrance on this element or its containing surface.
+  await el.evaluate(async (node) => {
+    const entrances: Animation[] = []
+    for (
+      let current: Element | null = node;
+      current && current !== document.body;
+      current = current.parentElement
+    ) {
+      entrances.push(
+        ...current
+          .getAnimations()
+          .filter((animation) => Number.isFinite(animation.effect?.getComputedTiming().endTime)),
+      )
+    }
+    await Promise.allSettled(entrances.map((animation) => animation.finished))
+  })
   const box = await el.boundingBox()
   if (!box) throw Error('Expected visible design element')
   return box

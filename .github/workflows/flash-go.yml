@@ -204,6 +204,13 @@ jobs:
             tests/demo/anki-browser.spec.ts tests/demo/boot-loading.spec.ts \
             tests/demo/pending-actions.spec.ts tests/demo/skeleton.spec.ts tests/demo/long-layout.spec.ts \
             --browser="$PLAYWRIGHT_BROWSER"
+      - name: Check visible entrances and reduced motion
+        working-directory: frontend
+        env:
+          PLAYWRIGHT_BROWSER: ${{ matrix.browser }}
+        run: |
+          FLASH_GO_TEST_API="$RUNNER_TEMP/flash-go-cross-api" pnpm test:demo \
+            tests/demo/motion.spec.ts --grep 'mobile page and surface entrances' --browser="$PLAYWRIGHT_BROWSER"
 
   release-lambda:
     if: github.event_name == 'workflow_dispatch' && inputs.release && github.ref == 'refs/heads/main' && github.ref_protected

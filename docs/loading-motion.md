@@ -12,7 +12,7 @@ Giữ nguyên bố cục đã duyệt sau khi tải xong. Không đặt thời g
   tạm khóa để tránh gửi trùng nhưng không cùng quay. Với lỗi lưu, giữ bản nháp và
   bật lại nút. Khi tìm ảnh/audio, giữ kết quả cũ nếu đã có; skeleton dành cho lần
   chưa có dữ liệu hiển thị. Trạng thái rỗng và lỗi được phân biệt.
-- **Hiệu ứng:** Chuyển động ngắn khi màn, hộp thoại, menu hoặc thông báo xuất hiện; phần đáp án/điểm đánh giá hiện riêng mà không thay đổi thứ tự hay khóa phím.
+- **Hiệu ứng:** Màn đi lên 16 px trong 280 ms, gạch chân tab xuất hiện từ trái, bộ thẻ có nhịp vào nhẹ. Hộp thoại chuyển động 240 ms nhưng vẫn giữ nền đục. Đáp án mở trong 250 ms, điểm đánh giá hiện riêng; thao tác bàn phím và thứ tự thẻ không chờ hiệu ứng.
 - **Giảm chuyển động:** Khi hệ điều hành bật Reduce Motion, trình duyệt giữ nguyên
   phản hồi đang tải và trạng thái điều khiển, nhưng bỏ hiệu ứng quay hoặc chuyển động.
 - **Tua mẫu âm thanh:** API demo cục bộ trả byte range đúng chuẩn thay vì luôn gửi
