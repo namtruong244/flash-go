@@ -42,8 +42,8 @@ export default function NoteTypes() {
       </Head>
       <Problem error={types.error} retry={types.refetch} />
       {types.isPending ? (
-        <Loading />
-      ) : (
+        <Loading variant="types" />
+      ) : !types.data ? null : (
         <div className="paper table-wrap" role="region" aria-label="Note types" tabIndex={0}>
           <table>
             <thead>

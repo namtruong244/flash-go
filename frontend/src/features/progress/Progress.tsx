@@ -68,10 +68,11 @@ export default function Progress() {
   const selector = (
     <select
       aria-label="Deck"
+      disabled={decks.isPending}
       value={deckId}
       onChange={(e) => update(params({ deck: e.target.value, range }))}
     >
-      <option value="">All decks</option>
+      <option value="">{decks.isPending ? 'Loading decks…' : 'All decks'}</option>
       {list.map((d) => (
         <option key={d.deckId} value={d.deckId}>
           {d.name}
@@ -87,7 +88,7 @@ export default function Progress() {
   )
   return (
     <div className="progress-view">
-      <Problem error={decks.error} />
+      <Problem error={decks.error} retry={decks.refetch} />
       {section === 'history' ? (
         <ReviewHistory key={deckId} deckId={deckId} decks={list} label={label} range={range} />
       ) : section === 'timeline' ? (
@@ -151,7 +152,7 @@ function Dashboard({
         {children}
       </Head>
       <Problem error={summary.error} retry={summary.refetch} />
-      {summary.isLoading && <Loading />}
+      {summary.isPending && <Loading variant="progress" />}
       {data && (
         <div className="progress-dashboard">
           <section className="paper stats">
@@ -262,9 +263,9 @@ function ReviewHistory({ deckId, decks, label, range }: ReportProps & { range: s
       </Head>
       <section className="paper review-log" aria-label="Review log">
         <Problem error={q.error} retry={q.refetch} />
-        {q.isLoading ? (
-          <Loading />
-        ) : !rows.length ? (
+        {q.isPending ? (
+          <Loading variant="history" />
+        ) : !q.data ? null : !rows.length ? (
           <p>No reviews yet.</p>
         ) : (
           <>
@@ -373,7 +374,7 @@ function Upcoming({ deckId, decks, label }: ReportProps) {
         </span>
       </Head>
       <Problem error={q.error} retry={q.refetch} />
-      {q.isLoading && <Loading />}
+      {q.isPending && <Loading variant="upcoming" />}
       {q.data && (
         <>
           <section className="paper forecast">
@@ -426,14 +427,14 @@ function Difficult({ deckId, decks, label }: ReportProps) {
           pending={study.busy}
           disabled={!cards.length}
         >
-          Practice {cards.length} {cards.length === 1 ? 'card' : 'cards'}
+          {q.data ? 'Practice ' + cards.length + (cards.length === 1 ? ' card' : ' cards') : 'Practice'}
         </Btn>
       </Head>
-      <Problem error={study.error || q.error} />
+      <Problem error={study.error || q.error} retry={study.error ? undefined : q.refetch} />
       <section className="revisit-list">
-        {q.isLoading ? (
-          <Loading />
-        ) : !cards.length ? (
+        {q.isPending ? (
+          <Loading variant="difficult" />
+        ) : !q.data ? null : !cards.length ? (
           <p>No cards to revisit today.</p>
         ) : (
           cards.map((c) => (
@@ -543,7 +544,7 @@ function Timeline({ card, decks, back }: { card: string; decks: Deck[]; back: Re
         {d?.noteId && <EditNote id={d.noteId} />}
       </Head>
       <Problem error={q.error} retry={q.refetch} />
-      {q.isLoading && <Loading />}
+      {card && q.isPending && <Loading variant="timeline" />}
       {!card && (
         <p>
           Choose a card from <Link to="/progress/history">review history</Link>.

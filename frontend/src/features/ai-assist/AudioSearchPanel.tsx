@@ -254,7 +254,7 @@ export function AudioSearchPanel({ word, example, save, close }: SearchProps) {
           ))}
         </div>
       </div>
-      {a.active !== 'search' && searched !== undefined && !list.length && (
+      {a.active !== 'search' && !a.error && searched !== undefined && !list.length && (
         <p role="status">No audio found. Try recording or uploading a clip.</p>
       )}
       <div className="audio-results" aria-busy={a.active === 'search' || undefined}>

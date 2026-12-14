@@ -15,9 +15,77 @@
     <meta name="msapplication-TileColor" content="#EBF2EC" />
     <meta name="msapplication-TileImage" content="%BASE_URL%icons/mstile-150x150.png" />
     <title>Flash Go · Field Notes</title>
+    <style>
+      /* Critical, pre-React loading frame; removed with the first React paint. */
+      body:has(#flash-go-boot) {
+        margin: 0;
+        background: #e4ece4;
+      }
+      #flash-go-boot {
+        box-sizing: border-box;
+        width: min(90%, 1296px);
+        margin: 18px auto;
+        color: #182f29;
+        font:
+          600 16px/1.5 system-ui,
+          sans-serif;
+      }
+      #flash-go-boot header {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        height: 62px;
+        border-bottom: 1px solid #b4c3b6;
+        font-size: 24px;
+      }
+      #flash-go-boot img {
+        display: block;
+        flex: none;
+      }
+      #flash-go-boot p {
+        margin: 24px 0 12px;
+      }
+      #flash-go-boot .boot-sheet {
+        box-sizing: border-box;
+        border: 1px solid #c7d6c8;
+        border-radius: 18px;
+        padding: clamp(20px, 4vw, 44px);
+        min-height: min(44vh, 360px);
+        background: #fffef8;
+      }
+      #flash-go-boot .boot-sheet span {
+        display: block;
+        width: min(100%, 470px);
+        height: 24px;
+        border-radius: 8px;
+        background: #d6e3d6;
+        margin-bottom: 14px;
+      }
+      #flash-go-boot .boot-sheet span + span {
+        height: 15px;
+        width: min(72%, 300px);
+      }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <div id="flash-go-boot">
+        <header aria-hidden="true">
+          <img src="%BASE_URL%icons/flash-go-brand-126.png" width="42" height="42" alt="" />
+          Flash Go
+        </header>
+        <p role="status">Starting Flash Go…</p>
+        <div class="boot-sheet" aria-hidden="true"><span></span><span></span></div>
+      </div>
+    </div>
+    <noscript>
+      <style>
+        #flash-go-boot {
+          display: none;
+        }
+      </style>
+      <p>Enable JavaScript to use Flash Go.</p>
+    </noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

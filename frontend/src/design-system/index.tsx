@@ -86,13 +86,7 @@ export function Problem({ error, retry }: { error?: unknown; retry?: () => unkno
     </div>
   ) : null
 }
-export function Loading() {
-  return (
-    <p className="muted loading" role="status">
-      Loading…
-    </p>
-  )
-}
+export { Loading } from './Loading'
 export function Btn({
   children,
   icon: Icon = ArrowRight,

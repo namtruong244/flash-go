@@ -127,10 +127,11 @@ export default function NoteBrowser() {
             <Link to="/decks">Decks</Link> /
             <select
               aria-label="Filter by deck"
+              disabled={decks.isPending}
               value={deck}
               onChange={(e) => selectDeck(e.target.value)}
             >
-              <option value="">All decks</option>
+              <option value="">{decks.isPending ? 'Loading decks…' : 'All decks'}</option>
               {decks.data?.decks?.map((d) => (
                 <option key={d.deckId} value={d.deckId}>
                   {d.name}
@@ -160,8 +161,13 @@ export default function NoteBrowser() {
             />
             <Search />
           </div>
-          <select aria-label="Note type" value={type} onChange={(e) => choose(e.target.value)}>
-            <option value="">All types</option>
+          <select
+            aria-label="Note type"
+            disabled={types.isPending}
+            value={type}
+            onChange={(e) => choose(e.target.value)}
+          >
+            <option value="">{types.isPending ? 'Loading note types…' : 'All types'}</option>
             {types.data?.noteTypes?.map((t) => (
               <option key={t.noteTypeId} value={t.noteTypeId}>
                 {t.name}
@@ -180,10 +186,13 @@ export default function NoteBrowser() {
             <option value="next_review">Next review</option>
           </select>
         </div>
-        <Problem error={q.error || types.error || decks.error} retry={q.refetch} />
-        {q.isLoading ? (
-          <Loading />
-        ) : (
+        <Problem
+          error={q.error || types.error || decks.error}
+          retry={q.error ? q.refetch : types.error ? types.refetch : decks.refetch}
+        />
+        {q.isPending ? (
+          <Loading variant="notes" />
+        ) : !q.data ? null : (
           <div className="note-records">
             {selected.length > 0 && (
               <div className="row wrap line">
@@ -309,9 +318,11 @@ export default function NoteBrowser() {
         )}
         <div className="row wrap note-pagination">
           <span className="grow muted" role="status">
-            {total === 1
-              ? '1 matching note'
-              : (total ? offset + 1 + '–' + (offset + notes.length) + ' of ' : '') + total + ' notes'}
+            {!q.data
+              ? null
+              : total === 1
+                ? '1 matching note'
+                : (total ? offset + 1 + '–' + (offset + notes.length) + ' of ' : '') + total + ' notes'}
           </span>
           <Btn
             tone="plain"
@@ -347,9 +358,9 @@ export default function NoteBrowser() {
             if (search.has('cards')) nav('/notes' + params({ deck }), { replace: true })
           }}
         >
-          <Problem error={detail.error} />
-          {detail.isLoading ? (
-            <Loading />
+          <Problem error={detail.error} retry={detail.refetch} />
+          {detail.isPending ? (
+            <Loading variant="linked" />
           ) : (
             detail.data?.cards?.map((card, i) => (
               <div key={card.cardId} className="row spread line">

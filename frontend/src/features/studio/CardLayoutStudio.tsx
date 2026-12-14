@@ -15,7 +15,14 @@ export default function CardLayoutStudio() {
     types = useTypes(),
     t = types.data?.noteTypes?.find((t) => t.noteTypeId === id)
   if (!t)
-    return types.isLoading ? <Loading /> : <Problem error={types.error || 'Note type not found.'} />
+    return types.isPending ? (
+      <Loading />
+    ) : (
+      <Problem
+        error={types.error || 'Note type not found.'}
+        retry={types.error ? types.refetch : undefined}
+      />
+    )
   return (
     <>
       <Head title={t.name} label={<Link to="/note-types">← Note types</Link>}>

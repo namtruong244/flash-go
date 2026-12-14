@@ -99,5 +99,26 @@ test('RmBdC: compact audio previews play and seek by keyboard without submitting
   await seek.press('Home')
   await expect.poll(() => audio.evaluate((node) => (node as HTMLAudioElement).currentTime)).toBe(0)
   await expect(page).toHaveURL(/\/notes\/new/)
-  await expect(form.getByRole('alert')).toHaveCount(0)
+  await expect(form.getByRole('alert')).toHaveText([])
+})
+
+test('compact audio stays quiet during a failed preload and reports explicit playback failure', async ({
+  page,
+}) => {
+  await page.goto('/notes/new?type=basic')
+  const form = page.locator('#note')
+  await form.getByLabel('Front *', { exact: true }).fill('perch')
+  await page.route('**/v1/demo/media/*', (route) =>
+    route.request().method() === 'GET' ? route.fulfill({ status: 404 }) : route.continue(),
+  )
+  await form.getByRole('button', { name: 'Find audio' }).click()
+  const finder = page.getByRole('region', { name: 'Find audio' })
+  await finder.getByRole('button', { name: 'Search', exact: true }).click()
+  await finder.getByRole('button', { name: /^Use .*audio$/ }).click()
+  await expect(finder).toHaveCount(0)
+  const audio = form.locator('audio')
+  await expect.poll(() => audio.evaluate((node) => Boolean((node as HTMLAudioElement).error))).toBe(true)
+  await expect(form.getByRole('alert')).toHaveText([])
+  await form.getByRole('button', { name: 'Play audio' }).click()
+  await expect(form.getByRole('alert')).toHaveText('This preview is unavailable.')
 })

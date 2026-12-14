@@ -46,6 +46,7 @@ export default function ReviewRunner() {
     [key],
   )
   if (q.error) return <Problem error={q.error} retry={q.refetch} />
+  if (!q.data && sync.count) return <p role="status">Waiting for saved ratings to sync…</p>
   if (!q.data) return <Loading />
   return <Run key={q.data.sessionId} initial={q.data} />
 }

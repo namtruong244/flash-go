@@ -10,6 +10,7 @@ import { DeckDetailPage } from '../features/decks/DeckDetailPage'
 import { useUser } from './AuthProvider'
 import { discardConflictingReview, useOutbox, retryReviews } from '../lib/reviewQueue'
 import { useReminder } from '../lib/reminder'
+import '../design-system/motion.css'
 
 const ReviewRunner = lazy(() => import('../features/study/ReviewRunner'))
 const Notes = lazy(() => import('../features/notes/NoteBrowserPage'))

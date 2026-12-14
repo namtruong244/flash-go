@@ -51,7 +51,12 @@ export default function NoteEditorPage() {
         (note.data?.noteTypeId || preserved || params.get('type') || deck?.defaultNoteTypeId),
     ) || types.data?.noteTypes?.[0]
   if (note.error || types.error || decks.error)
-    return <Problem error={note.error || types.error || decks.error} />
+    return (
+      <Problem
+        error={note.error || types.error || decks.error}
+        retry={note.error ? note.refetch : types.error ? types.refetch : decks.refetch}
+      />
+    )
   if (!types.data || !decks.data || (loading && !note.data)) return <Loading />
   if (!deck)
     return (

@@ -66,3 +66,8 @@ icon or the web manifest's regular and maskable images. The manifest paths are r
 so the same assets can be served from a subdirectory. This repo has no native Xcode or
 Android app target, so native launcher/store assets are not bundled into the web app.
 The old logo in `design/` remains unchanged as part of the original Pencil reference.
+
+### Web app feedback
+
+See [loading, skeletons and motion](docs/loading-motion.md) for the first-paint,
+slow-request and reduced-motion checks.

@@ -135,10 +135,16 @@ function Player({ src, compact, autoPlay, onPlaying, playButton, title, label, i
           play(false)
           onPlaying?.(false)
         }}
-        onError={() => {
+        onError={(e) => {
+          const media = e.currentTarget
           play(false)
           onPlaying?.(false)
-          error('This preview is unavailable.')
+          // Compact players can receive background media errors after a
+          // completed clip is rewound or metadata is refreshed. Keep the
+          // draft quiet while idle; an explicit Play still reports failure
+          // from the rejected play() promise.
+          if (media.error?.code !== 1 && (!compact || (!media.paused && !media.ended)))
+            error('This preview is unavailable.')
         }}
       />
       <div className={compact ? 'row' : 'audio-transport'}>

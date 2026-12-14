@@ -23,6 +23,53 @@ async function ready(page: Page) {
   })
   await page.evaluate(() => document.fonts.ready)
 }
+// Real animation events, even when the entrance ends before the next
+// Playwright round trip. Ignore backdrop animation on the dialog itself.
+async function recordEntrances(page: Page) {
+  await page.addInitScript(() => {
+    document.addEventListener('animationstart', (event) => {
+      if (!event.pseudoElement && event.target instanceof HTMLElement) {
+        event.target.dataset.entrance = event.animationName
+        if (event.animationName === 'fg-layer-in')
+          event.target.dataset.openingOpacity = getComputedStyle(event.target).opacity
+      }
+    })
+  })
+}
+
+for (const preference of ['no-preference', 'reduce'] as const) {
+  test('mobile page and surface entrances restore keyboard focus: ' + preference, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.emulateMedia({ reducedMotion: preference })
+    await recordEntrances(page)
+    const check = async (element: Locator, name: string) => {
+      await expect(element).toBeVisible()
+      if (preference === 'reduce') {
+        await expect(element).toHaveCSS('animation-name', 'none')
+        await expect(element).not.toHaveAttribute('data-entrance')
+      } else {
+        await expect(element).toHaveAttribute('data-entrance', name)
+        if (name === 'fg-layer-in') await expect(element).toHaveAttribute('data-opening-opacity', '1')
+      }
+    }
+    await page.goto('/')
+    await check(page.locator('.study-panel'), 'fg-arrive')
+    await page.getByRole('navigation').getByRole('link', { name: 'Decks' }).click()
+    await check(page.locator('.deck-card').first(), 'fg-lift')
+    const create = page.getByRole('button', { name: 'Create deck', exact: true })
+    await create.press('Enter')
+    await check(page.getByRole('dialog'), 'fg-layer-in')
+    await page.keyboard.press('Escape')
+    await expect(create).toBeFocused()
+    const profile = page.getByRole('button', { name: 'Profile menu' })
+    await profile.press('Enter')
+    await check(page.locator('.profile .popover'), 'fg-layer-in')
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
+    await page.keyboard.press('Escape')
+    await expect(profile).toBeFocused()
+  })
+}
+
 async function hoverProbe(page: Page, target: Locator) {
   await page.mouse.move(1, 1)
   const before = await target.evaluate((el) => {
@@ -225,7 +272,11 @@ async function createMotionSession(page: Page) {
 test('repeat flips, duplicate grade and queued review while the first save waits', async ({ page }) => {
   const errors: string[] = []
   page.on('pageerror', (err) => errors.push(err.message))
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await recordEntrances(page)
   const cards = await createMotionSession(page)
+  const copy = page.locator('.review-copy')
+  await expect(copy).toHaveAttribute('data-entrance', 'fg-drop')
   const answer = page.getByRole('button', { name: 'Show answer', exact: true })
   const ratings = page.locator('.ratings button')
   const initial = await page.locator('.review h1').innerText()
@@ -267,6 +318,15 @@ test('repeat flips, duplicate grade and queued review while the first save waits
   await expect(answer).toBeVisible()
   await expect(page.locator('.review h1')).toHaveText(initial)
   await expect(page.getByText('0 of 4 reviewed')).toBeVisible()
+  // Changing the system preference mid-session must suppress all card
+  // motion immediately without resetting the cursor or blocking Space.
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.keyboard.press('Space')
+  await expect(copy).toHaveCSS('animation-name', 'none')
+  await expect(page.locator('.ratings')).toHaveCSS('animation-name', 'none')
+  await page.keyboard.press('Space')
+  await expect(answer).toBeVisible()
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
   const submissions: { cardId: string; reviewEventId: string }[] = []
   let release!: () => void
   const blocked = new Promise<void>((resolve) => {
@@ -280,6 +340,9 @@ test('repeat flips, duplicate grade and queued review while the first save waits
   try {
     await page.keyboard.press('Space')
     await expect(ratings).toHaveCount(4)
+    await expect(copy).toHaveAttribute('data-entrance', 'fg-lift')
+    await expect(copy).toHaveCSS('animation-duration', '0.08s')
+    await expect(page.locator('.ratings')).toHaveAttribute('data-entrance', 'fg-arrive')
     // Two synthetic keydowns in a single event-loop turn exercise the
     // in-flight duplicate guard before React can commit the new card.
     await page.evaluate(() => {

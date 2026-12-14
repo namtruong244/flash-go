@@ -175,14 +175,15 @@ jobs:
           pnpm install --frozen-lockfile
           pnpm exec playwright install --with-deps "$PLAYWRIGHT_BROWSER"
           FLASH_GO_TEST_API="$RUNNER_TEMP/flash-go-cross-api" pnpm exec playwright test tests/e2e/flashgo.spec.ts --browser="$PLAYWRIGHT_BROWSER"
-      - name: Check the demo, keyboard controls and same-session relearning
+      - name: Check loading states, keyboard controls and same-session relearning
         working-directory: frontend
         env:
           PLAYWRIGHT_BROWSER: ${{ matrix.browser }}
         run: |
           FLASH_GO_TEST_API="$RUNNER_TEMP/flash-go-cross-api" pnpm test:demo \
             tests/demo/smoke.spec.ts tests/demo/controls.spec.ts tests/demo/business.spec.ts \
-            tests/demo/anki-browser.spec.ts \
+            tests/demo/anki-browser.spec.ts tests/demo/boot-loading.spec.ts \
+            tests/demo/pending-actions.spec.ts tests/demo/skeleton.spec.ts \
             --browser="$PLAYWRIGHT_BROWSER"
 
   release-lambda:

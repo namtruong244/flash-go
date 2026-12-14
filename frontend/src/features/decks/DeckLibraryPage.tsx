@@ -52,11 +52,15 @@ export function DeckForm({ deck, onClose }: { deck?: Deck; onClose: () => void }
     presets.data?.presets?.find((p) => p.isDefault)?.presetId ||
     presets.data?.presets?.[0]?.presetId ||
     ''
-  const noteTypeOptions = types.data?.noteTypes?.map((t) => (
-    <option key={t.noteTypeId} value={t.noteTypeId}>
-      {t.name}
-    </option>
-  ))
+  const noteTypeOptions = types.isPending ? (
+    <option value="">Loading note types…</option>
+  ) : (
+    types.data?.noteTypes?.map((t) => (
+      <option key={t.noteTypeId} value={t.noteTypeId}>
+        {t.name}
+      </option>
+    ))
+  )
   return (
     <Modal title={deck ? 'Deck options' : 'Create deck'} onClose={onClose}>
       <form
@@ -97,7 +101,11 @@ export function DeckForm({ deck, onClose }: { deck?: Deck; onClose: () => void }
               />
             </Label>
             <Label label="Default note type">
-              <select value={defaultType} onChange={(e) => setType(e.target.value)}>
+              <select
+                disabled={types.isPending}
+                value={defaultType}
+                onChange={(e) => setType(e.target.value)}
+              >
                 {noteTypeOptions}
               </select>
             </Label>
@@ -106,9 +114,11 @@ export function DeckForm({ deck, onClose }: { deck?: Deck; onClose: () => void }
         <Label label="Scheduling preset">
           <select
             aria-label="Scheduling preset"
+            disabled={presets.isPending}
             value={defaultPreset}
             onChange={(e) => setPreset(e.target.value)}
           >
+            {presets.isPending && <option value="">Loading presets…</option>}
             {presets.data?.presets?.map((p) => (
               <option value={p.presetId} key={p.presetId}>
                 {p.name} · {Math.round(p.desiredRetention * 100)}% retention
@@ -132,6 +142,7 @@ export function DeckForm({ deck, onClose }: { deck?: Deck; onClose: () => void }
               <strong>Default note type</strong>
               <select
                 aria-label="Default note type"
+                disabled={types.isPending}
                 value={defaultType}
                 onChange={(e) => setType(e.target.value)}
               >
@@ -141,7 +152,10 @@ export function DeckForm({ deck, onClose }: { deck?: Deck; onClose: () => void }
             </label>
           </>
         )}
-        <Problem error={a.error || types.error || presets.error} />
+        <Problem
+          error={a.error || types.error || presets.error}
+          retry={a.error ? undefined : types.error ? types.refetch : presets.refetch}
+        />
         <div className="dialog-actions row wrap">
           {!deck && (
             <Btn tone="plain" icon={null} onClick={onClose}>
@@ -157,8 +171,8 @@ export function DeckForm({ deck, onClose }: { deck?: Deck; onClose: () => void }
               !name.trim() ||
               !defaultType ||
               !defaultPreset ||
-              types.isLoading ||
-              presets.isLoading
+              types.isPending ||
+              presets.isPending
             }
           >
             {deck ? 'Done' : 'Create deck'}
@@ -275,10 +289,10 @@ function Archived({ onClose }: { onClose: () => void }) {
     <Modal title="Archived decks" onClose={onClose}>
       <div className="stack deck-dialog deck-archive">
         <p>Archived decks are excluded from your study queue.</p>
-        <Problem error={a.error || q.error} />
+        <Problem error={a.error || q.error} retry={a.error ? undefined : q.refetch} />
         {q.isPending ? (
-          <Loading />
-        ) : !current ? (
+          <Loading variant="archive" />
+        ) : !q.data ? null : !current ? (
           <p>No archived decks.</p>
         ) : (
           <>

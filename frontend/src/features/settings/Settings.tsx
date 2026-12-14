@@ -85,9 +85,9 @@ function Trash() {
   return (
     <>
       <p>Deleted items stay here for 30 days. Restore a note to recover its cards and history.</p>
-      <Problem error={a.error || q.error} />
+      <Problem error={a.error || q.error} retry={a.error ? undefined : q.refetch} />
       {q.isPending ? (
-        <Loading />
+        <Loading variant="trash" />
       ) : !q.data?.items?.length ? (
         !q.error && <h3>Trash is empty.</h3>
       ) : (
@@ -163,8 +163,10 @@ function Scheduling() {
   const deck = decks.data?.decks.find((d) => d.deckId === deckId) || decks.data?.decks[0]
   const active =
     q.data?.presets?.find((p) => p.presetId === (selected || deck?.fsrsPresetId)) || q.data?.presets?.[0]
-  if (q.error || decks.error) return <Problem error={q.error || decks.error} />
-  if (!active || !decks.data) return <Loading />
+  if (q.error || decks.error)
+    return <Problem error={q.error || decks.error} retry={q.error ? q.refetch : decks.refetch} />
+  if (q.isPending || decks.isPending) return <Loading variant="scheduling" />
+  if (!active) return <Problem error="No scheduling presets available." retry={q.refetch} />
   return (
     <>
       <div className="row spread wrap preset-tools">

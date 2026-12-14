@@ -123,7 +123,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
     return () => window.removeEventListener('session-expired', expire)
   }, [])
-  if (loading || (active && user.isLoading)) return <Loading />
+  if (loading || (active && user.isPending)) return <Loading boot />
   if (!active && demo)
     return (
       <>

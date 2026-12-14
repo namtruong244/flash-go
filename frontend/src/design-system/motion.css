@@ -1,0 +1,106 @@
+/* Animate the surfaces React mounts, not a keyed router or a snapshot of the
+   previous screen. Navigation, focus and keyboard shortcuts never wait for CSS. */
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes fg-arrive {
+    from {
+      opacity: 0.55;
+    }
+  }
+
+  @keyframes fg-lift {
+    from {
+      opacity: 0.55;
+      translate: 0 5px;
+    }
+  }
+
+  @keyframes fg-drop {
+    from {
+      opacity: 0.55;
+      translate: 0 -4px;
+    }
+  }
+
+  /* Keep the layer opaque: text on the previous screen must never bleed
+     through a dialog, menu or toast. Leave measured and docked panels still. */
+  @keyframes fg-layer-in {
+    from {
+      translate: 0 var(--fg-layer-offset, 5px);
+    }
+  }
+
+  .profile .popover {
+    --fg-layer-offset: -4px;
+  }
+
+  .profile .popover,
+  .toast[role='status'],
+  dialog.modal[open]:not(:has(> .fields-board, > .assist)) {
+    animation: fg-layer-in 140ms ease-out;
+  }
+
+  /* Keep headings, inputs, and the dialog's sortable fields in place. */
+  main.account,
+  #app-content
+    > :where(
+      .page-head,
+      .study-panel,
+      .stats,
+      .deck-hero,
+      .details,
+      .tools,
+      .note-browser,
+      .type-chooser,
+      .type-library,
+      .draft,
+      .studio,
+      .session-report,
+      .session-info
+    ),
+  .progress-view > :where(.page-head, .progress-dashboard, section, article),
+  .settings > aside,
+  .settings > [data-panel] > :where(form, .shortcut-list, .trash-list, .preset-columns, .preset-tools),
+  .draft .audio-search,
+  .studio .code-screen {
+    animation: fg-arrive 160ms ease-out;
+  }
+
+  /* Bound the number of animated layers even for very large libraries. */
+  .deck-grid > .deck-card:nth-child(-n + 6),
+  .type-grid > .type-card:nth-child(-n + 6) > img,
+  .two > .mini {
+    animation: fg-lift 160ms cubic-bezier(0.2, 0.75, 0.3, 1);
+  }
+
+  dialog.modal[open]::backdrop,
+  .error[role='alert'] {
+    animation: fg-arrive 140ms ease-out;
+  }
+
+  /* A distinct name retriggers on each side change without remounting a card,
+     hiding the illustration or moving the grading controls. */
+  .review.asking :is(.review-copy, .blocks, .shadow-preview, .cloze-plain, .cloze-has-choices) {
+    animation: fg-drop 80ms ease-out;
+  }
+
+  .review.answered :is(.review-copy, .blocks, .shadow-preview, .cloze-plain, .cloze-has-choices) {
+    animation: fg-lift 80ms ease-out;
+  }
+
+  .review.asking :is(.typed-face, .kanji-face) .review-copy,
+  .review.answered ~ .ratings {
+    animation: fg-arrive 80ms ease-out;
+  }
+
+  .session-info .segments i {
+    transition: background-color 80ms ease-out;
+  }
+
+  :is(.btn, .tools a) > .lucide-arrow-right {
+    transition: translate 140ms ease-out;
+  }
+
+  :is(.btn, .tools a):is(:hover, :focus-visible):not(:disabled) > .lucide-arrow-right {
+    translate: 3px 0;
+  }
+}
