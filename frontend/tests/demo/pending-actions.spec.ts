@@ -84,12 +84,12 @@ test('media search uses placeholders only while pending and respects reduced mot
     await expect(search.locator('.action-spinner')).toHaveCSS('animation-name', 'none')
     await expect(placeholder).toBeVisible()
     await expect(pane.getByText('Searching for audio…')).toHaveCount(1)
-    await expect(pane.getByText('No audio found.', { exact: false })).toHaveCount(0)
+    await expect(pane.getByText(/No audio found for this exact text/)).toHaveCount(0)
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
   } finally {
     delay.release()
   }
   await expect(placeholder).toHaveCount(0)
-  await expect(pane.getByText('No audio found.', { exact: false })).toBeVisible()
+  await expect(pane.getByText(/No audio found for this exact text/)).toBeVisible()
   await expect(search).toBeEnabled()
 })

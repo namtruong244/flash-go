@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type APIRequestContext, type Locator } from '@playwright/test'
 
 test('YLabx, nAag3: theme form controls and retain keyboard input and form validation', async ({
   page,
@@ -75,8 +75,23 @@ test('yRwrN, g5Cavf: row selection, keyboard file chooser and replacement', asyn
   await expect(modal.getByRole('button', { name: 'Map columns' })).toBeEnabled()
 })
 
+// Exercise the real upload and attached player without treating the test tone
+// as a pronunciation result in the user-facing search.
+async function attachAudioFixture(request: APIRequestContext, finder: Locator) {
+  const fixture = await request.get('/v1/demo/audio', { headers: { Authorization: 'Bearer dev' } })
+  expect(fixture.ok()).toBe(true)
+  await finder.getByLabel('Or upload audio', { exact: true }).setInputFiles({
+    name: 'player-fixture.wav',
+    mimeType: 'audio/wav',
+    buffer: await fixture.body(),
+  })
+  await finder.getByRole('button', { name: 'Use audio', exact: true }).click()
+  await expect(finder).toHaveCount(0)
+}
+
 test('RmBdC: compact audio previews play and seek by keyboard without submitting a note', async ({
   page,
+  request,
 }) => {
   // Record browser state on a failed assertion without altering player behavior.
   const network: string[] = []
@@ -141,9 +156,7 @@ test('RmBdC: compact audio previews play and seek by keyboard without submitting
   await form.getByLabel('Front *', { exact: true }).fill('bird')
   await form.getByRole('button', { name: 'Find audio' }).click()
   const dialog = page.getByRole('region', { name: 'Find audio' })
-  await dialog.getByRole('button', { name: 'Search', exact: true }).click()
-  await expect(dialog.getByRole('button', { name: 'Loop' })).toBeVisible()
-  await dialog.getByRole('button', { name: /^Use .*audio$/ }).click()
+  await attachAudioFixture(request, dialog)
   const audio = form.locator('audio')
   await expect(audio).toHaveCount(1)
   await expect(audio).toHaveJSProperty('controls', false)
@@ -175,6 +188,7 @@ test('RmBdC: compact audio previews play and seek by keyboard without submitting
 
 test('compact audio stays quiet during a failed preload and reports explicit playback failure', async ({
   page,
+  request,
 }) => {
   await page.goto('/notes/new?type=basic')
   const form = page.locator('#note')
@@ -184,9 +198,7 @@ test('compact audio stays quiet during a failed preload and reports explicit pla
   )
   await form.getByRole('button', { name: 'Find audio' }).click()
   const finder = page.getByRole('region', { name: 'Find audio' })
-  await finder.getByRole('button', { name: 'Search', exact: true }).click()
-  await finder.getByRole('button', { name: /^Use .*audio$/ }).click()
-  await expect(finder).toHaveCount(0)
+  await attachAudioFixture(request, finder)
   const audio = form.locator('audio')
   await expect.poll(() => audio.evaluate((node) => Boolean((node as HTMLAudioElement).error))).toBe(true)
   await expect(form.getByRole('alert')).toHaveText([])
