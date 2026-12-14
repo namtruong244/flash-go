@@ -24,9 +24,10 @@ import (
 
 var (
 	ErrInvalid        = errors.New("invalid search, source or crop")
+	errDictionaryMiss = errors.New("no dictionary entry")
 	ErrUnavailable    = errors.New("media provider unavailable; upload a file instead")
 	photoPath         = regexp.MustCompile(`^/photos/[0-9]+/[A-Za-z0-9_-]+\.(jpg|jpeg|png)$`)
-	pronunciationPath = regexp.MustCompile(`^/media/pronunciations/en/[A-Za-z0-9_'-]+\.mp3$`)
+	pronunciationPath = regexp.MustCompile(`^/media/pronunciations/en/[A-Za-z0-9_'-]+( [A-Za-z0-9_'-]+)*\.mp3$`)
 	dictionaryPath    = regexp.MustCompile(`^/dictionary/static/sounds/([a-z0-9_-]+/)*[a-zA-Z0-9_-]+\.mp3$`)
 	cfAccount         = regexp.MustCompile(`^[a-zA-Z0-9_-]{1,64}$`)
 )
@@ -58,6 +59,10 @@ func (d Discovery) request(ctx context.Context, endpoint, method, token, body st
 		return nil, "", ErrUnavailable
 	}
 	defer res.Body.Close()
+	if res.StatusCode == http.StatusNotFound && req.URL.Host == "api.dictionaryapi.dev" &&
+		strings.HasPrefix(req.URL.Path, "/api/v2/entries/en/") {
+		return nil, "", errDictionaryMiss
+	}
 	if res.StatusCode != http.StatusOK || res.ContentLength > limit {
 		return nil, "", ErrUnavailable
 	}
@@ -81,7 +86,7 @@ func allowed(kind, raw string) bool {
 	case "image":
 		return u.Host == "images.pexels.com" && photoPath.MatchString(u.Path)
 	case "audio":
-		return (u.Host == "api.dictionaryapi.dev" && pronunciationPath.MatchString(u.Path)) ||
+		return (u.Host == "api.dictionaryapi.dev" && u.RawQuery == "" && pronunciationPath.MatchString(u.Path)) ||
 			(u.Host == "ssl.gstatic.com" && dictionaryPath.MatchString(u.Path))
 	}
 	return false
@@ -135,7 +140,7 @@ func (d Discovery) Images(ctx context.Context, q string, page int) (map[string]a
 const ttsPrefix = "data:audio/mpeg;base64,"
 
 func (d Discovery) Audio(ctx context.Context, q, lang, scope string) (map[string]any, error) {
-	q = strings.TrimSpace(q)
+	q = strings.Join(strings.Fields(q), " ")
 	if lang == "" {
 		lang = "en"
 	}
@@ -146,12 +151,14 @@ func (d Discovery) Audio(ctx context.Context, q, lang, scope string) (map[string
 		return nil, ErrInvalid
 	}
 	results := []map[string]any{}
+	dictionaryAnswered := false
 	if lang == "en" && scope == "word" {
 		if strings.ContainsAny(q, "/\\") || q == "." || q == ".." {
 			return nil, ErrInvalid
 		}
 		endpoint := "https://api.dictionaryapi.dev/api/v2/entries/en/" + url.PathEscape(strings.ToLower(q))
 		data, _, err := d.request(ctx, endpoint, "GET", "", "", 1<<20)
+		dictionaryAnswered = errors.Is(err, errDictionaryMiss)
 		var entries []struct {
 			Word      string
 			Phonetic  string
@@ -162,6 +169,7 @@ func (d Discovery) Audio(ctx context.Context, q, lang, scope string) (map[string
 			}
 		}
 		if err == nil && json.Unmarshal(data, &entries) == nil {
+			dictionaryAnswered = true
 			used := map[string]bool{}
 			for _, entry := range entries {
 				if !strings.EqualFold(strings.TrimSpace(entry.Word), q) {
@@ -200,22 +208,19 @@ func (d Discovery) Audio(ctx context.Context, q, lang, scope string) (map[string
 		}
 	}
 	if len(results) == 0 {
-		if !d.EnableTTS || d.WorkersToken == "" || !cfAccount.MatchString(d.AccountID) {
+		if lang != "en" || !d.EnableTTS || d.WorkersToken == "" || !cfAccount.MatchString(d.AccountID) {
+			if dictionaryAnswered {
+				return map[string]any{"results": results}, nil
+			}
 			return nil, ErrUnavailable
 		}
-		accent := "us"
-		speechLang := "en"
-		if lang == "ja" {
-			accent = "jp"
-			speechLang = "jp"
-		}
-		body, _ := json.Marshal(map[string]string{"prompt": q, "lang": speechLang})
-		endpoint := "https://api.cloudflare.com/client/v4/accounts/" + d.AccountID + "/ai/run/@cf/myshell-ai/melotts"
+		body, _ := json.Marshal(map[string]string{"text": q, "encoding": "mp3", "container": "none"})
+		endpoint := "https://api.cloudflare.com/client/v4/accounts/" + d.AccountID + "/ai/run/@cf/deepgram/aura-2-en"
 		b, typ, err := d.request(ctx, endpoint, "POST", "Bearer "+d.WorkersToken, string(body), MaxBytes)
 		if err != nil || typ != "audio/mpeg" || Check(b, typ) != nil {
 			return nil, ErrUnavailable
 		}
-		results = append(results, map[string]any{"candidateId": "tts-" + lang, "label": q, "ipa": "", "accent": accent, "durationMs": 0, "previewUrl": ttsPrefix + base64.StdEncoding.EncodeToString(b), "source": "tts"})
+		results = append(results, map[string]any{"candidateId": "tts-" + lang, "label": q, "ipa": "", "accent": "us", "durationMs": 0, "previewUrl": ttsPrefix + base64.StdEncoding.EncodeToString(b), "source": "tts"})
 	}
 	return map[string]any{"results": results}, nil
 }

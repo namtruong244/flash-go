@@ -17,6 +17,7 @@ import { Btn, Problem, useAction } from '../../design-system'
 import { FilePicker } from '../../design-system/controls'
 import { AudioPreview, AudioWave } from '../../design-system/AudioPreview'
 import { accept, upload } from '../../lib/upload'
+import { LocalPronunciation } from './LocalPronunciation'
 import type { SearchProps } from './ImageSearchPanel'
 type AudioChoice = {
   candidateId: string
@@ -147,16 +148,22 @@ export function AudioSearchPanel({ word, example, save, close }: SearchProps) {
         className="audio-query"
         onSubmit={(e) => {
           e.preventDefault()
-          const query = q.trim()
+          const query = q.trim().replace(/\s+/g, ' ')
           if (!query) return
           void a.run(async () => {
+            reset()
+            setSearched(query)
             const r = await api<{ results: AudioChoice[] }>(
               '/media/search/audio' + params({ q: query, lang, scope }),
             )
-            const results = r.results || []
+            const results = (r.results || []).filter(
+              (result) =>
+                result.candidateId !== 'sample-tone' &&
+                Boolean(audioURL(result.previewUrl)) &&
+                result.label.trim().replace(/\s+/g, ' ').toLowerCase() === query.toLowerCase(),
+            )
             fill(results)
             select(results[0])
-            setSearched(query)
           }, 'search')
         }}
       >
@@ -260,11 +267,7 @@ export function AudioSearchPanel({ word, example, save, close }: SearchProps) {
         </div>
       </div>
       {a.active !== 'search' && !a.error && searched !== undefined && !list.length && (
-        <p role="status">
-          {import.meta.env.DEV && import.meta.env.VITE_DEMO_MODE === '1'
-            ? 'No audio found. Demo only: try “bird” for a test tone, or record or upload a clip. Live search is off.'
-            : 'No audio found. Try recording or uploading a clip.'}
-        </p>
+        <p role="status">No audio found for this exact text. Record or upload a clip to save it.</p>
       )}
       <div className="audio-results" aria-busy={a.active === 'search' || undefined}>
         {a.active === 'search' &&
@@ -308,6 +311,9 @@ export function AudioSearchPanel({ word, example, save, close }: SearchProps) {
         })}
       </div>
       <Problem error={a.error} />
+      {searched && a.active !== 'search' && (
+        <LocalPronunciation key={lang + ':' + searched} text={searched} lang={lang} />
+      )}
       <footer className="audio-actions">
         <FilePicker
           action="Upload"
@@ -350,11 +356,9 @@ export function AudioSearchPanel({ word, example, save, close }: SearchProps) {
             }, 'attach')
           }
         >
-          {candidate?.candidateId === 'sample-tone'
-            ? 'Use sample audio'
-            : candidate && ['US', 'UK', 'JP'].includes(accentLabel)
-              ? 'Use ' + accentLabel + ' audio'
-              : 'Use audio'}
+          {candidate && ['US', 'UK', 'JP'].includes(accentLabel)
+            ? 'Use ' + accentLabel + ' audio'
+            : 'Use audio'}
         </Btn>
       </footer>
     </section>
@@ -362,9 +366,9 @@ export function AudioSearchPanel({ word, example, save, close }: SearchProps) {
 }
 
 function pronunciationLabel(c: AudioChoice, lang: string) {
-  if (c.candidateId === 'sample-tone') return c.label
   const accent = c.accent.toLowerCase()
   if (lang === 'en' && ['us', 'uk'].includes(accent)) return accent.toUpperCase() + ' English'
   if (lang === 'ja') return 'Japanese'
+  if (lang === 'en' && /-au\.mp3(?:$|[?#])/i.test(c.previewUrl)) return 'Australian English'
   return c.label
 }

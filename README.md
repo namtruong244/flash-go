@@ -32,7 +32,7 @@ Install the frontend dependencies, then run the demo from the repository root:
     (cd frontend && pnpm install --frozen-lockfile)
     ./scripts/demo.sh
 
-Open **http://127.0.0.1:5173**. It opens directly into a sample account with English and Japanese decks, varied cards, review history, an archived deck and a note in Trash. AI uses deterministic fixtures. Live media providers are never called in the demo: try `bird` for a sample photo or a labelled test tone (not pronunciation). Other queries without a built-in sample show no matches. Uploads and app data are held in memory. Restart the demo to reset the data. This mode is loopback-only, cannot use a real database, cannot run on Lambda, and is not included in the deployed frontend.
+Open **http://127.0.0.1:5173**. It opens directly into a sample account with English and Japanese decks, varied cards, review history, an archived deck and a note in Trash. AI uses deterministic fixtures. By default, the demo does not call live media providers: the search API has named fixtures for regression tests, but Find audio never presents its test tone as a pronunciation. To test the public English dictionary without login, run `FLASH_GO_DEMO_LIVE_DICTIONARY=1 ./scripts/demo.sh`: searches send the exact text to Free Dictionary API, use no API key and never call cloud TTS. The device voice, if installed for the language, only plays a preview and cannot be attached as a recording. Uploads and app data are held in memory. Restart the demo to reset the data. This mode is loopback-only, cannot use a real database, cannot run on Lambda, and is not included in the deployed frontend.
 
 Run the no-login Playwright suite with the demo servers stopped:
 

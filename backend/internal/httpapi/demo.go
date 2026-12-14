@@ -34,10 +34,11 @@ type demoAsset struct {
 	complete   bool
 }
 type demoStore struct {
-	mu         sync.Mutex
-	objects    map[string]*demoAsset
-	origin     string
-	browserKey string
+	mu             sync.Mutex
+	objects        map[string]*demoAsset
+	origin         string
+	browserKey     string
+	liveDictionary bool
 }
 
 func demoFromEnv(ctx context.Context, lambda bool) (*Server, error) {
@@ -71,7 +72,7 @@ func demoFromEnv(ctx context.Context, lambda bool) (*Server, error) {
 	if e != nil || u.Scheme != "http" || u.User != nil || u.Path != "" || u.RawQuery != "" || u.Fragment != "" || net.ParseIP(u.Hostname()) == nil || !net.ParseIP(u.Hostname()).IsLoopback() || u.Port() == "" {
 		return nil, errors.New("demo browser origin must use a loopback IP and port")
 	}
-	d := &demoStore{objects: map[string]*demoAsset{}, origin: origin, browserKey: id()}
+	d := &demoStore{objects: map[string]*demoAsset{}, origin: origin, browserKey: id(), liveDictionary: os.Getenv("FLASH_GO_DEMO_LIVE_DICTIONARY") == "1"}
 	s = s.WithMediaStore(d)
 	s.demo = d
 	if e = seedDemo(ctx, s.repo, s.now().UTC(), d); e != nil {
@@ -335,7 +336,7 @@ func demoTone() []byte {
 func (d *demoStore) imageURL() string { return d.origin + "/assets/generated-1.jpg" }
 func (d *demoStore) audioURL() string { return d.origin + "/v1/demo/audio" }
 
-// Demo is offline by design. Only named sample queries expose the demo
+// Offline demo only: named sample queries expose the demo
 // assets; unknown words must never appear to have a matching pronunciation.
 func (d *demoStore) search(kind string, query url.Values) M {
 	q := strings.ToLower(strings.Join(strings.Fields(query.Get("q")), " "))

@@ -332,10 +332,15 @@ func discovery() media.Discovery {
 }
 func mediaSearch(c *call, kind string) (any, error) {
 	q := c.r.URL.Query()
+	var d media.Discovery
 	if c.demo != nil {
-		return c.demo.search(kind, q), nil
+		if kind != "audio" || !c.demo.liveDictionary {
+			return c.demo.search(kind, q), nil
+		}
+		// Demo live mode only uses the public dictionary, never account credentials.
+	} else {
+		d = discovery()
 	}
-	d := discovery()
 	var out M
 	var e error
 	if kind == "image" {
@@ -357,7 +362,10 @@ func mediaImport(c *call, kind string) (any, error) {
 	if e != nil {
 		return nil, unavailable("Media storage is not configured.")
 	}
-	d := discovery()
+	var d media.Discovery
+	if c.demo == nil {
+		d = discovery()
+	}
 	audioMeta := M{}
 	if kind == "audio" {
 		for _, k := range []string{"accent", "ipa"} {
@@ -379,8 +387,10 @@ func mediaImport(c *call, kind string) (any, error) {
 				b, e = media.CropImage(b, rect)
 				mime = "image/jpeg"
 			}
-		} else if kind == "audio" && input == c.demo.audioURL() {
+		} else if kind == "audio" && input == c.demo.audioURL() && !c.demo.liveDictionary {
 			b, mime = demoTone(), "audio/wav"
+		} else if kind == "audio" && c.demo.liveDictionary {
+			b, mime, e = d.Fetch(c.r.Context(), kind, input, nil)
 		} else {
 			return nil, bad("Select a built-in demo media result.")
 		}
