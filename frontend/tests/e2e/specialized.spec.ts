@@ -148,43 +148,40 @@ test('C + F: author and study four specialized kinds; assist, record, and export
     await label('Shuffle choices').uncheck()
     await save(2)
   })
-  await test.step('Occlusion: use an existing starter asset as image search fixture, add two callouts', async () => {
+  await test.step('Occlusion: attach the chosen fixture and add two callouts', async () => {
     const photo = await page.evaluate(async () => {
-      async function query(path: string) {
-        const r = await fetch('/v1/' + path, {
-          headers: {
-            Authorization: 'Bearer dev',
-            'X-Device-Session-Id': sessionStorage.getItem('flash-go.device')!,
-          },
-        })
-        return r.json()
+      const headers = {
+        Authorization: 'Bearer dev',
+        'X-Device-Session-Id': sessionStorage.getItem('flash-go.device')!,
       }
-      const { notes } = await query('notes?noteTypeId=image_occlusion')
-      const note: Note = await query('notes/' + notes[0].noteId)
+      const { notes } = await (await fetch('/v1/notes?noteTypeId=image_occlusion', { headers })).json()
+      const note: Note = await (await fetch('/v1/notes/' + notes[0].noteId, { headers })).json()
       return note.media![0]
     })
-    await page.route('**/v1/media/search/images?*', (route) =>
+    const presign = '**/v1/media/presign'
+    const stage = '**/v1/test-occlusion-put'
+    const complete = '**/v1/media/' + photo.mediaId + '/complete'
+    await page.route(presign, (route) =>
       route.fulfill({
-        json: {
-          results: [
-            {
-              externalId: 'starter',
-              photographer: 'Starter image',
-              sourceName: 'Local',
-              thumbUrl: photo.publicUrl,
-              fullUrl: photo.publicUrl,
-            },
-          ],
-        },
+        json: { mediaId: photo.mediaId, uploadUrl: new URL('/v1/test-occlusion-put', page.url()).href },
       }),
     )
-    await page.route('**/v1/media/search/images/import', (route) => route.fulfill({ json: photo }))
+    await page.route(stage, (route) => route.fulfill({ status: 200 }))
+    await page.route(complete, (route) => route.fulfill({ json: photo }))
     await editor('Image Occlusion')
     await label('Front').fill('Label this bird')
-    await button('Find images').click()
-    await button('Search').click()
-    await button('Starter image').click()
+    await button('Add image').click()
+    await page.getByLabel('Upload Gemini image', { exact: true }).setInputFiles({
+      name: 'bird.jpg',
+      mimeType: 'image/jpeg',
+      buffer: await readFile(new URL('../../public/assets/generated-1.jpg', import.meta.url)),
+    })
+    await expect(modal.getByRole('img', { name: 'Exact cropped image for study' })).toBeVisible()
     await button('Use image').click()
+    await expect(modal).not.toBeVisible()
+    await page.unroute(presign)
+    await page.unroute(stage)
+    await page.unroute(complete)
     const image = page.locator('.pins.editable')
     const photoPreview = image.locator('img')
     await expect(photoPreview).toBeVisible()

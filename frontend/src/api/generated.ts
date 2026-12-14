@@ -2817,6 +2817,7 @@ export interface components {
             mimeType: string;
             sizeBytes: number;
             filename: string;
+            source?: string;
             /** Format: uri */
             publicUrl: string;
             audioMeta?: Record<string, never> | null;

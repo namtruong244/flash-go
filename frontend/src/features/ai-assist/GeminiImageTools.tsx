@@ -1,12 +1,15 @@
-import { useState } from 'react'
-import { Copy, Sparkles } from 'lucide-react'
-import { api } from '../../api/client'
+import { useRef, useState } from 'react'
+import { Copy } from 'lucide-react'
+import { api, APIError } from '../../api/client'
 import { Btn, Label, Problem, useAction } from '../../design-system'
 import { FilePicker } from '../../design-system/controls'
 import { fetchGeminiImage, imageFile } from './geminiImage'
 
-const defaultStyle =
-  'Flat textbook illustration, soft rounded shapes, warm cream background, navy, muted green and burnt orange. Center the main subject with generous margins.'
+const style =
+  'Flat textbook illustration, softly rounded shapes, warm cream background, navy, muted green and burnt orange. Center the subject with generous margins.'
+
+// Limit only the external text request. The local template still uses all note context.
+const shorten = (value: string, limit: number) => Array.from(value.trim()).slice(0, limit).join('')
 
 export function GeminiImageTools({
   word,
@@ -18,212 +21,164 @@ export function GeminiImageTools({
   word: string
   meaning: string
   example: string
-  onImport: (file: File) => void
+  onImport: (file: File, dimensions: { width: number; height: number }) => void
   disabled: boolean
 }) {
-  const [term, setTerm] = useState(word.trim())
-  const [sense, setSense] = useState(meaning.trim())
-  const [usage, setUsage] = useState(example.trim())
-  const [style, setStyle] = useState(defaultStyle)
-  const [prompt, setPrompt] = useState('')
-  const [link, setLink] = useState('')
+  const [manualPrompt, showManual] = useState('')
   const [status, setStatus] = useState('')
+  const cached = useRef<{ key: string; text: string; source: string; expiresAt: number }>(null)
   const a = useAction()
   const busy = disabled || a.busy
-  const count = (value: string) => Array.from(value.trim()).length
-  const valid =
-    count(term) > 0 &&
-    count(term) <= 160 &&
-    count(sense) <= 300 &&
-    count(usage) <= 500 &&
-    !!(sense.trim() || usage.trim())
-  function change(set: (v: string) => void, value: string) {
-    set(value)
-    setPrompt('')
-    setStatus('')
-    a.setError('')
+  const term = word.trim() || meaning.trim() || example.trim()
+  const input = {
+    word: shorten(term, 160),
+    meaning: shorten(meaning, 300),
+    example: shorten(example, 500),
   }
-  function build(scene?: string) {
-    return [
-      'Create exactly one square (1:1) illustration for a Flash Go language flashcard.',
-      'Word: ' + term.trim(),
-      ...(sense.trim() ? ['Intended meaning: ' + sense.trim()] : []),
-      ...(usage.trim() ? ['Example sentence: ' + usage.trim()] : []),
+
+  async function draft() {
+    const key = JSON.stringify([term, meaning, example])
+    if (cached.current?.key === key && cached.current.expiresAt > Date.now()) return cached.current
+    let scene = ''
+    let source = 'Local prompt'
+    if (input.meaning || input.example) {
+      try {
+        const result = await api<{ scene: string; providerUsed: 'demo' | 'gemini_byok' }>(
+          '/ai/image-prompt',
+          'POST',
+          input,
+          AbortSignal.timeout(14000),
+        )
+        scene = result.scene
+        source = result.providerUsed === 'demo' ? 'Demo prompt' : 'Gemini prompt'
+      } catch (e) {
+        source =
+          e instanceof APIError && e.status === 429
+            ? 'Gemini quota reached. Local prompt'
+            : 'Gemini unavailable. Local prompt'
+      }
+    } else {
+      source = 'No meaning or example supplied. Local prompt'
+    }
+    const text = [
+      'Create exactly one square (1:1) image for a Flash Go vocabulary card.',
+      'Word: ' + term,
+      ...(meaning.trim() ? ['Intended meaning: ' + meaning.trim()] : []),
+      ...(example.trim() ? ['Example sentence: ' + example.trim()] : []),
       ...(scene ? ['Suggested scene: ' + scene] : []),
-      'Show only the intended sense, with one recognizable subject and minimal background. No words, labels or frame.',
-      'Visual style: ' + (style.trim() || defaultStyle),
+      'Show the intended sense with one recognizable subject and minimal background. No text, labels or frames.',
+      'Visual style: ' + style,
       'If a reference image is attached, match its palette and composition, not its subjects or scene.',
     ].join('\n')
+    const result = { key, text, source, expiresAt: scene ? Infinity : Date.now() + 30000 }
+    // Copying again is free. Cool down briefly after an unavailable provider.
+    cached.current = result
+    return result
   }
+
+  function copy() {
+    void a.run(async () => {
+      setStatus('')
+      showManual('')
+      const result = draft()
+      // Safari requires clipboard permission at gesture time. Start the
+      // clipboard request before awaiting the text model.
+      const clipboard = navigator.clipboard
+      if (clipboard?.write && typeof ClipboardItem !== 'undefined') {
+        try {
+          await clipboard.write([
+            new ClipboardItem({
+              'text/plain': result.then((p) => new Blob([p.text], { type: 'text/plain' })),
+            }),
+          ])
+          setStatus((await result).source + ' copied. Paste it in Gemini web.')
+          return
+        } catch {
+          // Some browsers only support writeText; show the text if both fail.
+        }
+      }
+      const p = await result
+      try {
+        await clipboard.writeText(p.text)
+        setStatus(p.source + ' copied. Paste it in Gemini web.')
+      } catch {
+        showManual(p.text)
+        setStatus(p.source + ' ready. Copy the text below manually.')
+      }
+    }, 'copy')
+  }
+
   async function showFile(source: Blob) {
     const file = imageFile(source)
     const bitmap = await createImageBitmap(file).catch(() => {
       throw Error('This file could not be decoded as an image.')
     })
+    const dimensions = { width: bitmap.width, height: bitmap.height }
     bitmap.close()
-    onImport(file)
-    setStatus('Image ready. Review the crop and choose Use image to attach it.')
+    onImport(file, dimensions)
+    setStatus('Image ready. Adjust the crop below.')
   }
+
+  function receiveLink(raw: string) {
+    setStatus('')
+    void a.run(async () => showFile(await fetchGeminiImage(raw)), 'import')
+  }
+
   return (
-    <details className="gemini-image-tools">
-      <summary>Gemini image workflow</summary>
-      <div className="stack">
-        <p>Draft text with Gemini or use the local template. Create the image yourself on Gemini web.</p>
-        <Label label="Image word">
-          <input
-            maxLength={160}
-            value={term}
-            disabled={busy}
-            onChange={(e) => change(setTerm, e.target.value)}
-          />
-        </Label>
-        <Label label="Intended meaning">
-          <input
-            maxLength={300}
-            value={sense}
-            disabled={busy}
-            onChange={(e) => change(setSense, e.target.value)}
-          />
-        </Label>
-        <Label label="Example sentence">
-          <input
-            maxLength={500}
-            value={usage}
-            disabled={busy}
-            onChange={(e) => change(setUsage, e.target.value)}
-          />
-        </Label>
-        <Label label="Illustration style">
-          <textarea
-            rows={2}
-            maxLength={500}
-            value={style}
-            disabled={busy}
-            onChange={(e) => change(setStyle, e.target.value)}
-          />
-        </Label>
-        <div className="row wrap">
-          <Btn
-            icon={Sparkles}
-            disabled={busy || !valid}
-            pending={a.active === 'draft'}
-            onClick={() =>
-              void a.run(async () => {
-                setStatus('')
-                const result = await api<{ scene: string; providerUsed: 'demo' | 'gemini_byok' }>(
-                  '/ai/image-prompt',
-                  'POST',
-                  { word: term.trim(), meaning: sense.trim(), example: usage.trim() },
-                )
-                setPrompt(build(result.scene))
-                setStatus(
-                  result.providerUsed === 'demo'
-                    ? 'Demo prompt: no Gemini request was sent.'
-                    : 'Prompt drafted with Gemini. Review it before copying.',
-                )
-              }, 'draft')
-            }
-          >
-            Draft with Gemini
-          </Btn>
-          <Btn
-            disabled={busy || !valid}
-            onClick={() => {
-              a.setError('')
-              setPrompt(build())
-              setStatus('Prompt drafted locally. No API call.')
-            }}
-          >
-            Use local template
-          </Btn>
-        </div>
-        {prompt && (
-          <>
-            <Label label="Prompt for Gemini">
-              <textarea
-                rows={6}
-                value={prompt}
-                disabled={busy}
-                onChange={(e) => {
-                  setPrompt(e.target.value)
-                  setStatus('')
-                }}
-              />
-            </Label>
-            <div className="row wrap">
-              <Btn
-                icon={Copy}
-                disabled={busy || !prompt.trim()}
-                onClick={() =>
-                  void a.run(async () => {
-                    try {
-                      await navigator.clipboard.writeText(prompt)
-                      setStatus('Prompt copied. Paste it in Gemini web.')
-                    } catch {
-                      throw Error(
-                        'Clipboard access was unavailable. Select and copy the prompt manually.',
-                      )
-                    }
-                  }, 'copy')
-                }
-              >
-                Copy prompt
-              </Btn>
-              <a href="https://gemini.google.com/" target="_blank" rel="noopener noreferrer">
-                Open Gemini web
-              </a>
-            </div>
-          </>
-        )}
-        <Label label="Paste Gemini image link or image">
-          <input
-            type="text"
-            placeholder="Direct Google image link, or paste the copied image here"
-            value={link}
-            disabled={busy}
-            onChange={(e) => {
-              setLink(e.target.value)
-              setStatus('')
-              a.setError('')
-            }}
-            onPaste={(e) => {
-              const file = Array.from(e.clipboardData.files).find((f) => f.type.startsWith('image/'))
-              if (file) {
-                e.preventDefault()
-                void a.run(() => showFile(file), 'import')
-              }
-            }}
-          />
-        </Label>
-        <div className="row wrap">
-          <Btn
-            disabled={busy || !link.trim()}
-            pending={a.active === 'import'}
-            onClick={() =>
-              void a.run(async () => {
-                setStatus('')
-                await showFile(await fetchGeminiImage(link))
-                setLink('')
-              }, 'import')
-            }
-          >
-            Load image link
-          </Btn>
-          <FilePicker
-            action="Upload Gemini image"
-            aria-label="Upload Gemini image"
-            accept="image/png,image/jpeg,image/webp"
-            disabled={busy}
-            onChange={(e) => {
-              const f = e.target.files?.[0]
-              if (f) void a.run(() => showFile(f), 'import')
-              e.target.value = ''
-            }}
-          />
-        </div>
-        <p role="status">{status}</p>
-        <Problem error={a.error} />
+    <div className="gemini-image-tools stack">
+      <div className="row wrap">
+        <Btn icon={Copy} disabled={busy || !term} pending={a.active === 'copy'} onClick={copy}>
+          Copy prompt
+        </Btn>
+        <a href="https://gemini.google.com/" target="_blank" rel="noopener noreferrer">
+          Open Gemini web
+        </a>
       </div>
-    </details>
+      {manualPrompt && (
+        <Label label="Prompt for Gemini">
+          <textarea rows={5} readOnly value={manualPrompt} onFocus={(e) => e.currentTarget.select()} />
+        </Label>
+      )}
+      <Label label="Paste image or direct image link">
+        <input
+          type="text"
+          placeholder="Copy image in Gemini, then paste here"
+          disabled={busy}
+          onPaste={(e) => {
+            const file = Array.from(e.clipboardData.files).find((f) => f.type.startsWith('image/'))
+            const link = e.clipboardData.getData('text/plain').trim()
+            if (!file && !link) return
+            e.preventDefault()
+            if (file) {
+              setStatus('')
+              void a.run(() => showFile(file), 'import')
+            } else receiveLink(link)
+          }}
+          onKeyDown={(e) => {
+            if (e.key !== 'Enter' || !e.currentTarget.value.trim()) return
+            e.preventDefault()
+            receiveLink(e.currentTarget.value)
+            e.currentTarget.value = ''
+          }}
+        />
+      </Label>
+      <FilePicker
+        action="Upload instead"
+        aria-label="Upload Gemini image"
+        accept="image/png,image/jpeg,image/webp"
+        disabled={busy}
+        pending={a.active === 'import'}
+        onChange={(e) => {
+          const f = e.target.files?.[0]
+          if (f) {
+            setStatus('')
+            void a.run(() => showFile(f), 'import')
+          }
+          e.target.value = ''
+        }}
+      />
+      <p role="status">{status}</p>
+      <Problem error={a.error} />
+    </div>
   )
 }

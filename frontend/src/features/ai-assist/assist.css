@@ -55,85 +55,6 @@
   background-color: var(--paper);
   min-height: 52px;
 }
-.image-choice {
-  display: grid;
-  grid-template-columns: minmax(0, 490fr) minmax(0, 279fr);
-  gap: 16px;
-}
-.image-choice .selected-image {
-  width: 100%;
-  height: 243px;
-  border-radius: 12px;
-  object-fit: cover;
-}
-.image-choice .crop-preview {
-  padding: 14px;
-  min-width: 0;
-}
-.crop-preview .crop-window {
-  overflow: hidden;
-  border-radius: 9px;
-  margin-block: 6px;
-}
-.image-choice .crop {
-  width: 100%;
-  height: 122px;
-  object-fit: contain;
-}
-.crop-preview strong {
-  display: block;
-  font-size: 23px;
-  letter-spacing: -0.035em;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.crop-preview summary {
-  font-size: 14px;
-  cursor: pointer;
-}
-.crop-preview .field {
-  gap: 0;
-  margin-top: 8px;
-}
-.image-assist .photos {
-  display: flex;
-  overflow: auto;
-  gap: 10px;
-  flex-shrink: 0;
-}
-.image-assist .photos button {
-  position: relative;
-  flex-shrink: 0;
-  width: calc((100% - 40px) / 5);
-  padding: 3px;
-}
-.image-assist .photos button[aria-pressed='true'] {
-  box-shadow: inset 0 0 0 2px var(--ink);
-  border-radius: 11px;
-}
-.image-assist .photos button svg {
-  position: absolute;
-  right: 6px;
-  top: 6px;
-  background: var(--lime);
-  padding: 4px;
-  border-radius: 50%;
-  width: 26px;
-  height: 26px;
-}
-.context-row {
-  gap: 8px;
-  font-size: 14px;
-}
-.context-row .tag {
-  display: block;
-  white-space: nowrap;
-  max-width: 135px;
-  text-overflow: ellipsis;
-  overflow: hidden;
-  text-transform: none;
-}
 .kanji-assist p {
   font-size: 16px;
 }
@@ -297,29 +218,72 @@
   .assist .icon-input {
     flex: 1 1 160px;
   }
-  .image-choice,
   .kanji-branches {
     grid-template-columns: minmax(0, 1fr);
   }
-  .image-assist .photos button {
-    width: calc((100% - 20px) / 3);
-  }
 }
-
 .gemini-image-tools {
   min-width: 0;
-  border: 1px solid #b6ccba;
-  border-radius: 12px;
-  padding: 10px 14px;
+  gap: 10px;
 }
-.gemini-image-tools > summary {
-  width: fit-content;
-  cursor: pointer;
-  font-weight: 700;
-}
-.gemini-image-tools > .stack {
-  margin-top: 12px;
+.crop-comparison {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
+}
+.crop-surface {
+  min-width: 0;
+  padding: 12px;
+}
+.crop-surface h3 {
+  margin: 0 0 8px;
+  font-size: 15px;
+}
+.crop-source {
+  position: relative;
+  overflow: hidden;
+  margin-inline: auto;
+}
+.crop-source img,
+.crop-surface > img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.crop-surface > img {
+  max-height: 300px;
+  object-fit: contain;
+}
+.crop-outline {
+  position: absolute;
+  pointer-events: none;
+  box-shadow:
+    0 0 0 9999px #12251c80,
+    inset 0 0 0 2px #fff;
+}
+.crop-controls {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
+  gap: 10px;
+  align-items: end;
+}
+.crop-controls .field {
+  min-width: 0;
+}
+.crop-controls input {
+  width: 100%;
+}
+@media (max-width: 560px) {
+  .crop-comparison {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .crop-surface {
+    padding: 7px;
+  }
+  .crop-controls {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 .gemini-image-tools textarea,
 .gemini-image-tools input {

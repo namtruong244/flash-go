@@ -84,6 +84,9 @@
   border-radius: 0 20px 20px 0;
   contain: size;
 }
+.review .face.split > img.prompt.study-image-fit {
+  object-fit: contain;
+}
 .review .review-copy {
   min-width: 0;
   padding: var(--top) var(--inset) 32px;

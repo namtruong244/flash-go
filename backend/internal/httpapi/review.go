@@ -498,6 +498,9 @@ func reviewContent(c *call, sess, card M, siblings int) (M, error) {
 		for _, k := range []string{"mediaId", "kind", "publicUrl", "mimeType", "sizeBytes", "filename", "audioMeta", "cropMeta"} {
 			item[k] = m[k]
 		}
+		if source := str(m, "source"); source != "" {
+			item["source"] = source
+		}
 		media = append(media, item)
 		urls = append(urls, str(m, "publicUrl"))
 		byID[mid] = str(m, "publicUrl")

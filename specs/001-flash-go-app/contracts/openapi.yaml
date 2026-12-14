@@ -1689,6 +1689,7 @@ components:
         mimeType: { type: string }
         sizeBytes: { type: integer }
         filename: { type: string }
+        source: { type: string }
         publicUrl: { type: string, format: uri }
         audioMeta: { type: [object, 'null'] }
         cropMeta: { type: [object, 'null'] }

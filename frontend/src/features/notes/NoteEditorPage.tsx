@@ -161,7 +161,6 @@ function Editor({
   const [kanji, setKanji] = useState<Kanji>(
     note?.kanjiConfig || { targetWord: '', distractors: [], targetGlosses: [], shuffleTiles: true },
   )
-  const [chainStart, remember] = useState<{ fieldId: string; old: unknown }>()
   const [media, attach] = useState<Media[]>(note?.media || []),
     [search, show] = useState<Field>()
   const audioTrigger = useRef<HTMLButtonElement>(null)
@@ -176,20 +175,13 @@ function Editor({
     mark(true)
     set((v) => ({ ...v, [id]: value }))
   }
-  function apply(f: Field, m: Media, chain = false) {
+  function apply(f: Field, m: Media) {
     const old = values[f.fieldId]
     attach((v) => [...v, m])
     update(f.fieldId, m.mediaId)
-    show(chain ? type.fields.find((f) => f.type === 'audio') : undefined)
+    show(undefined)
     if (f.type === 'audio') audioTrigger.current?.focus()
-    if (chain) remember({ fieldId: f.fieldId, old })
-    if (chainStart && f.type === 'audio') {
-      const saved = chainStart
-      remember(undefined)
-      toast('Image and audio applied.', () =>
-        set((v) => ({ ...v, [saved.fieldId]: saved.old, [f.fieldId]: old })),
-      )
-    } else toast(f.name + ' applied.', () => update(f.fieldId, old))
+    toast(f.name + ' applied.', () => update(f.fieldId, old))
   }
   const config = {
     ...kanji,
@@ -388,11 +380,17 @@ function Editor({
                               show(f)
                             }}
                           >
-                            <Sparkles size={16} /> Find {k === 'image' ? 'images' : 'audio'}
+                            <Sparkles size={16} /> {k === 'image' ? 'Add image' : 'Find audio'}
                           </button>
                         </div>
                         <div className="row media-content">
-                          {m && k === 'image' && urls[m.mediaId] && <img alt="" src={urls[m.mediaId]} />}
+                          {m && k === 'image' && urls[m.mediaId] && (
+                            <img
+                              alt=""
+                              src={urls[m.mediaId]}
+                              className={m.source === 'upload' ? 'study-image-fit' : undefined}
+                            />
+                          )}
                           {m && k === 'audio' && urls[m.mediaId] && (
                             <AudioPreview compact src={urls[m.mediaId]} />
                           )}
@@ -573,11 +571,9 @@ function Editor({
               word={word}
               meaning={meaning}
               example={example}
-              save={(m, chain) => apply(search, m, chain)}
-              canChain={type.fields.some((f) => f.type === 'audio')}
+              save={(m) => apply(search, m)}
               close={() => {
                 show(undefined)
-                remember(undefined)
                 if (search.type === 'audio') audioTrigger.current?.focus()
               }}
             />

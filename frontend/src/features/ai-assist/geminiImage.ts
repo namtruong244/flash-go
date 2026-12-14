@@ -73,34 +73,32 @@ export async function fetchGeminiImage(raw: string): Promise<File> {
   }
 }
 
+export function imageCropBounds(width: number, height: number, x: number, y: number, zoom: number) {
+  const cropWidth = Math.max(1, Math.round((width * 100) / zoom))
+  const cropHeight = Math.max(1, Math.round((height * 100) / zoom))
+  return {
+    left: Math.round(((width - cropWidth) * x) / 100),
+    top: Math.round(((height - cropHeight) * y) / 100),
+    width: cropWidth,
+    height: cropHeight,
+  }
+}
+
 export async function cropGeminiImage(
   file: File,
-  x: number,
-  y: number,
-  fraction: number,
+  bounds: ReturnType<typeof imageCropBounds>,
 ): Promise<File> {
-  if (fraction >= 1) return file
   const image = await createImageBitmap(file)
   try {
-    const width = Math.max(1, Math.round(image.width * fraction))
-    const height = Math.max(1, Math.round(image.height * fraction))
+    const { left, top, width, height } = bounds
+    if (width === image.width && height === image.height) return file
     const scale = Math.min(1, 2048 / Math.max(width, height))
     const canvas = document.createElement('canvas')
     canvas.width = Math.max(1, Math.round(width * scale))
     canvas.height = Math.max(1, Math.round(height * scale))
     const ctx = canvas.getContext('2d')
     if (!ctx) throw Error('This browser could not crop the image.')
-    ctx.drawImage(
-      image,
-      image.width * x,
-      image.height * y,
-      width,
-      height,
-      0,
-      0,
-      canvas.width,
-      canvas.height,
-    )
+    ctx.drawImage(image, left, top, width, height, 0, 0, canvas.width, canvas.height)
     const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/webp', 0.92))
     if (!blob) throw Error('Could not finish cropping the image.')
     return imageFile(blob)

@@ -57,7 +57,8 @@ export type Kanji = {
   shuffleTiles: boolean
 }
 export type Occlusion = { labels: Pin[]; imageMediaId: string; hideOtherLabels: boolean }
-export type Media = Required<Schemas['MediaAsset']>
+export type Media = Omit<Required<Schemas['MediaAsset']>, 'source'> &
+  Pick<Schemas['MediaAsset'], 'source'>
 export type Values = Record<string, unknown>
 export type Note = {
   noteId: string

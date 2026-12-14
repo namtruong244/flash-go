@@ -44,11 +44,19 @@ export function ReviewFace({
   artwork?: ReactNode
   variant?: string
 }) {
-  const image = mediaUrl(card.media?.find((m) => m.kind === 'image')?.publicUrl)
+  const asset = card.media?.find((m) => m.kind === 'image')
+  const image = mediaUrl(asset?.publicUrl)
   return (
     <div className={'face ' + (artwork || image ? 'split ' : '') + variant}>
       <div className="review-copy">{children}</div>
-      {artwork || (image && <img className="prompt" src={image} alt="Visual prompt" />)}
+      {artwork ||
+        (image && (
+          <img
+            className={asset?.source === 'upload' ? 'prompt study-image-fit' : 'prompt'}
+            src={image}
+            alt="Visual prompt"
+          />
+        ))}
     </div>
   )
 }

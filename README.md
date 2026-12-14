@@ -42,9 +42,9 @@ See the [seeded demo QA report](docs/demo-qa.md) for findings, fixes and verific
 
 ## Create flashcard images in Gemini web
 
-Open the note editor's **Find images → Gemini image workflow**. Check the word, intended meaning, example, and style, then choose **Draft with Gemini** or **Use local template**. For a live draft, save your own Gemini API key under **Settings → Account → AI assist**. The feature calls the `gemini-3.5-flash-lite` **text** model once per explicit draft action; it never calls a paid image-generation model. An API key on a Free Tier project is subject to Google's text limits. The seeded demo uses a local fixture and never calls Gemini.
+Open the note editor's **Add image → Copy prompt**. Flash Go drafts the prompt with your Gemini text API key from **Settings → Account → AI assist**. If the provider is unavailable, quota is exhausted, or no key is set, it copies a local prompt instead. Copying a finished Gemini prompt again does not make another request in that dialog. The seeded demo does not call Google. Use a Free Tier project if you do not want to incur Gemini API costs.
 
-Copy the editable prompt to Gemini web, and attach your style reference there if you have one. Back in Flash Go, paste a readable direct Google image link, paste the image itself, or upload a PNG/JPEG/WebP up to 5 MB. A Gemini chat/share link is not a direct image. The link reader uses the browser only, accepts the supported Google image host, does not send cookies, and does not bypass CORS or private access. Review the image, adjust the crop, and click **Use image** to store it and attach it. The app does not sign into Gemini web or retain the pasted source link.
+Create the image on Gemini web. Paste the image bytes or a readable direct Google image link into Flash Go, or choose **Upload instead**. Chat links and images that require private access cannot be imported by link. The direct-link reader uses the browser only, with no credentials or server relay. The crop selection outlines the source pixels, while the study preview displays the exact file that will be uploaded. The note editor and study card fit uploaded images without a second crop.
 
 ## Verify
 
