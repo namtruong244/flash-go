@@ -54,6 +54,7 @@ test('UX: desktop route geometry, keyboard order and visible focus', async ({ pa
     nav.getByRole('link', { name: 'Study' }),
     nav.getByRole('link', { name: 'Decks' }),
     nav.getByRole('link', { name: 'Progress' }),
+    nav.getByRole('link', { name: 'Anki', exact: true }),
     page.getByRole('link', { name: 'Settings' }),
     button(page, 'Profile menu'),
   ]) {
