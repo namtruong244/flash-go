@@ -116,3 +116,47 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+.anki-tiles-format {
+  display: grid;
+  gap: 10px;
+  background: #f1f4ec;
+  padding: 12px;
+  border-radius: 12px;
+}
+.anki-tile-editor {
+  gap: 10px;
+}
+.anki-tile-editor .field {
+  margin: 0;
+}
+.anki-tile-preview {
+  gap: 6px;
+}
+.anki-tile {
+  min-width: 37px;
+  min-height: 37px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 5px 8px;
+  font-weight: 600;
+  font-family: 'Noto Sans JP Variable', sans-serif;
+  font-size: 19px;
+  background: #dce9cd;
+  border: 1px solid #acc185;
+  border-radius: 8px;
+}
+.anki-tile-choice {
+  background: var(--paper);
+  border-color: var(--line);
+}
+.anki-tile-choice span {
+  font-size: 12px;
+}
+.anki-tile-choice:hover:not(:disabled) {
+  border-color: var(--ink);
+}
+.anki-desk code {
+  overflow-wrap: anywhere;
+}

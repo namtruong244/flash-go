@@ -125,3 +125,28 @@ describe('AnkiConnect transport', () => {
     expect(calls.filter((c) => c.action === 'addNote')).toHaveLength(1)
   })
 })
+
+describe('Anki JSON tile transport', () => {
+  it('stores literal validated JSON in only the generated tile field', async () => {
+    const calls = fake()
+    const value = '["売","り","場","陽"]'
+    await new AnkiConnect().send(target, [
+      { name: 'Term', value: '"売り場"' },
+      { name: 'Details', value, format: 'tile-json' },
+    ])
+    expect(calls.at(-1)).toMatchObject({
+      action: 'addNote',
+      params: { note: { fields: { Term: '&quot;売り場&quot;', Details: value } } },
+    })
+  })
+  it('never accepts markup in the literal JSON path', async () => {
+    const calls = fake()
+    await expect(
+      new AnkiConnect().send(target, [
+        { name: 'Term', value: '売り場' },
+        { name: 'Details', value: '["</script>"]', format: 'tile-json' },
+      ]),
+    ).rejects.toThrow(/Invalid JSON tile/)
+    expect(calls.some(({ action }) => action === 'addNote')).toBe(false)
+  })
+})

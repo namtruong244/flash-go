@@ -4,6 +4,8 @@ export const labels = {
   word: 'Word or phrase',
   meaning: 'Meaning',
   ipa: 'IPA',
+  reading: 'Japanese reading',
+  kanjiTiles: 'Kanji tile pool',
   example: 'Example sentence',
   image: 'Image',
   audio: 'Audio',
@@ -21,12 +23,16 @@ function guess(name: string): Role {
     .replace(/\p{M}+/gu, '')
     .toLowerCase()
     .replace(/[\s_-]/g, '')
-  if (/^(expression|term|front|word|phrase|headword|vocabulary|tuvung|tu|単語)$/.test(n)) return 'word'
+  if (/^(expression|term|front|word|phrase|headword|targetword|vocabulary|tuvung|tu|単語)$/.test(n))
+    return 'word'
   if (/^(back|meaning|nghia|vietnamese|nghiavn|definition|translation|gloss|意味)$/.test(n))
     return 'meaning'
   if (/^(example|examplesentence|sentence|vidu|例文)$/.test(n)) return 'example'
   if (/^(audio|sound|audio(us|uk)|amthanh|音声)$/.test(n)) return 'audio'
   if (/^(image|illustration|hinhanh|picture|photo|画像)$/.test(n)) return 'image'
+  if (/^(reading|japanesereading|kana|yomi|yomigana|furigana|読み|読み方|よみ)$/.test(n))
+    return 'reading'
+  if (n === 'distractorjson') return 'kanjiTiles'
   if (/^(ipa|phienam|phonetic|phonetics)$/.test(n)) return 'ipa'
   return 'manual'
 }

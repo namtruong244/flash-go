@@ -62,10 +62,17 @@ The **Anki** tab (/anki) runs on a local Vite development origin only, not the h
 5. Enter a word or phrase; optionally supply context and choose a sense. AI Suggest sends only the term and context to the configured text provider. It fills empty meaning, IPA and example roles only. The demo has local samples for bat, come across, keep up and hello. Image prompt generation can separately include the meaning and example. Image crop, audio upload and recording can be attached locally without R2. Dictionary audio requires provider access and browser permission to read the clip; upload or record if the provider blocks it. Maximum 5 MiB per attachment, 20 MiB combined.
 6. Review the **field values** (not a simulation of your custom card HTML). **Send to Anki** checks the destination, fields and duplicates before adding one new note, including media. Anki normally checks duplicates by the first field, not the field mapped to Word. **This writes to real Anki even in demo mode.** It does not modify existing notes, templates or study history, or run a sync. Anki generates cards using your existing templates, including any template deck overrides. Text is escaped, with line breaks preserved; enter cloze notation yourself when a custom type requires it. If a save cannot be confirmed, inspect Anki's Browser before retrying.
 
+### Anki Kanji tiles
+
+- Select **Modern Kanji Model** and confirm the mapping: **TargetWord → Word or phrase**, **Reading → Japanese reading**, **DistractorJSON → Kanji tile pool**. Keep **Full tile pool** and **JSON array** for this template. Map your existing Meaning, Image and Audio fields as usual.
+- For `売り場` with reading `うりば`, enter distractors such as `揚 湯 陽` or click the shape suggestions. Preview: `["売","り","場","揚","湯","陽"]`. The answer contributes every occurrence, including kana and repeats; distractors matching an answer or another distractor are left out. Invalid characters block sending. The composer shows the stored order; your Anki template shuffles and grades it.
+- Shape suggestions work offline for a small set of known lookalikes. In normal local mode, **Suggest similar kanji** also asks the configured Flash Go AI provider for shape suggestions. Only the distinct target kanji are submitted. Review each suggestion before adding it. Manual entry works for all supported Japanese words even without AI, including kana-only words, up to 24 total tiles per note.
+- For a different template, explicitly select the tile field's **Full tile pool** or **Distractors only** and the separator the template expects. These options are saved per profile, note type and exact field name. A renamed field must be mapped again; the composer does not inspect or rewrite card templates. Your original study process stays in Anki.
+
 The focused Chromium test uses the real local Go and Vite servers, intercepts AnkiConnect, and writes no live notes:
 
     cd frontend
-    pnpm exec playwright test --config=playwright.demo.config.ts anki-connect.spec.ts
+    pnpm exec playwright test --config=playwright.demo.config.ts anki-connect.spec.ts anki-kanji.spec.ts
 
 
 ## Verify

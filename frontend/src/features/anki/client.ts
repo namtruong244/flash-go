@@ -1,3 +1,5 @@
+import { canonicalTileJson } from './kanji'
+
 // Direct browser client: no proxy and no Flash Go credentials on loopback.
 const endpoint = 'http://127.0.0.1:8765/'
 type Action =
@@ -17,7 +19,7 @@ export type Target = {
   deckId: number
   fields: string[]
 }
-export type Entry = { name: string; value: string | File }
+export type Entry = { name: string; value: string | File; format?: 'tile-json' }
 
 const extensions: Record<string, string> = {
   'image/png': 'png',
@@ -159,7 +161,14 @@ export class AnkiConnect {
     }
     await verify()
     const text = Object.fromEntries(
-      entries.map(({ name, value }) => [name, typeof value === 'string' ? plainText(value) : '']),
+      entries.map(({ name, value, format }) => [
+        name,
+        typeof value !== 'string'
+          ? ''
+          : format === 'tile-json'
+            ? canonicalTileJson(value)
+            : plainText(value),
+      ]),
     )
     const note = { modelName, deckName, fields: text, options: { allowDuplicate: false }, tags: [] }
     const preview = { ...text }

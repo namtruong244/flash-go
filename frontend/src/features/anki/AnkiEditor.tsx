@@ -15,6 +15,8 @@ import { useUser } from '../../app/AuthProvider'
 import { Btn, Head, Label, Problem, useAction, useToast } from '../../design-system'
 import { AudioSearchPanel } from '../ai-assist/AudioSearchPanel'
 import { ImageSearchPanel } from '../ai-assist/ImageSearchPanel'
+import { KanjiTiles, TileFormatSettings } from './KanjiTiles'
+import { analyzeTiles, defaultTileFormat, readTileFormat, saveTileFormat, serializeTiles } from './kanji'
 import { AnkiConnect, checkFile, type Catalog } from './client'
 import {
   fillBlanks,
@@ -170,7 +172,25 @@ export default function AnkiEditor() {
   const [mapping, setMapping] = useState<Mapping>()
   const [picker, pick] = useState<Field>()
   const [editing, edit] = useState(false)
+  const [tileFormat, setTileFormat] = useState(defaultTileFormat)
   const fields = mapping?.fields ?? []
+  const tileFields = fields.filter((f) => f.role === 'kanjiTiles')
+  const tileField = tileFields[0]
+  const source = (role: Role) => String(fields.find((f) => f.role === role)?.value || '')
+  const word = source('word')
+  const tileSetupError =
+    tileField &&
+    (tileFields.length !== 1 ||
+      fields.filter((f) => f.role === 'word').length !== 1 ||
+      fields.filter((f) => f.role === 'reading').length !== 1)
+      ? 'Map exactly one Word or phrase, one Japanese reading and one Kanji tile pool.'
+      : ''
+  const tiles = analyzeTiles(tileField ? word : '', String(tileField?.value || ''))
+  const packed = serializeTiles(tiles, tileFormat)
+  const tileSendError = tileField
+    ? tileSetupError || tiles.issue || (!source('reading').trim() && 'Enter the Japanese reading.')
+    : ''
+  const output = (f: Field) => (f.role === 'kanjiTiles' ? packed : f.value)
   const dirty = fields.some((f) => f.value)
   const client = new AnkiConnect(key)
   const firstField = useRef<HTMLFieldSetElement>(null)
@@ -207,8 +227,12 @@ export default function AnkiEditor() {
       !window.confirm('Some fields with unsaved content were removed or renamed. Discard those values?')
     )
       return
-    setMapping(next)
-    edit(!next.reviewed)
+    const tile = next.fields.find((f) => f.role === 'kanjiTiles')
+    const savedFormat = tile && readTileFormat(next.key, tile.name)
+    const reviewed = next.reviewed && (!tile || !!savedFormat)
+    setMapping({ ...next, reviewed })
+    setTileFormat(savedFormat ?? defaultTileFormat)
+    edit(!reviewed)
     setDestination(choice)
   }
   function discard() {
@@ -225,12 +249,20 @@ export default function AnkiEditor() {
   function setRole(field: Field, role: Role) {
     const clear =
       !!field.value &&
-      (typeof field.value !== 'string' || role === 'audio' || role === 'image' || role === 'blank')
+      (typeof field.value !== 'string' ||
+        role === 'audio' ||
+        role === 'image' ||
+        role === 'blank' ||
+        (field.role !== role && (role === 'kanjiTiles' || field.role === 'kanjiTiles')))
     if (clear && !window.confirm('Clear the current value of ' + field.name + '?')) return
+    if (mapping && role === 'kanjiTiles' && field.role !== role)
+      setTileFormat(readTileFormat(mapping.key, field.name) ?? defaultTileFormat)
     update(field, { role, ...(clear ? { value: '' } : {}) })
   }
   function remember() {
     if (!mapping || !catalog) return
+    if (tileSetupError) throw Error(tileSetupError)
+    if (tileField) saveTileFormat(mapping.key, tileField.name, tileFormat)
     localStorage.setItem(mapping.key, JSON.stringify(pairs(fields)))
     localStorage.setItem(
       destinationKey(user, catalog.profile),
@@ -248,7 +280,17 @@ export default function AnkiEditor() {
       deckId: catalog.decks[deckName],
       fields: fields.map((f) => f.name),
     }
-    const id = await client.send(target, fields)
+    if (tileSendError) throw Error(tileSendError)
+    const id = await client.send(
+      target,
+      fields.map((f) => ({
+        name: f.name,
+        value: output(f),
+        ...(f.role === 'kanjiTiles' && tileFormat.separator === 'json'
+          ? { format: 'tile-json' as const }
+          : {}),
+      })),
+    )
     setMapping({ ...mapping, fields: fields.map((f) => ({ ...f, value: '' })) })
     toast('Note ' + id + ' added to Anki.')
     requestAnimationFrame(() => firstField.current?.querySelector('textarea')?.focus())
@@ -276,9 +318,8 @@ export default function AnkiEditor() {
     }
   }, [dirty])
 
-  const source = (role: Role) => String(fields.find((f) => f.role === role)?.value || '')
-  const word = source('word')
   const canSuggest =
+    !tileField &&
     fields.some((f) => f.role === 'word') &&
     fields.some((f) => ['meaning', 'example', 'ipa'].includes(f.role))
   const search = picker && {
@@ -433,6 +474,7 @@ export default function AnkiEditor() {
                     browser for this profile and note type.
                   </small>
                 )}
+                {editing && !!tileSetupError && <Problem error={tileSetupError} />}
                 {!!mapping.removed.length && (
                   <small role="status">Removed or renamed: {mapping.removed.join(', ')}</small>
                 )}
@@ -480,12 +522,31 @@ export default function AnkiEditor() {
                           </>
                         )}
                       </div>
+                    ) : f.role === 'kanjiTiles' ? (
+                      editing ? (
+                        <TileFormatSettings format={tileFormat} change={setTileFormat} />
+                      ) : (
+                        <KanjiTiles
+                          key={JSON.stringify([mapping.key, f.name, word])}
+                          name={f.name}
+                          draft={String(f.value)}
+                          change={(value) => update(f, { value })}
+                          format={tileFormat}
+                          word={word}
+                          tiles={tiles}
+                          packed={packed}
+                          disabled={a.busy}
+                        />
+                      )
                     ) : (
                       <textarea
                         id={'anki-field-' + i}
                         aria-label={f.name}
                         value={String(f.value)}
                         rows={1}
+                        lang={
+                          tileField && (f.role === 'word' || f.role === 'reading') ? 'ja' : undefined
+                        }
                         placeholder={i === 0 ? 'Required by Anki' : 'Optional'}
                         onChange={(e) => update(f, { value: e.target.value })}
                       />
@@ -507,12 +568,18 @@ export default function AnkiEditor() {
                   <small>Anki will use your existing card templates and styling.</small>
                   <dl>
                     {fields
-                      .filter((f) => f.value)
+                      .filter((f) => output(f))
                       .map((f) => (
                         <div key={f.name}>
                           <dt className="eyebrow">{f.name}</dt>
                           <dd>
-                            {typeof f.value === 'string' ? f.value : <FilePreview file={f.value} />}
+                            {f.role === 'kanjiTiles' ? (
+                              <code aria-label="Serialized tile field">{packed}</code>
+                            ) : typeof f.value === 'string' ? (
+                              f.value
+                            ) : (
+                              <FilePreview file={f.value} />
+                            )}
                           </dd>
                         </div>
                       ))}
@@ -520,7 +587,9 @@ export default function AnkiEditor() {
                   {!dirty && <p>Your content will appear here as you type.</p>}
                   <Problem error={a.error} />
                   <Btn
-                    disabled={a.busy || editing || !mapping.reviewed || !dirty || !deckName}
+                    disabled={
+                      a.busy || editing || !mapping.reviewed || !dirty || !deckName || !!tileSendError
+                    }
                     pending={a.active === 'send'}
                     onClick={() => a.run(send, 'send')}
                   >
@@ -531,7 +600,9 @@ export default function AnkiEditor() {
                       ? 'Save your field mapping before sending.'
                       : !deckName
                         ? 'Choose a destination deck.'
-                        : 'Target deck: ' + deckName + '. Anki checks duplicates by the first field.'}
+                        : tileSendError
+                          ? tileSendError
+                          : 'Target deck: ' + deckName + '. Anki checks duplicates by the first field.'}
                   </small>
                 </section>
               </aside>
