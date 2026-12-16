@@ -13,13 +13,14 @@ export type SearchProps = {
   example: string
   meaning: string
   close: () => void
-  save: (asset: Media) => void
-}
+} & (
+  { save: (asset: Media) => void; saveFile?: never } | { saveFile: (file: File) => void; save?: never }
+)
 
 type Source = { file: File; width: number; height: number }
 type Preview = { source: Source; key: string; file: File; url: string }
 
-export function ImageSearchPanel({ word, example, meaning, save, close }: SearchProps) {
+export function ImageSearchPanel({ word, example, meaning, save, saveFile, close }: SearchProps) {
   const [source, setSource] = useState<Source>()
   const [sourceUrl, setSourceUrl] = useState('')
   const [preview, setPreview] = useState<Preview>()
@@ -159,7 +160,11 @@ export function ImageSearchPanel({ word, example, meaning, save, close }: Search
             pending={a.active === 'attach'}
             icon={Check}
             onClick={() => {
-              if (prepared) void a.run(async () => save(await upload('image', prepared.file)), 'attach')
+              if (prepared)
+                void a.run(async () => {
+                  if (saveFile) saveFile(prepared.file)
+                  else save(await upload('image', prepared.file))
+                }, 'attach')
             }}
           >
             Use image

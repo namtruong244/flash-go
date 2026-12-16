@@ -2070,6 +2070,59 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/ai/anki-vocabulary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Suggest Vietnamese meanings, English examples and IPA for an English word or phrase
+         * @description Only the supplied term and optional context go to the configured Gemini text model. Demo mode returns offline samples, or an empty list for unknown terms. This endpoint has no access to Anki.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        word: string;
+                        context?: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Suggestions for review, not applied automatically */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            demo?: boolean;
+                            suggestions: {
+                                meaning: string;
+                                example: string;
+                                ipa: string;
+                            }[];
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/ai/image-prompt": {
         parameters: {
             query?: never;

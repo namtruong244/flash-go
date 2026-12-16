@@ -7,11 +7,13 @@ import { ProfileMenu } from '../features/settings/ProfileMenu'
 import { StudyDashboard } from '../features/study/StudyDashboard'
 import { DeckLibraryPage } from '../features/decks/DeckLibraryPage'
 import { DeckDetailPage } from '../features/decks/DeckDetailPage'
-import { useUser } from './AuthProvider'
+import { local, useUser } from './AuthProvider'
 import { discardConflictingReview, useOutbox, retryReviews } from '../lib/reviewQueue'
 import { useReminder } from '../lib/reminder'
 import '../design-system/motion.css'
 
+const AnkiEditor =
+  import.meta.env.DEV && local ? lazy(() => import('../features/anki/AnkiEditor')) : null
 const ReviewRunner = lazy(() => import('../features/study/ReviewRunner'))
 const Notes = lazy(() => import('../features/notes/NoteBrowserPage'))
 const NoteTypes = lazy(() => import('../features/notes/NoteTypesPage'))
@@ -61,6 +63,7 @@ export function AppShell() {
             Decks
           </NavLink>
           <NavLink to="/progress">Progress</NavLink>
+          {AnkiEditor && <NavLink to="/anki">Anki</NavLink>}
         </nav>
         <div className="row nav-tools">
           <span
@@ -110,6 +113,7 @@ export function AppShell() {
           <Routes>
             <Route path="/" element={<StudyDashboard />} />
             <Route path="/review/:id" element={<ReviewRunner key={path.pathname} />} />
+            {AnkiEditor && <Route path="/anki" element={<AnkiEditor />} />}
             <Route path="/decks" element={<DeckLibraryPage />} />
             <Route path="/decks/:id" element={<DeckDetailPage key={path.pathname} />} />
             <Route path="/notes" element={<Notes />} />

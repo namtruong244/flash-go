@@ -46,6 +46,28 @@ Open the note editor's **Add image → Copy prompt**. Flash Go drafts the prompt
 
 Create the image on Gemini web. Paste the image bytes or a readable direct Google image link into Flash Go, or choose **Upload instead**. Chat links and images that require private access cannot be imported by link. The direct-link reader uses the browser only, with no credentials or server relay. The crop selection outlines the source pixels, while the study preview displays the exact file that will be uploaded. The note editor and study card fit uploaded images without a second crop.
 
+## Compose notes for your existing Anki Desktop collection
+
+The **Anki** tab (/anki) runs on a local Vite development origin only, not the hosted app. It does not need a Flash Go deck. Study and sync in Anki as usual.
+
+1. Install [AnkiConnect](https://ankiweb.net/shared/info/2055492159) in Anki Desktop, restart Anki, and open the desired profile. Use a current release supporting the [v6 actions](https://github.com/FooSoft/anki-connect/blob/master/API_LEGACY.md) `getActiveProfile` and `canAddNotesWithErrorDetail`. Start with a disposable profile or test deck.
+2. For sample AI results, run the seeded demo above. For live suggestions, use normal local mode (not the demo). With **in-memory storage only**, the API may use a temporary encryption key:
+
+        cd backend
+        FLASH_GO_DEV_AUTH=1 AES_KEY="$(openssl rand -base64 32)" go run ./cmd/server
+
+   If you use persistent storage instead, keep the same private 32-byte base64 AES_KEY across restarts. Never commit it. Run Vite in another terminal with `cd frontend && pnpm dev --host 127.0.0.1`; use **Continue locally** and complete onboarding. Configure a Gemini API key under Settings → Account → AI assist if wanted. No provider key is required for manual notes.
+3. Open [the local Anki tab](http://127.0.0.1:5173/anki) and click **Connect to Anki**. Access goes directly from the browser to `http://127.0.0.1:8765/`. Only approve the specific trusted local origin if prompted. AnkiConnect permissions can cover more than adding notes; do not allow wildcard origins or expose AnkiConnect to the LAN. A configured AnkiConnect API key goes in the separate password field, not Gemini settings. This tab retains it in memory until disconnection or navigation.
+4. Select the Anki deck and note type. Check suggested roles for the actual fields (in Anki order), assign manual or empty fields as desired and **Save mapping**. Mappings, not draft values, are stored in this browser by Flash Go user, Anki profile and model ID. **Refresh Anki** after field changes: exact names remain mapped; new or renamed fields require review. A renamed field is never matched by position.
+5. Enter a word or phrase; optionally supply context and choose a sense. AI Suggest sends only the term and context to the configured text provider. It fills empty meaning, IPA and example roles only. The demo has local samples for bat, come across, keep up and hello. Image prompt generation can separately include the meaning and example. Image crop, audio upload and recording can be attached locally without R2. Dictionary audio requires provider access and browser permission to read the clip; upload or record if the provider blocks it. Maximum 5 MiB per attachment, 20 MiB combined.
+6. Review the **field values** (not a simulation of your custom card HTML). **Send to Anki** checks the destination, fields and duplicates before adding one new note, including media. Anki normally checks duplicates by the first field, not the field mapped to Word. **This writes to real Anki even in demo mode.** It does not modify existing notes, templates or study history, or run a sync. Anki generates cards using your existing templates, including any template deck overrides. Text is escaped, with line breaks preserved; enter cloze notation yourself when a custom type requires it. If a save cannot be confirmed, inspect Anki's Browser before retrying.
+
+The focused Chromium test uses the real local Go and Vite servers, intercepts AnkiConnect, and writes no live notes:
+
+    cd frontend
+    pnpm exec playwright test --config=playwright.demo.config.ts anki-connect.spec.ts
+
+
 ## Verify
 
     (cd backend && go vet ./... && go test -race ./...)

@@ -1478,3 +1478,9 @@ td a:hover {
     transition: none !important;
   }
 }
+
+@media (max-width: 420px) {
+  .nav nav:has(a[href='/anki']) {
+    gap: 16px;
+  }
+}

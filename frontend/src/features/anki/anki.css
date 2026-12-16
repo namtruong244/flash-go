@@ -1,0 +1,118 @@
+.anki-desk {
+  overflow-wrap: anywhere;
+}
+.anki-onboard {
+  max-width: 675px;
+}
+.anki-onboard a {
+  text-decoration: underline;
+}
+.anki-onboard summary {
+  cursor: pointer;
+  font-size: 14px;
+  list-style: none;
+}
+.anki-onboard details[open] .field {
+  margin: 14px 0 6px;
+}
+.anki-onboard .btn {
+  align-self: flex-start;
+}
+.anki-controls,
+.anki-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 0.82fr);
+  gap: 22px;
+  min-width: 0;
+  margin-bottom: 22px;
+  align-items: start;
+}
+.anki-grid h2 {
+  font-size: 27px;
+}
+.anki-form {
+  gap: 17px;
+}
+.anki-field {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.anki-field > .row {
+  gap: 8px;
+}
+.anki-field .row > span {
+  font-weight: 600;
+}
+.anki-field select {
+  min-height: 38px;
+  font-size: 14px;
+  padding-block: 6px;
+}
+.anki-field textarea {
+  min-height: 52px;
+  width: 100%;
+  field-sizing: content;
+  max-height: 240px;
+}
+.anki-preview {
+  gap: 15px;
+}
+.anki-preview dl:empty {
+  display: none;
+}
+.anki-preview dl > div {
+  padding-block: 10px;
+  border-top: 1px solid var(--line);
+}
+.anki-preview dd {
+  margin-top: 4px;
+  white-space: pre-wrap;
+}
+.anki-preview img {
+  max-height: 220px;
+  object-fit: contain;
+  border-radius: 9px;
+}
+.anki-preview audio {
+  width: 100%;
+}
+.anki-assist {
+  border: 1px solid #a8bdab;
+  background: #d5e3d3;
+  padding: 22px;
+  gap: 12px;
+  border-radius: 18px;
+}
+.anki-choice {
+  padding: 14px;
+  text-align: left;
+  border-radius: 10px;
+  background: var(--paper);
+}
+.anki-choice span {
+  display: block;
+  font-size: 14px;
+  margin-top: 6px;
+}
+.anki-choice:hover {
+  outline: 1px solid var(--ink);
+}
+.anki-audio {
+  padding: 0;
+  background: #d5e3d3;
+}
+.anki-audio .audio-search {
+  min-height: 0;
+  border-radius: 18px;
+}
+@media (max-width: 850px) {
+  .anki-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 540px) {
+  .anki-controls {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

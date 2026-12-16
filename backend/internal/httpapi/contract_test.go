@@ -438,6 +438,7 @@ func TestOpenAPIJourney(t *testing.T) {
 	f.request("POST", "/ai/kanji-distractors", object{"word": "自転車", "reading": "じてんしゃ", "meaning": "bicycle", "count": 5, "similarity": "mixed"}, 503)
 	f.request("POST", "/ai/cloze-choices", object{"passage": "An owl is a bird.", "gapIndex": 1, "answer": "bird"}, 503)
 	f.request("POST", "/ai/image-prompt", object{"word": "bat", "meaning": "baseball bat"}, 503)
+	f.request("POST", "/ai/anki-vocabulary", object{"word": "bat"}, 503)
 	f.request("POST", "/ai/image-prompt", object{"word": "bat", "meaning": "", "example": ""}, 400)
 }
 
@@ -495,6 +496,12 @@ func (mock *contractProviders) RoundTrip(req *http.Request) (*http.Response, err
 		body, err := io.ReadAll(req.Body)
 		if err != nil {
 			return nil, err
+		}
+		if bytes.Contains(body, []byte("Vietnamese learner")) {
+			if !bytes.Contains(body, []byte("come across")) || !bytes.Contains(body, []byte("old photo")) || bytes.Contains(body, []byte(syntheticKey)) {
+				return nil, fmt.Errorf("incorrect vocabulary request")
+			}
+			choices = `{"suggestions":[{"meaning":"tình cờ bắt gặp","example":"Did you come across an old photo?","ipa":"/kʌm əˈkrɔs/"}]}`
 		}
 		if bytes.Contains(body, []byte("short, concrete scene")) {
 			if req.URL.Path != "/v1beta/models/gemini-3.5-flash-lite:generateContent" ||
@@ -588,6 +595,10 @@ func TestOpenAPIProviders(t *testing.T) {
 	}
 	if scene := f.request("POST", "/ai/image-prompt", object{"word": "bat", "meaning": "baseball bat"}, 200); scene["providerUsed"] != "gemini_byok" || scene["scene"] != "A wooden baseball bat beside a baseball." {
 		t.Fatal("incorrect scene", scene)
+	}
+	vocab := f.request("POST", "/ai/anki-vocabulary", object{"word": "come across", "context": "old photo"}, 200)
+	if vocab["demo"] != nil || len(vocab["suggestions"].([]any)) != 1 {
+		t.Fatal("incorrect vocabulary response", vocab)
 	}
 	geminiBefore := mock.geminiCalls
 	before := mock.workersCalls

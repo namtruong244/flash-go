@@ -489,15 +489,11 @@ func (s *Server) imagePrompt(c *call) (any, error) {
 		}
 		return M{"scene": "Illustrate “" + input.Word + "” using this context: " + context, "providerUsed": "demo"}, nil
 	}
-	cipher := str(profile(c), "encryptedGeminiKey")
-	if cipher == "" {
-		return nil, unavailable("Add your Gemini API key in settings, or use the local prompt.")
-	}
-	key, err := crypto.Decrypt(s.key, c.identity.UserID, cipher)
+	client, err := s.geminiClient(c)
 	if err != nil {
-		return nil, unavailable("Gemini API key could not be read.")
+		return nil, err
 	}
-	scene, err := (ai.Client{GeminiKey: key}).ImageScene(c.r.Context(), input)
+	scene, err := client.ImageScene(c.r.Context(), input)
 	if errors.Is(err, ai.ErrQuota) {
 		return nil, problem{"ai_quota", 429, "Gemini quota reached. Use the local prompt or try again later."}
 	}
@@ -506,7 +502,47 @@ func (s *Server) imagePrompt(c *call) (any, error) {
 	}
 	return M{"scene": scene, "providerUsed": "gemini_byok"}, nil
 }
+func (s *Server) geminiClient(c *call) (ai.Client, error) {
+	cipher := str(profile(c), "encryptedGeminiKey")
+	if cipher == "" {
+		return ai.Client{}, unavailable("Add your Gemini API key in settings or continue manually.")
+	}
+	key, err := crypto.Decrypt(s.key, c.identity.UserID, cipher)
+	if err != nil {
+		return ai.Client{}, unavailable("Gemini API key could not be read.")
+	}
+	return ai.Client{GeminiKey: key, GeminiModel: os.Getenv("GEMINI_MODEL")}, nil
+}
+
+func (s *Server) ankiVocabulary(c *call) (any, error) {
+	for k, v := range c.in {
+		if _, ok := v.(string); !ok || !enum(k, "word", "context") {
+			return nil, bad("Only a word or phrase and optional context are accepted.")
+		}
+	}
+	input, err := (ai.VocabularyInput{Word: str(c.in, "word"), Context: str(c.in, "context")}).Normalize()
+	if err != nil {
+		return nil, bad("Provide a word or phrase up to 160 characters and optional context up to 500 characters.")
+	}
+	if c.demo != nil {
+		return M{"demo": true, "suggestions": demoVocabulary(input.Word)}, nil
+	}
+	client, err := s.geminiClient(c)
+	if err != nil {
+		return nil, err
+	}
+	suggestions, err := client.Vocabulary(c.r.Context(), input)
+	if errors.Is(err, ai.ErrQuota) {
+		return nil, problem{"ai_quota", 429, "Gemini quota reached. Enter the fields manually or try again later."}
+	}
+	if err != nil {
+		return nil, unavailable("Gemini could not return valid suggestions. You can still enter the fields manually.")
+	}
+	return M{"suggestions": suggestions}, nil
+}
+
 func (s *Server) contentRoutes(r chi.Router) {
+	r.Post("/ai/anki-vocabulary", s.handle(200, s.ankiVocabulary))
 	r.Post("/imports/preview", s.handle(200, func(c *call) (any, error) { return csvPreview(c) }))
 	r.Post("/imports/commit", s.handle(201, s.commitImport))
 	r.Post("/decks/{deckId}/export", s.handle(200, func(c *call) (any, error) { return makeExport(c, false) }))

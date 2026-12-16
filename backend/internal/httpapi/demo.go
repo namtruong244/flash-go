@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/namtruong244/flash-go/backend/internal/ai"
 	"github.com/namtruong244/flash-go/backend/internal/auth"
 	"github.com/namtruong244/flash-go/backend/internal/media"
 	"github.com/namtruong244/flash-go/backend/internal/store"
@@ -409,4 +410,27 @@ func demoSuggestions(c *call, task string) (any, error) {
 		out = append(out, M{"kanji": p, "gloss": "Demo candidate", "similarityType": "shape", "targetIndex": 0})
 	}
 	return M{"providerUsed": chosen, "targets": target, "suggestions": out}, nil
+}
+
+func demoVocabulary(word string) []ai.VocabularySense {
+	switch strings.ToLower(word) {
+	case "bat":
+		return []ai.VocabularySense{
+			{Meaning: "gậy bóng chày", Example: "He swung the bat and hit the ball.", IPA: "/bæt/"},
+			{Meaning: "con dơi", Example: "A bat flew out of the cave.", IPA: "/bæt/"},
+		}
+	case "come across":
+		return []ai.VocabularySense{
+			{Meaning: "tình cờ bắt gặp", Example: "Did you come across any old photos?", IPA: "/kʌm əˈkrɔs/"},
+		}
+	case "keep up":
+		return []ai.VocabularySense{
+			{Meaning: "theo kịp", Example: "Please slow down so I can keep up.", IPA: "/kiːp ʌp/"},
+		}
+	case "hello":
+		return []ai.VocabularySense{
+			{Meaning: "xin chào", Example: "I waved and said hello.", IPA: "/həˈloʊ/"},
+		}
+	}
+	return []ai.VocabularySense{}
 }

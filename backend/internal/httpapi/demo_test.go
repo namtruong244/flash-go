@@ -111,6 +111,15 @@ func TestDemoSeedRecordsAndMediaRoundTrip(t *testing.T) {
 	if n := len(rows(request("GET", "/v1/trash", nil, 200)["items"])); n < 1 {
 		t.Fatal("no seeded trash")
 	}
+	for word, count := range map[string]int{"BAT": 2, " come    across ": 1, "keep up": 1, "hello": 1, "no such sample": 0} {
+		result := request("POST", "/v1/ai/anki-vocabulary", M{"word": word}, 200)
+		if !flag(result, "demo") || result["suggestions"] == nil || len(rows(result["suggestions"])) != count {
+			t.Fatal(word, result)
+		}
+	}
+	for _, invalid := range []M{{"word": " "}, {"word": 5}, {"word": "bat", "context": nil}, {"word": "bat", "privateNotes": "omit"}} {
+		request("POST", "/v1/ai/anki-vocabulary", invalid, 400)
+	}
 	audio := demoTone()
 	presign := request("POST", "/v1/media/presign", M{"kind": "audio", "mimeType": "audio/wav", "filename": "sample.wav", "sizeBytes": len(audio), "source": "upload"}, 200)
 	key := str(presign, "mediaId")

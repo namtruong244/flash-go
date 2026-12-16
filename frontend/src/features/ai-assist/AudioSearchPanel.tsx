@@ -30,7 +30,7 @@ type AudioChoice = {
 function audioURL(url: string) {
   return /^data:audio\/mpeg;base64,[a-zA-Z0-9+/]+=*$/.test(url) ? url : mediaUrl(url)
 }
-export function AudioSearchPanel({ word, example, save, close }: SearchProps) {
+export function AudioSearchPanel({ word, example, save, saveFile, close }: SearchProps) {
   const [lang, choose] = useState(/[\u3040-\u9fff]/u.test(word) ? 'ja' : 'en'),
     [scope, set] = useState('word'),
     [q, input] = useState(word),
@@ -339,6 +339,19 @@ export function AudioSearchPanel({ word, example, save, close }: SearchProps) {
           pending={a.active === 'attach'}
           onClick={() =>
             a.run(async () => {
+              if (saveFile) {
+                if (clip) return saveFile(clip)
+                const r = await fetch(preview, {
+                  credentials: 'omit',
+                  redirect: 'error',
+                  signal: AbortSignal.timeout(15000),
+                })
+                if (!r.ok) throw Error('Cannot read this pronunciation. Upload the clip instead.')
+                const audio = await r.blob()
+                if (active.current)
+                  saveFile(new File([audio], 'pronunciation.mp3', { type: audio.type }))
+                return
+              }
               const m = clip
                 ? await upload(
                     'audio',

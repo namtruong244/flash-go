@@ -1066,6 +1066,45 @@ paths:
                         rationale: { type: string }
                   excludedNote: { type: string }
 
+  /ai/anki-vocabulary:
+    post:
+      tags: [AI Assist]
+      summary: Suggest Vietnamese meanings, English examples and IPA for an English word or phrase
+      description: Only the supplied term and optional context go to the configured Gemini text model. Demo mode returns offline samples, or an empty list for unknown terms. This endpoint has no access to Anki.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [word]
+              properties:
+                word: { type: string, minLength: 1, maxLength: 160 }
+                context: { type: string, maxLength: 500 }
+      responses:
+        '200':
+          description: Suggestions for review, not applied automatically
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [suggestions]
+                properties:
+                  demo: { type: boolean }
+                  suggestions:
+                    type: array
+                    maxItems: 3
+                    items:
+                      type: object
+                      additionalProperties: false
+                      required: [meaning, example, ipa]
+                      properties:
+                        meaning: { type: string, minLength: 1, maxLength: 300 }
+                        example: { type: string, minLength: 1, maxLength: 500 }
+                        ipa: { type: string, minLength: 1, maxLength: 160 }
+
   /ai/image-prompt:
     post:
       tags: [AI Assist]
